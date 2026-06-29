@@ -36,18 +36,51 @@ The MVP should demonstrate the following flow:
 ## 5. Asset Requirements & Metadata
 
 * **Isometric Tilesets:** Terrain variations (Meadow, Overgrown Ruin, Forest Floor).
+  * **Experimental Tileset Image:** [Gemini_Generated_Image_e32ghke32ghke32g.png](file:///Users/benthielker/Documents/Projects/games/thing-in-the-woods-rpg/tilesets/Gemini_Generated_Image_e32ghke32ghke32g.png)
+* **Texture Atlas & Metadata Mapping (JSON Schema):**
+  To turn the concept image into a functional Proof of Concept, we treat it as a **Texture Atlas** and define its metadata. Since we are using a grid-based isometric system, we map the tiles into a structured index. For the MVP, the image is broken down into a **64x64 pixel grid** and mapped to the IDs required for Tiled or a similar engine to parse:
+
+  ```json
+  {
+    "tileset_name": "forest_biome_mvp",
+    "tile_size": 64,
+    "tiles": [
+      { "id": 0, "name": "grass_flat", "walkable": true, "occlusion": null },
+      { "id": 1, "name": "root_base", "walkable": true, "occlusion": null },
+      { "id": 2, "name": "fern_cluster", "walkable": true, "occlusion": "SILHOUETTE" },
+      { "id": 3, "name": "stone_path", "walkable": true, "occlusion": null },
+      { "id": 4, "name": "ruin_floor", "walkable": true, "occlusion": null },
+      { "id": 5, "name": "ancient_pillar", "walkable": false, "occlusion": "KNOCKOUT" },
+      { "id": 6, "name": "ruin_arch", "walkable": false, "occlusion": "KNOCKOUT" },
+      { "id": 7, "name": "glowing_mushroom", "walkable": true, "occlusion": "SILHOUETTE" }
+    ]
+  }
+  ```
+
+* **Workflow with Tiled (No Manual Pixel Definitions):**
+  1. **Slicing the Atlas:** Import that tileset image into [Tiled](https://www.mapeditor.org/).
+  2. **Defining Properties:** Within Tiled, select the "Ruin Arch" tile (ID 6). Open the "Tile Properties" panel and add a custom property:
+     * `walkable` (bool) = `false`
+     * `occlusion_mode` (string) = `KNOCKOUT`
+  3. **Painting the Scene:** Simply paint your forest and ruin tiles onto the grid.
+  4. **Exporting to JSON:** Save as a `.json` file.
+
+* **Engine Integration & Shader Logic (Why this is essential for the POC):**
+  When the engine loads this file, it automatically populates the collision layer and rendering shader settings based on those properties.
+  * **Walkable check:** The movement algorithm checks `mapGrid[y][x].walkable` before allowing the player to move to a tile.
+  * **Shader trigger:** The rendering loop checks `mapGrid[y][x].occlusion`. If it detects "KNOCKOUT," it automatically activates the stencil mask shader as the player sprite passes through that tile's Z-index.
+
+  This setup allows focusing purely on the **game logic** (like turn-based archery mechanics) rather than hardcoding the coordinates for every single tree or ruin block.
+
 * **Object Metadata Structure (JSON):**
-```json
-{
-  "object_id": "string",
-  "occlusion_mode": "KNOCKOUT/SILHOUETTE/OPAQUE",
-  "mask_radius_pixels": int,
-  "collision_properties": {"is_walkable": bool}
-}
-
-```
-
-
+  ```json
+  {
+    "object_id": "string",
+    "occlusion_mode": "KNOCKOUT/SILHOUETTE/OPAQUE",
+    "mask_radius_pixels": "int",
+    "collision_properties": {"is_walkable": "bool"}
+  }
+  ```
 
 ## 6. Narrative Logic
 
