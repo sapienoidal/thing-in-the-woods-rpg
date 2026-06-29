@@ -1,0 +1,232 @@
+import Phaser from 'phaser';
+import { IsometricMap } from './IsometricMap';
+
+export class Character {
+  public name: string;
+  public hp: number;
+  public maxHp: number;
+  public ap: number;
+  public maxAp: number;
+  public isoX: number;
+  public isoY: number;
+  public sprite: Phaser.GameObjects.Image;
+  public isPlayer: boolean;
+
+  // Archery AP States
+  public isAiming: boolean = false;
+  public drawTension: number = 0; // 0 to 100
+  public aimTarget: Character | null = null;
+
+  private scene: Phaser.Scene;
+  private map: IsometricMap;
+
+  constructor(
+    scene: Phaser.Scene,
+    map: IsometricMap,
+    x: number,
+    y: number,
+    name: string,
+    maxHp: number,
+    maxAp: number,
+    textureKey: string,
+    isPlayer: boolean = false
+  ) {
+    this.scene = scene;
+    this.map = map;
+    this.isoX = x;
+    this.isoY = y;
+    this.name = name;
+    this.maxHp = maxHp;
+    this.hp = maxHp;
+    this.maxAp = maxAp;
+    this.ap = maxAp;
+    this.isPlayer = isPlayer;
+
+    const screenPos = this.map.gridToScreen(this.isoX, this.isoY);
+    this.sprite = this.scene.add.image(screenPos.x, screenPos.y, textureKey);
+    this.sprite.setOrigin(0.5, 0.75); // Isometric bottom offset
+    this.updateDepth();
+  }
+
+  // Update depth so it sorts relative to tiles and other entities
+  public updateDepth() {
+    // Entities stand on top of their tiles (depth is +5 relative to tile depth)
+    this.sprite.depth = (this.isoX + this.isoY) * 10 + 5;
+  }
+
+  // Action: Move to adjacent tile
+  public move(targetX: number, targetY: number, apCost: number = 2): boolean {
+    if (this.ap < apCost) {
+      if (this.isPlayer) window.GameAPI.logAction(`Insufficient AP. Need ${apCost} AP to move.`, 'system');
+      return false;
+    }
+
+    // Check bounds & walkability
+    if (!this.map.isWalkable(targetX, targetY)) {
+      if (this.isPlayer) window.GameAPI.logAction(`Tile [${targetX}, ${targetY}] is blocked.`, 'system');
+      return false;
+    }
+
+    // Deduct AP
+    this.ap -= apCost;
+    this.isoX = targetX;
+    this.isoY = targetY;
+
+    // Slide sprite smoothly to target screen position
+    const screenPos = this.map.gridToScreen(this.isoX, this.isoY);
+    this.scene.tweens.add({
+      targets: this.sprite,
+      x: screenPos.x,
+      y: screenPos.y,
+      duration: 250,
+      onUpdate: () => this.updateDepth(),
+      onComplete: () => {
+        this.updateDepth();
+        if (this.isPlayer) {
+          window.GameAPI.logAction(`Moved to [${this.isoX}, ${this.isoY}]. Remaining AP: ${this.ap}`, 'action');
+        }
+      }
+    });
+
+    return true;
+  }
+
+  // Archery Action: Aim
+  public aim(target: Character, apCost: number = 2): boolean {
+    if (this.ap < apCost) {
+      window.GameAPI.logAction(`Insufficient AP to Aim. Need ${apCost} AP.`, 'system');
+      return false;
+    }
+
+    this.ap -= apCost;
+    this.isAiming = true;
+    this.aimTarget = target;
+    
+    window.GameAPI.logAction(`${this.name} raises bow and marks target: ${target.name}. (AP Remaining: ${this.ap})`, 'combat');
+    return true;
+  }
+
+  // Archery Action: Draw (builds tension)
+  public drawBow(apCost: number = 3): boolean {
+    if (!this.isAiming || !this.aimTarget) {
+      window.GameAPI.logAction(`Must establish an Aim target before drawing the bow string.`, 'system');
+      return false;
+    }
+
+    if (this.ap < apCost) {
+      window.GameAPI.logAction(`Insufficient AP to Draw. Need ${apCost} AP.`, 'system');
+      return false;
+    }
+
+    this.ap -= apCost;
+    // Increase draw tension by 50%
+    this.drawTension = Math.min(100, this.drawTension + 50);
+
+    window.GameAPI.logAction(`${this.name} draws the bow string. Tension: ${this.drawTension}%. (AP Remaining: ${this.ap})`, 'combat');
+    return true;
+  }
+
+  // Archery Action: Release (fires shot)
+  public releaseArrow(apCost: number = 3): boolean {
+    if (!this.isAiming || !this.aimTarget) {
+      window.GameAPI.logAction(`No target locked. Cannot release.`, 'system');
+      return false;
+    }
+
+    if (this.ap < apCost) {
+      window.GameAPI.logAction(`Insufficient AP to Release. Need ${apCost} AP.`, 'system');
+      return false;
+    }
+
+    this.ap -= apCost;
+
+    const target = this.aimTarget;
+    const tension = this.drawTension;
+
+    // Calculate hit probability and damage based on draw tension and distance
+    const dist = Phaser.Math.Distance.Between(this.isoX, this.isoY, target.isoX, target.isoY);
+    const hitChance = Math.max(30, Math.min(95, tension - dist * 5));
+    const roll = Math.random() * 100;
+
+    // Spawn an arrow projectile graphic
+    this.spawnArrowVisual(target, roll <= hitChance);
+
+    // Reset combat state
+    this.isAiming = false;
+    this.drawTension = 0;
+    this.aimTarget = null;
+
+    return true;
+  }
+
+  // Projectile animation
+  private spawnArrowVisual(target: Character, isHit: boolean) {
+    const startPos = this.map.gridToScreen(this.isoX, this.isoY);
+    const endPos = this.map.gridToScreen(target.isoX, target.isoY);
+
+    const arrow = this.scene.add.graphics();
+    arrow.lineStyle(2, 0xeab308, 1);
+    arrow.fillStyle(0xeab308, 1);
+    arrow.strokeLineShape(new Phaser.Geom.Line(-10, 0, 10, 0));
+    arrow.depth = 1000; // Force draw on top
+
+    arrow.x = startPos.x;
+    arrow.y = startPos.y - 12; // Height offset for firing chest level
+
+    const angle = Phaser.Math.Angle.Between(startPos.x, startPos.y, endPos.x, endPos.y);
+    arrow.rotation = angle;
+
+    this.scene.tweens.add({
+      targets: arrow,
+      x: endPos.x,
+      y: endPos.y - 12,
+      duration: 350,
+      onComplete: () => {
+        arrow.destroy();
+        if (isHit) {
+          const dmg = Math.round(15 + Math.random() * 10);
+          target.takeDamage(dmg);
+          window.GameAPI.logAction(`🎯 SHOT HITS! Fired arrow struck ${target.name} for ${dmg} damage.`, 'combat');
+        } else {
+          window.GameAPI.logAction(`💨 SHOT MISSES! The arrow sails wide of ${target.name}.`, 'combat');
+        }
+      }
+    });
+  }
+
+  public takeDamage(amount: number) {
+    this.hp = Math.max(0, this.hp - amount);
+    
+    // Simple flash effect
+    this.scene.tweens.add({
+      targets: this.sprite,
+      alpha: 0.2,
+      yoyo: true,
+      duration: 75,
+      repeat: 2,
+      onComplete: () => {
+        this.sprite.alpha = 1;
+        if (this.hp <= 0) {
+          this.die();
+        }
+      }
+    });
+  }
+
+  private die() {
+    window.GameAPI.logAction(`💀 ${this.name} has fallen.`, 'combat');
+    this.scene.tweens.add({
+      targets: this.sprite,
+      angle: 90,
+      alpha: 0,
+      duration: 500,
+      onComplete: () => {
+        this.sprite.destroy();
+      }
+    });
+  }
+
+  public replenishAP() {
+    this.ap = this.maxAp;
+  }
+}

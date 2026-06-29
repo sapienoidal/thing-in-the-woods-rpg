@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Thing in the Woods - RPG GDD MVP</title>
+  <meta name="description" content="A turn-based isometric tactical survival RPG where you act as an agent for an ancient subterranean deity.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Header -->
+    <header class="game-header">
+      <h1 class="logo">THING IN THE WOODS</h1>
+      <div class="subtitle">Agent of the Deep Deity</div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="game-layout">
+      <!-- Phaser Canvas Container -->
+      <section class="viewport-panel">
+        <div id="game-container" class="canvas-frame"></div>
+        <div class="action-bar-overlay">
+          <div class="ap-display">
+            <span class="ap-icon">⚡</span> AP: <span id="ap-current">10</span>/<span id="ap-max">10</span>
+          </div>
+          <div class="tension-display" id="tension-wrapper" style="display: none;">
+            🏹 Tension: <span id="tension-current">0</span>%
+          </div>
+          <button id="btn-aim" class="action-btn">Aim (2 AP)</button>
+          <button id="btn-draw" class="action-btn">Draw (3 AP)</button>
+          <button id="btn-release" class="action-btn">Release (3 AP)</button>
+          <button id="btn-end-turn" class="action-btn end-turn-btn">End Turn</button>
+        </div>
+      </section>
+
+      <!-- Sidebar UI Dashboard (Deity favor, dialogue, action log) -->
+      <section class="dashboard-panel">
+        <!-- Deity Status Tracker -->
+        <div class="card favor-card">
+          <h3>Shrine Alignment</h3>
+          <div class="stat-group">
+            <div class="stat-row">
+              <span class="label">Divine Favor:</span>
+              <div class="bar-container"><div id="bar-favor" class="bar favor-bar" style="width: 50%;"></div></div>
+              <span id="val-favor" class="value">50</span>
+            </div>
+            <div class="stat-row">
+              <span class="label">Village Trust:</span>
+              <div class="bar-container"><div id="bar-trust" class="bar trust-bar" style="width: 50%;"></div></div>
+              <span id="val-trust" class="value">50</span>
+            </div>
+            <div class="stat-row">
+              <span class="label">Forest Anger:</span>
+              <div class="bar-container"><div id="bar-anger" class="bar anger-bar" style="width: 20%;"></div></div>
+              <span id="val-anger" class="value">20</span>
+            </div>
+            <div class="stat-row">
+              <span class="label">Deity Patience:</span>
+              <div class="bar-container"><div id="bar-patience" class="bar patience-bar" style="width: 80%;"></div></div>
+              <span id="val-patience" class="value">80</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dialogue Box -->
+        <div class="card dialogue-card">
+          <h3>Dialogue Parser</h3>
+          <div id="dialogue-box" class="dialogue-box-content">
+            <p class="dialogue-placeholder">Approach the shrine or speak to village folk to begin...</p>
+          </div>
+          <div id="dialogue-choices" class="dialogue-choices-container"></div>
+        </div>
+
+        <!-- Combat & Action Logs -->
+        <div class="card log-card">
+          <h3>Action Log</h3>
+          <div id="action-log" class="action-log-content">
+            <div class="log-entry system-log">Engine loading... Welcome, Agent.</div>
+          </div>
+        </div>
+      </main>
+    </main>
+
+    <!-- Footer / Control Hint Overlay -->
+    <footer class="game-footer">
+      <div class="controls-hint">
+        <span class="key">WASD / Arrow Keys</span> Pan Camera | 
+        <span class="key">Left-Click</span> Interact / Move / Target | 
+        <span class="key">Buttons</span> Execute AP Archery (Aim / Draw / Release)
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

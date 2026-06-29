@@ -1,0 +1,342 @@
+import Phaser from 'phaser';
+import { IsometricMap } from '../engine/IsometricMap';
+import { Character } from '../engine/Character';
+import { TurnManager } from '../engine/TurnManager';
+import { DialogueSystem } from '../engine/DialogueSystem';
+
+export class GameScene extends Phaser.Scene {
+  private map!: IsometricMap;
+  private player!: Character;
+  private warden!: Character;
+  private official!: Character;
+  private monsters: Character[] = [];
+  
+  // Interactive objects (we represent these with images)
+  private shrineSprite!: Phaser.GameObjects.Image;
+  private boardSprite!: Phaser.GameObjects.Image;
+  
+  // Coordinates for interactives
+  private shrinePos = { x: 1, y: 4 };
+  private officialPos = { x: 2, y: 5 };
+  private wardenPos = { x: 4, y: 5 };
+  private boardPos = { x: 5, y: 5 };
+  private gatePos = { x: 4, y: 8 };
+
+  // Systems
+  private turnManager!: TurnManager;
+  private dialogueSystem!: DialogueSystem;
+  
+  // State
+  private gateLocked: boolean = true;
+  private isAimingMode: boolean = false;
+  private targetIndicator!: Phaser.GameObjects.Graphics;
+
+  // Keyboard controls
+  private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
+  private wasd!: {
+    W: Phaser.Input.Keyboard.Key;
+    A: Phaser.Input.Keyboard.Key;
+    S: Phaser.Input.Keyboard.Key;
+    D: Phaser.Input.Keyboard.Key;
+  };
+
+  constructor() {
+    super('GameScene');
+  }
+
+  create() {
+    // 1. Initialize Map (15x15 grid)
+    this.map = new IsometricMap(this, 15, 15);
+    this.map.renderMap();
+
+    // 2. Initialize Dialogue System
+    this.dialogueSystem = new DialogueSystem();
+
+    // 3. Initialize Characters
+    // Player starts at (2, 2)
+    this.player = new Character(this, this.map, 2, 2, "Agent", 100, 10, 'player', true);
+    
+    // NPC: Warden at (4, 5)
+    this.warden = new Character(this, this.map, this.wardenPos.x, this.wardenPos.y, "Shrine Warden", 80, 6, 'warden');
+    
+    // NPC: Village Official at (2, 5)
+    this.official = new Character(this, this.map, this.officialPos.x, this.officialPos.y, "Village Official", 60, 6, 'warden');
+    this.official.sprite.setTint(0x38bdf8); // Blue tint for distinction
+
+    // Shrine structure image at (1, 4)
+    const shrineScreen = this.map.gridToScreen(this.shrinePos.x, this.shrinePos.y);
+    this.shrineSprite = this.add.image(shrineScreen.x, shrineScreen.y, 'shrine');
+    this.shrineSprite.setOrigin(0.5, 0.75);
+    this.shrineSprite.depth = (this.shrinePos.x + this.shrinePos.y) * 10 + 2;
+
+    // Job Board image at (5, 5)
+    const boardScreen = this.map.gridToScreen(this.boardPos.x, this.boardPos.y);
+    this.boardSprite = this.add.image(boardScreen.x, boardScreen.y, 'board');
+    this.boardSprite.setOrigin(0.5, 0.75);
+    this.boardSprite.depth = (this.boardPos.x + this.boardPos.y) * 10 + 2;
+
+    // 4. Initialize Monsters (Shadow Crawler at 10, 11 in forest ruins)
+    const crawler = new Character(this, this.map, 10, 11, "Ruin Crawler", 45, 8, 'monster');
+    this.monsters.push(crawler);
+
+    // 5. Initialize Turn Manager
+    this.turnManager = new TurnManager(this.player, this.monsters);
+    this.turnManager.registerOnTurnChange((state) => this.handleTurnChange(state));
+
+    // 6. Setup Target UI Indicator
+    this.targetIndicator = this.add.graphics();
+    this.targetIndicator.depth = 500;
+
+    // 7. Bind HTML Action UI Buttons
+    this.bindHUDButtons();
+
+    // 8. Setup Input Controls
+    this.cursors = this.input.keyboard!.createCursorKeys();
+    this.wasd = {
+      W: this.input.keyboard!.addKey('W'),
+      A: this.input.keyboard!.addKey('A'),
+      S: this.input.keyboard!.addKey('S'),
+      D: this.input.keyboard!.addKey('D')
+    };
+
+    // Click on map listener
+    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      const worldPoint = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+      const gridPos = this.map.screenToGrid(worldPoint.x, worldPoint.y);
+      this.handleMapClick(gridPos.x, gridPos.y);
+    });
+
+    // Initial camera placement
+    this.cameras.main.scrollX = 100;
+    this.cameras.main.scrollY = 0;
+
+    window.GameAPI.logAction("Agent deployed. Objective: Pray at the Ancient Shrine.", "deity");
+    this.updateHUDState();
+  }
+
+  update() {
+    // 1. Camera Panning Controls (Keyboard)
+    const speed = 6;
+    if (this.cursors.left.isDown || this.wasd.A.isDown) {
+      this.cameras.main.scrollX -= speed;
+    } else if (this.cursors.right.isDown || this.wasd.D.isDown) {
+      this.cameras.main.scrollX += speed;
+    }
+
+    if (this.cursors.up.isDown || this.wasd.W.isDown) {
+      this.cameras.main.scrollY -= speed;
+    } else if (this.cursors.down.isDown || this.wasd.S.isDown) {
+      this.cameras.main.scrollY += speed;
+    }
+
+    // 2. Depth sort and update occlusion shaders
+    this.map.updateOcclusions(
+      this.player.isoX, 
+      this.player.isoY
+    );
+
+    // Dynamic player depth sorting
+    this.player.updateDepth();
+    this.warden.updateDepth();
+    this.official.updateDepth();
+    this.monsters.forEach(m => m.updateDepth());
+
+    // 3. Render targeting line if aiming
+    this.drawTargetIndicator();
+  }
+
+  // Handle map pointer clicks
+  private handleMapClick(gridX: number, gridY: number) {
+    if (this.turnManager.getCurrentState() !== 'PLAYER') return;
+    if (this.player.hp <= 0) return;
+
+    // Check distance to clicked tile
+    const dist = Phaser.Math.Distance.Between(this.player.isoX, this.player.isoY, gridX, gridY);
+
+    // If player is in AIM target selection mode
+    if (this.isAimingMode) {
+      const monster = this.monsters.find(m => m.isoX === gridX && m.isoY === gridY && m.hp > 0);
+      if (monster) {
+        this.player.aim(monster, 2);
+        this.isAimingMode = false;
+        this.updateHUDState();
+      } else {
+        window.GameAPI.logAction("Invalid target. Select a red Ruin Crawler.", "system");
+      }
+      return;
+    }
+
+    // Handle Interacting with NPC/Objects
+    if (dist <= 1.5) {
+      // Shrine interaction
+      if (gridX === this.shrinePos.x && gridY === this.shrinePos.y) {
+        this.dialogueSystem.startShrineConversation(() => this.updateQuestGate());
+        return;
+      }
+      // Warden interaction
+      if (gridX === this.wardenPos.x && gridY === this.wardenPos.y) {
+        this.dialogueSystem.startWardenConversation(() => this.updateQuestGate());
+        return;
+      }
+      // Job Board interaction
+      if (gridX === this.boardPos.x && gridY === this.boardPos.y) {
+        this.dialogueSystem.startWardenConversation(() => this.updateQuestGate());
+        return;
+      }
+      // Official interaction
+      if (gridX === this.officialPos.x && gridY === this.officialPos.y) {
+        this.dialogueSystem.startOfficialConversation();
+        return;
+      }
+    }
+
+    // Handle Movement
+    if (dist <= 1.5 && (gridX !== this.player.isoX || gridY !== this.player.isoY)) {
+      // Gate restriction check: Village area is y <= 8, Forest is y >= 9
+      if (this.gateLocked && gridY >= this.gatePos.y && gridX >= 0) {
+        window.GameAPI.logAction("The Forest Gate is locked. The Warden holds the key.", "system");
+        return;
+      }
+
+      const moved = this.player.move(gridX, gridY, 2);
+      if (moved) {
+        this.updateHUDState();
+      }
+    } else if (dist > 1.5) {
+      window.GameAPI.logAction("Target tile too far. Click an adjacent tile to move.", "system");
+    }
+  }
+
+  // Update forest boundary gate lock state based on dialog decisions
+  private updateQuestGate() {
+    if (this.dialogueSystem.wardenQuestAccepted && this.gateLocked) {
+      this.gateLocked = false;
+      window.GameAPI.logAction("🚪 The Forest Gate is UNLOCKED. You can now pass into the overgrown ruins.", "deity");
+    }
+    
+    // Check if monster died and player needs to report
+    const activeMonsters = this.monsters.filter(m => m.hp > 0);
+    if (activeMonsters.length === 0 && this.dialogueSystem.wardenQuestAccepted && !this.dialogueSystem.wardenQuestCompleted) {
+      this.dialogueSystem.wardenKillsCount = 1;
+    }
+  }
+
+  // Bind HTML buttons to Game Scene methods
+  private bindHUDButtons() {
+    const btnAim = document.getElementById('btn-aim');
+    const btnDraw = document.getElementById('btn-draw');
+    const btnRelease = document.getElementById('btn-release');
+    const btnEndTurn = document.getElementById('btn-end-turn');
+
+    if (btnAim) {
+      btnAim.onclick = () => {
+        if (this.turnManager.getCurrentState() !== 'PLAYER') return;
+        this.isAimingMode = true;
+        window.GameAPI.logAction("Aiming mode active. Select a target on the map.", "system");
+        this.updateHUDState();
+      };
+    }
+
+    if (btnDraw) {
+      btnDraw.onclick = () => {
+        if (this.turnManager.getCurrentState() !== 'PLAYER') return;
+        const drew = this.player.drawBow(3);
+        if (drew) this.updateHUDState();
+      };
+    }
+
+    if (btnRelease) {
+      btnRelease.onclick = () => {
+        if (this.turnManager.getCurrentState() !== 'PLAYER') return;
+        
+        const released = this.player.releaseArrow(3);
+        if (released) {
+          // If the crawler died, trigger updates
+          this.time.delayedCall(500, () => {
+            this.turnManager.clearDeadMonsters();
+            this.updateQuestGate();
+            this.updateHUDState();
+          });
+        }
+      };
+    }
+
+    if (btnEndTurn) {
+      btnEndTurn.onclick = () => {
+        if (this.turnManager.getCurrentState() !== 'PLAYER') return;
+        this.turnManager.endPlayerTurn();
+      };
+    }
+  }
+
+  // Update states, disable buttons based on AP/Turns
+  private updateHUDState() {
+    const isPlayerTurn = this.turnManager.getCurrentState() === 'PLAYER' && this.player.hp > 0;
+    
+    // Sync AP display in overlay
+    const apCurrent = document.getElementById('ap-current');
+    const apMax = document.getElementById('ap-max');
+    if (apCurrent) apCurrent.innerText = this.player.ap.toString();
+    if (apMax) apMax.innerText = this.player.maxAp.toString();
+
+    // Sync Tension display
+    const tensionWrapper = document.getElementById('tension-wrapper');
+    const tensionCurrent = document.getElementById('tension-current');
+    if (tensionWrapper && tensionCurrent) {
+      if (this.player.isAiming) {
+        tensionWrapper.style.display = 'block';
+        tensionCurrent.innerText = this.player.drawTension.toString();
+      } else {
+        tensionWrapper.style.display = 'none';
+      }
+    }
+
+    // Enable/Disable buttons
+    const btnAim = document.getElementById('btn-aim') as HTMLButtonElement | null;
+    const btnDraw = document.getElementById('btn-draw') as HTMLButtonElement | null;
+    const btnRelease = document.getElementById('btn-release') as HTMLButtonElement | null;
+    const btnEndTurn = document.getElementById('btn-end-turn') as HTMLButtonElement | null;
+
+    if (btnAim) {
+      btnAim.disabled = !isPlayerTurn || this.player.ap < 2 || this.player.isAiming || this.isAimingMode;
+    }
+    if (btnDraw) {
+      btnDraw.disabled = !isPlayerTurn || this.player.ap < 3 || !this.player.isAiming;
+    }
+    if (btnRelease) {
+      btnRelease.disabled = !isPlayerTurn || this.player.ap < 3 || !this.player.isAiming || this.player.drawTension === 0;
+    }
+    if (btnEndTurn) {
+      btnEndTurn.disabled = !isPlayerTurn;
+    }
+  }
+
+  private handleTurnChange(_state: string) {
+    this.isAimingMode = false;
+    this.updateHUDState();
+  }
+
+  // Draw visual pointer/line to archery target
+  private drawTargetIndicator() {
+    this.targetIndicator.clear();
+    
+    if (this.player.isAiming && this.player.aimTarget && this.player.aimTarget.hp > 0) {
+      const pScreen = this.map.gridToScreen(this.player.isoX, this.player.isoY);
+      const tScreen = this.map.gridToScreen(this.player.aimTarget.isoX, this.player.aimTarget.isoY);
+
+      // Draw dashed red indicator line
+      this.targetIndicator.lineStyle(2, 0xef4444, 0.6);
+      this.targetIndicator.beginPath();
+      this.targetIndicator.moveTo(pScreen.x, pScreen.y - 12);
+      this.targetIndicator.lineTo(tScreen.x, tScreen.y - 12);
+      this.targetIndicator.strokePath();
+
+      // Draw red circle overlay on target
+      this.targetIndicator.lineStyle(1.5, 0xef4444, 0.9);
+      this.targetIndicator.strokeCircle(tScreen.x, tScreen.y - 12, 16);
+      
+      // Aim info text above player
+      this.targetIndicator.fillStyle(0xef4444, 0.9);
+    }
+  }
+}

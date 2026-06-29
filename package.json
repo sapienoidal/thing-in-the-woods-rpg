@@ -1,0 +1,19 @@
+{
+  "name": "thing-in-the-woods-rpg",
+  "version": "1.0.0",
+  "description": "Thing in the woods RPG GDD MVP demo",
+  "main": "src/main.ts",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "phaser": "^3.80.1"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.2",
+    "vite": "^5.2.2"
+  }
+}
