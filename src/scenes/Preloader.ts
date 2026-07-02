@@ -37,26 +37,55 @@ export class Preloader extends Phaser.Scene {
       loadingText.destroy();
     });
 
-    // 2. Load the experimental tileset image as a spritesheet
-    this.load.spritesheet('tileset', 'tilesets/Gemini_Generated_Image_e32ghke32ghke32g.png', {
-      frameWidth: 64,
-      frameHeight: 64
+    this.load.on('loaderror', (fileObj: any) => {
+      console.error('Phaser Loader Error:', fileObj.key, fileObj.url);
+      window.GameAPI.logAction(`⚠️ Loader failed for ${fileObj.key}: ${fileObj.url}`, 'system');
     });
 
-    // We can also load other assets if needed, but we will generate player/monster
-    // sprites dynamically in `create` to keep the project light and robust.
+    // 2. Load the experimental tileset image as a spritesheet (352x384 cells)
+    this.load.spritesheet('tileset', 'graphics/example-tiles.png', {
+      frameWidth: 352,
+      frameHeight: 384
+    });
+
+    // 3. Load the 8-directional character spritesheet (88x96 cells)
+    this.load.spritesheet('character_sprites', 'graphics/example-sprites.png', {
+      frameWidth: 88,
+      frameHeight: 96
+    });
   }
 
   create() {
-    // Generate programmatically colored assets for characters and interactives
-    this.createCharacterTexture('player', 0x9333ea, 0xd8b4fe); // Neon purple / light purple for Player
-    this.createCharacterTexture('monster', 0xef4444, 0xfca5a5); // Red / pink for Monster
-    this.createCharacterTexture('warden', 0xeab308, 0xfef08a);  // Gold / light gold for Warden
+    // Generate programmatically colored assets for static interactives
     this.createCharacterTexture('shrine', 0x3b82f6, 0x93c5fd);  // Blue / light blue for interactive Shrine
     this.createCharacterTexture('board', 0x14532d, 0x4ade80);   // Dark green / light green for Job Board
 
+    // Register 8-directional walking animations matching row frames in example-sprites
+    const walkAnimations = [
+      { key: 'walk_n', start: 0, end: 7 },
+      { key: 'walk_s', start: 8, end: 15 },
+      { key: 'walk_ne', start: 16, end: 23 },
+      { key: 'walk_se', start: 24, end: 31 },
+      { key: 'walk_e', start: 32, end: 39 },
+      { key: 'walk_sw', start: 40, end: 47 },
+      { key: 'walk_nw', start: 48, end: 55 },
+      { key: 'walk_w', start: 56, end: 63 }
+    ];
+
+    walkAnimations.forEach(anim => {
+      this.anims.create({
+        key: anim.key,
+        frames: this.anims.generateFrameNumbers('character_sprites', {
+          start: anim.start,
+          end: anim.end
+        }),
+        frameRate: 12,
+        repeat: -1
+      });
+    });
+
     // Launch the game scene
-    window.GameAPI.logAction('Assets successfully cached.', 'system');
+    window.GameAPI.logAction('Assets and animations successfully cached.', 'system');
     this.scene.start('GameScene');
   }
 

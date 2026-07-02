@@ -170,21 +170,27 @@ export class GameScene extends Phaser.Scene {
     if (dist <= 1.5) {
       // Shrine interaction
       if (gridX === this.shrinePos.x && gridY === this.shrinePos.y) {
+        this.player.faceTowards(this.shrinePos.x, this.shrinePos.y);
         this.dialogueSystem.startShrineConversation(() => this.updateQuestGate());
         return;
       }
       // Warden interaction
       if (gridX === this.wardenPos.x && gridY === this.wardenPos.y) {
+        this.player.faceTowards(this.wardenPos.x, this.wardenPos.y);
+        this.warden.faceTowards(this.player.isoX, this.player.isoY);
         this.dialogueSystem.startWardenConversation(() => this.updateQuestGate());
         return;
       }
       // Job Board interaction
       if (gridX === this.boardPos.x && gridY === this.boardPos.y) {
+        this.player.faceTowards(this.boardPos.x, this.boardPos.y);
         this.dialogueSystem.startWardenConversation(() => this.updateQuestGate());
         return;
       }
       // Official interaction
       if (gridX === this.officialPos.x && gridY === this.officialPos.y) {
+        this.player.faceTowards(this.officialPos.x, this.officialPos.y);
+        this.official.faceTowards(this.player.isoX, this.player.isoY);
         this.dialogueSystem.startOfficialConversation();
         return;
       }

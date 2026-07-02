@@ -89,6 +89,18 @@ export class IsometricMap {
     }
   }
 
+  // Mapping of GDD tile IDs to actual frame indices in the 352x384 spritesheet
+  private tileFrameMapping: Record<number, number> = {
+    0: 0,  // grass_flat
+    1: 1,  // root_base
+    2: 2,  // fern_cluster
+    3: 5,  // stone_path (stone tile)
+    4: 21, // ruin_floor (corner flooring)
+    5: 19, // ancient_pillar (broken pillar)
+    6: 20, // ruin_arch (ruined archway)
+    7: 26  // glowing_mushroom (glow mushrooms)
+  };
+
   public renderMap() {
     for (let y = 0; y < this.gridHeight; y++) {
       this.tileSprites[y] = [];
@@ -96,10 +108,14 @@ export class IsometricMap {
         const tileId = this.mapGrid[y][x];
         const screenPos = this.gridToScreen(x, y);
 
-        // Standard isometric floor tiles are drawn flat. 
-        // Tall objects (like arch/pillar) also sit on the same coordinates, but their texture rises.
-        const sprite = this.scene.add.image(screenPos.x, screenPos.y, 'tileset', tileId);
-        sprite.setOrigin(0.5, 0.75); // Centered anchor matching isometric layout
+        // Map GDD tile ID to the correct spritesheet frame
+        const frameIdx = this.tileFrameMapping[tileId] ?? 0;
+
+        const sprite = this.scene.add.image(screenPos.x, screenPos.y, 'tileset', frameIdx);
+        
+        // Scale high-res tile (352 width) to match our 64-pixel isometric width
+        sprite.setScale(64 / 352);
+        sprite.setOrigin(0.5, 0.77); // Centered anchor matching isometric layout
         
         // Save metadata on the sprite object
         (sprite as any).isoX = x;

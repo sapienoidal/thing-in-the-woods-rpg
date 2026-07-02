@@ -36,7 +36,7 @@ The MVP should demonstrate the following flow:
 ## 5. Asset Requirements & Metadata
 
 * **Isometric Tilesets:** Terrain variations (Meadow, Overgrown Ruin, Forest Floor).
-  * **Experimental Tileset Image:** [Gemini_Generated_Image_e32ghke32ghke32g.png](file:///Users/benthielker/Documents/Projects/games/thing-in-the-woods-rpg/tilesets/Gemini_Generated_Image_e32ghke32ghke32g.png)
+  * **Experimental Tileset Image:** [example-tiles.png](graphics/example-tiles.png)
 * **Texture Atlas & Metadata Mapping (JSON Schema):**
   To turn the concept image into a functional Proof of Concept, we treat it as a **Texture Atlas** and define its metadata. Since we are using a grid-based isometric system, we map the tiles into a structured index. For the MVP, the image is broken down into a **64x64 pixel grid** and mapped to the IDs required for Tiled or a similar engine to parse:
 
@@ -81,6 +81,32 @@ The MVP should demonstrate the following flow:
     "collision_properties": {"is_walkable": "bool"}
   }
   ```
+
+* **Character Spritesheets & Animations (8-Directional Standard):**
+  * **Experimental Spritesheet Image:** `graphics/example-sprites.png`
+  * **8-Directional Standard:** To look natural in our WebGL isometric engine, character sprites support 8 angles: North (N), Northeast (NE), East (E), Southeast (SE), South (S), Southwest (SW), West (W), and Northwest (NW).
+  * **State Triggers (CharacterState):**
+    Character state changes are mapped directly to animation sequences:
+    * `IsIdle` (bool): Active when standing still.
+    * `IsMoving` (bool): Active during walking (plays directional looping cycle).
+    * `IsAiming` (bool): Active when bow is raised and target is locked.
+    * `IsDrawing` (bool): Active during bow tensioning (increases damage modifier).
+    * `IsFiring` (bool): Active on release of the bow string.
+    * `IsDead` (bool): Active when HP reaches 0 (plays defeat animation).
+  * **Character Metadata Structure (JSON Schema):**
+    Instructs the engine which row, frames, speed, and loop settings to play from the sheet:
+    ```json
+    {
+      "character_type": "village_hunter",
+      "base_actions": {
+        "walk_cycle_se": { "row": 3, "frames": 6, "speed_fps": 12, "loop": true },
+        "archery_draw_se": { "row": 10, "frames": 2, "speed_fps": 8, "loop": false },
+        "archery_release_se": { "row": 10, "frames": 2, "speed_fps": 24, "start_frame": 2 }
+      }
+    }
+    ```
+
+
 
 ## 6. Narrative Logic
 

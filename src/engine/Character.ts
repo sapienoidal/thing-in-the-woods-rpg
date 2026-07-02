@@ -9,16 +9,22 @@ export class Character {
   public maxAp: number;
   public isoX: number;
   public isoY: number;
-  public sprite: Phaser.GameObjects.Image;
+  public sprite: Phaser.GameObjects.Sprite;
   public isPlayer: boolean;
 
   // Archery AP States
   public isAiming: boolean = false;
   public drawTension: number = 0; // 0 to 100
   public aimTarget: Character | null = null;
+  
+  // Direction state (defaults to Southeast 'se' as per GDD)
+  public currentDir: string = 'se';
 
   private scene: Phaser.Scene;
   private map: IsometricMap;
+
+  // Suffix mapping array for frame lookup
+  private directions = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];
 
   constructor(
     scene: Phaser.Scene,
@@ -43,15 +49,70 @@ export class Character {
     this.isPlayer = isPlayer;
 
     const screenPos = this.map.gridToScreen(this.isoX, this.isoY);
-    this.sprite = this.scene.add.image(screenPos.x, screenPos.y, textureKey);
-    this.sprite.setOrigin(0.5, 0.75); // Isometric bottom offset
+
+    // Differentiate textures:
+    // If it's a character key, we resolve it to the character_sprites sheet.
+    // We then apply a color tint to distinguish between Player, Warden, Official, and Monsters.
+    if (['player', 'monster', 'warden', 'official'].includes(textureKey)) {
+      // Start with SE idle frame (global frame index 67 -> row 4, column 3)
+      let initialFrame = 67; 
+      
+      if (textureKey === 'monster') {
+        initialFrame = 68; // South idle (global frame index 68 -> row 4, column 4)
+        this.currentDir = 's';
+      }
+
+      this.sprite = this.scene.add.sprite(screenPos.x, screenPos.y, 'character_sprites', initialFrame);
+      this.sprite.setScale(0.65); // Scale characters to fit tiles nicely
+      
+      // Apply distinct color filters
+      if (textureKey === 'monster') {
+        this.sprite.setTint(0xef4444); // Red Crawler
+      } else if (textureKey === 'warden') {
+        this.sprite.setTint(0xeab308); // Gold Warden
+      } else if (textureKey === 'official') {
+        this.sprite.setTint(0x38bdf8); // Blue Official
+      }
+    } else {
+      // Static environmental objects use simple image sprites
+      this.sprite = this.scene.add.sprite(screenPos.x, screenPos.y, textureKey);
+    }
+
+    this.sprite.setOrigin(0.5, 0.85); // Shift Y origin down to align feet with isometric tiles
     this.updateDepth();
   }
 
   // Update depth so it sorts relative to tiles and other entities
   public updateDepth() {
-    // Entities stand on top of their tiles (depth is +5 relative to tile depth)
     this.sprite.depth = (this.isoX + this.isoY) * 10 + 5;
+  }
+
+  // Helper: converts movement delta into 8-directional suffix string
+  public calculateDirection(dx: number, dy: number): string {
+    if (dx > 0 && dy > 0) return 'se';
+    if (dx < 0 && dy > 0) return 'sw';
+    if (dx < 0 && dy < 0) return 'nw';
+    if (dx > 0 && dy < 0) return 'ne';
+    if (dx === 0 && dy > 0) return 's';
+    if (dx === 0 && dy < 0) return 'n';
+    if (dx > 0 && dy === 0) return 'e';
+    if (dx < 0 && dy === 0) return 'w';
+    return this.currentDir;
+  }
+
+  // Rotate character facing angle
+  public faceTowards(targetX: number, targetY: number) {
+    const dx = targetX - this.isoX;
+    const dy = targetY - this.isoY;
+    const dir = this.calculateDirection(dx, dy);
+    this.currentDir = dir;
+
+    // Reset frame to matching idle index in Stand Still row (index starts at 64)
+    const idx = this.directions.indexOf(dir);
+    if (idx !== -1) {
+      this.sprite.anims.stop();
+      this.sprite.setFrame(64 + idx);
+    }
   }
 
   // Action: Move to adjacent tile
@@ -61,16 +122,24 @@ export class Character {
       return false;
     }
 
-    // Check bounds & walkability
     if (!this.map.isWalkable(targetX, targetY)) {
       if (this.isPlayer) window.GameAPI.logAction(`Tile [${targetX}, ${targetY}] is blocked.`, 'system');
       return false;
     }
 
+    // Orient character direction
+    const dx = targetX - this.isoX;
+    const dy = targetY - this.isoY;
+    const dir = this.calculateDirection(dx, dy);
+    this.currentDir = dir;
+
     // Deduct AP
     this.ap -= apCost;
     this.isoX = targetX;
     this.isoY = targetY;
+
+    // Play directional walk animation loop
+    this.sprite.play(`walk_${dir}`);
 
     // Slide sprite smoothly to target screen position
     const screenPos = this.map.gridToScreen(this.isoX, this.isoY);
@@ -82,6 +151,14 @@ export class Character {
       onUpdate: () => this.updateDepth(),
       onComplete: () => {
         this.updateDepth();
+        
+        // Return to stand still frame
+        const idx = this.directions.indexOf(this.currentDir);
+        if (idx !== -1) {
+          this.sprite.anims.stop();
+          this.sprite.setFrame(64 + idx);
+        }
+
         if (this.isPlayer) {
           window.GameAPI.logAction(`Moved to [${this.isoX}, ${this.isoY}]. Remaining AP: ${this.ap}`, 'action');
         }
@@ -102,6 +179,9 @@ export class Character {
     this.isAiming = true;
     this.aimTarget = target;
     
+    // Turn to face target
+    this.faceTowards(target.isoX, target.isoY);
+
     window.GameAPI.logAction(`${this.name} raises bow and marks target: ${target.name}. (AP Remaining: ${this.ap})`, 'combat');
     return true;
   }
@@ -119,8 +199,14 @@ export class Character {
     }
 
     this.ap -= apCost;
-    // Increase draw tension by 50%
     this.drawTension = Math.min(100, this.drawTension + 50);
+
+    // Play drawing tension frame (Draw/Tension starts at frame 96)
+    const idx = this.directions.indexOf(this.currentDir);
+    if (idx !== -1) {
+      this.sprite.anims.stop();
+      this.sprite.setFrame(96 + idx);
+    }
 
     window.GameAPI.logAction(`${this.name} draws the bow string. Tension: ${this.drawTension}%. (AP Remaining: ${this.ap})`, 'combat');
     return true;
@@ -143,15 +229,31 @@ export class Character {
     const target = this.aimTarget;
     const tension = this.drawTension;
 
-    // Calculate hit probability and damage based on draw tension and distance
-    const dist = Phaser.Math.Distance.Between(this.isoX, this.isoY, target.isoX, target.isoY);
-    const hitChance = Math.max(30, Math.min(95, tension - dist * 5));
-    const roll = Math.random() * 100;
+    // Show release pose frame (Release starts at frame 112)
+    const idx = this.directions.indexOf(this.currentDir);
+    if (idx !== -1) {
+      this.sprite.anims.stop();
+      this.sprite.setFrame(112 + idx);
+    }
 
-    // Spawn an arrow projectile graphic
-    this.spawnArrowVisual(target, roll <= hitChance);
+    // Wait a brief moment to simulate the arrow release visually
+    this.scene.time.delayedCall(200, () => {
+      // Calculate hit probability and damage based on draw tension and distance
+      const dist = Phaser.Math.Distance.Between(this.isoX, this.isoY, target.isoX, target.isoY);
+      const hitChance = Math.max(30, Math.min(95, tension - dist * 5));
+      const roll = Math.random() * 100;
 
-    // Reset combat state
+      // Spawn projectile visual
+      this.spawnArrowVisual(target, roll <= hitChance);
+
+      // Return player back to idle stance frame
+      const idleIdx = this.directions.indexOf(this.currentDir);
+      if (idleIdx !== -1) {
+        this.sprite.setFrame(64 + idleIdx);
+      }
+    });
+
+    // Reset combat state variables
     this.isAiming = false;
     this.drawTension = 0;
     this.aimTarget = null;
