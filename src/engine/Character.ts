@@ -115,8 +115,8 @@ export class Character {
     }
   }
 
-  // Action: Move to adjacent tile
-  public move(targetX: number, targetY: number, apCost: number = 2): boolean {
+  // Action: Move to adjacent tile, supporting optional completion callback
+  public move(targetX: number, targetY: number, apCost: number = 2, onComplete?: () => void): boolean {
     if (this.ap < apCost) {
       if (this.isPlayer) window.GameAPI.logAction(`Insufficient AP. Need ${apCost} AP to move.`, 'system');
       return false;
@@ -161,6 +161,10 @@ export class Character {
 
         if (this.isPlayer) {
           window.GameAPI.logAction(`Moved to [${this.isoX}, ${this.isoY}]. Remaining AP: ${this.ap}`, 'action');
+        }
+
+        if (onComplete) {
+          onComplete();
         }
       }
     });

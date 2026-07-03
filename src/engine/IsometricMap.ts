@@ -211,4 +211,63 @@ export class IsometricMap {
 
   public getWidth() { return this.gridWidth; }
   public getHeight() { return this.gridHeight; }
+
+  /**
+   * BFS Pathfinding: finds the shortest path of coordinates to a target.
+   * Returns an array of Phaser.Math.Vector2 representing steps, or null if unreachable.
+   */
+  public findPath(
+    startX: number,
+    startY: number,
+    endX: number,
+    endY: number,
+    gateLocked: boolean,
+    gatePosY: number
+  ): Phaser.Math.Vector2[] | null {
+    if (startX === endX && startY === endY) return [];
+
+    // Goal tile must be walkable
+    if (!this.isWalkable(endX, endY)) return null;
+
+    const queue: { x: number; y: number; path: Phaser.Math.Vector2[] }[] = [];
+    const visited = new Set<string>();
+
+    queue.push({ x: startX, y: startY, path: [] });
+    visited.add(`${startX},${startY}`);
+
+    while (queue.length > 0) {
+      const { x, y, path } = queue.shift()!;
+
+      if (x === endX && y === endY) {
+        return path;
+      }
+
+      // Check adjacent orthogonal directions (N, E, S, W)
+      const neighbors = [
+        { x: x, y: y - 1 },
+        { x: x + 1, y: y },
+        { x: x, y: y + 1 },
+        { x: x - 1, y: y }
+      ];
+
+      for (const n of neighbors) {
+        if (n.x < 0 || n.x >= this.gridWidth || n.y < 0 || n.y >= this.gridHeight) continue;
+
+        const key = `${n.x},${n.y}`;
+        if (visited.has(key)) continue;
+
+        // Collision check
+        if (!this.isWalkable(n.x, n.y)) continue;
+
+        // Forest gate boundary check
+        if (gateLocked && n.y >= gatePosY) continue;
+
+        visited.add(key);
+        const newPath = [...path, new Phaser.Math.Vector2(n.x, n.y)];
+        queue.push({ x: n.x, y: n.y, path: newPath });
+      }
+    }
+
+    return null; // Unreachable
+  }
 }

@@ -30,6 +30,11 @@ export class GameScene extends Phaser.Scene {
   private gateLocked: boolean = true;
   private isAimingMode: boolean = false;
   private targetIndicator!: Phaser.GameObjects.Graphics;
+  
+  // Pathfinding state
+  private isWalkingPath: boolean = false;
+  private pathQueue: Phaser.Math.Vector2[] = [];
+  private pendingInteraction: { x: number, y: number } | null = null;
 
   // Keyboard controls
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
@@ -149,6 +154,7 @@ export class GameScene extends Phaser.Scene {
   private handleMapClick(gridX: number, gridY: number) {
     if (this.turnManager.getCurrentState() !== 'PLAYER') return;
     if (this.player.hp <= 0) return;
+    if (this.isWalkingPath) return; // Ignore input while walking automatically
 
     // Check distance to clicked tile
     const dist = Phaser.Math.Distance.Between(this.player.isoX, this.player.isoY, gridX, gridY);
@@ -166,50 +172,143 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    // Handle Interacting with NPC/Objects
-    if (dist <= 1.5) {
-      // Shrine interaction
-      if (gridX === this.shrinePos.x && gridY === this.shrinePos.y) {
-        this.player.faceTowards(this.shrinePos.x, this.shrinePos.y);
-        this.dialogueSystem.startShrineConversation(() => this.updateQuestGate());
+    // Check if clicked tile is an interactive NPC/object
+    const isInteractive = (gridX === this.shrinePos.x && gridY === this.shrinePos.y) ||
+                          (gridX === this.wardenPos.x && gridY === this.wardenPos.y) ||
+                          (gridX === this.boardPos.x && gridY === this.boardPos.y) ||
+                          (gridX === this.officialPos.x && gridY === this.officialPos.y);
+
+    if (isInteractive) {
+      if (dist <= 1.5) {
+        this.triggerInteraction(gridX, gridY);
         return;
-      }
-      // Warden interaction
-      if (gridX === this.wardenPos.x && gridY === this.wardenPos.y) {
-        this.player.faceTowards(this.wardenPos.x, this.wardenPos.y);
-        this.warden.faceTowards(this.player.isoX, this.player.isoY);
-        this.dialogueSystem.startWardenConversation(() => this.updateQuestGate());
-        return;
-      }
-      // Job Board interaction
-      if (gridX === this.boardPos.x && gridY === this.boardPos.y) {
-        this.player.faceTowards(this.boardPos.x, this.boardPos.y);
-        this.dialogueSystem.startWardenConversation(() => this.updateQuestGate());
-        return;
-      }
-      // Official interaction
-      if (gridX === this.officialPos.x && gridY === this.officialPos.y) {
-        this.player.faceTowards(this.officialPos.x, this.officialPos.y);
-        this.official.faceTowards(this.player.isoX, this.player.isoY);
-        this.dialogueSystem.startOfficialConversation();
+      } else {
+        // Pathfind to adjacent walkable tile
+        const adjacentTile = this.findWalkableAdjacent(gridX, gridY);
+        if (adjacentTile) {
+          const path = this.map.findPath(
+            this.player.isoX,
+            this.player.isoY,
+            adjacentTile.x,
+            adjacentTile.y,
+            this.gateLocked,
+            this.gatePos.y
+          );
+          if (path) {
+            this.pathQueue = path;
+            this.isWalkingPath = true;
+            this.pendingInteraction = { x: gridX, y: gridY };
+            this.executeNextPathStep();
+            return;
+          }
+        }
+        window.GameAPI.logAction("No clear path to reach that object.", "system");
         return;
       }
     }
 
-    // Handle Movement
-    if (dist <= 1.5 && (gridX !== this.player.isoX || gridY !== this.player.isoY)) {
-      // Gate restriction check: Village area is y <= 8, Forest is y >= 9
-      if (this.gateLocked && gridY >= this.gatePos.y && gridX >= 0) {
-        window.GameAPI.logAction("The Forest Gate is locked. The Warden holds the key.", "system");
+    // Handle standard tile movement (pathfinding over arbitrary distance)
+    if (gridX !== this.player.isoX || gridY !== this.player.isoY) {
+      if (!this.map.isWalkable(gridX, gridY)) {
+        window.GameAPI.logAction("That tile is blocked.", "system");
         return;
       }
 
-      const moved = this.player.move(gridX, gridY, 2);
-      if (moved) {
-        this.updateHUDState();
+      const path = this.map.findPath(
+        this.player.isoX,
+        this.player.isoY,
+        gridX,
+        gridY,
+        this.gateLocked,
+        this.gatePos.y
+      );
+
+      if (!path) {
+        window.GameAPI.logAction("No clear path to target.", "system");
+        return;
       }
-    } else if (dist > 1.5) {
-      window.GameAPI.logAction("Target tile too far. Click an adjacent tile to move.", "system");
+
+      if (path.length === 0) return;
+
+      this.pathQueue = path;
+      this.isWalkingPath = true;
+      this.executeNextPathStep();
+    }
+  }
+
+  // Execute next step in the queued path
+  private executeNextPathStep() {
+    if (this.pathQueue.length === 0) {
+      this.isWalkingPath = false;
+      this.updateHUDState();
+
+      // Trigger dialogue/interaction if we were walking to an NPC/object
+      if (this.pendingInteraction) {
+        const { x, y } = this.pendingInteraction;
+        this.pendingInteraction = null;
+        const dist = Phaser.Math.Distance.Between(this.player.isoX, this.player.isoY, x, y);
+        if (dist <= 1.5) {
+          this.triggerInteraction(x, y);
+        }
+      }
+      return;
+    }
+
+    if (this.player.ap < 2) {
+      window.GameAPI.logAction("Out of Action Points (AP). Stance halted.", "system");
+      this.pathQueue = [];
+      this.isWalkingPath = false;
+      this.updateHUDState();
+      return;
+    }
+
+    const nextStep = this.pathQueue.shift()!;
+    const moved = this.player.move(nextStep.x, nextStep.y, 2, () => {
+      this.executeNextPathStep();
+    });
+
+    if (moved) {
+      this.updateHUDState();
+    } else {
+      this.pathQueue = [];
+      this.isWalkingPath = false;
+      this.updateHUDState();
+    }
+  }
+
+  // Find a walkable adjacent tile to interact from
+  private findWalkableAdjacent(tx: number, ty: number): { x: number, y: number } | null {
+    const neighbors = [
+      { x: tx, y: ty - 1 },
+      { x: tx + 1, y: ty },
+      { x: tx, y: ty + 1 },
+      { x: tx - 1, y: ty }
+    ];
+    for (const n of neighbors) {
+      if (this.map.isWalkable(n.x, n.y)) {
+        if (this.gateLocked && n.y >= this.gatePos.y) continue;
+        return n;
+      }
+    }
+    return null;
+  }
+
+  // Helper to trigger interaction overlay dialogues
+  private triggerInteraction(gridX: number, gridY: number) {
+    if (gridX === this.shrinePos.x && gridY === this.shrinePos.y) {
+      this.player.faceTowards(this.shrinePos.x, this.shrinePos.y);
+      this.dialogueSystem.startShrineConversation(() => this.updateQuestGate());
+    } else if (gridX === this.wardenPos.x && gridY === this.wardenPos.y) {
+      this.player.faceTowards(this.wardenPos.x, this.wardenPos.y);
+      this.warden.faceTowards(this.player.isoX, this.player.isoY);
+      this.dialogueSystem.startWardenConversation(() => this.updateQuestGate());
+    } else if (gridX === this.boardPos.x && gridY === this.boardPos.y) {
+      this.player.faceTowards(this.boardPos.x, this.boardPos.y);
+      this.dialogueSystem.startWardenConversation(() => this.updateQuestGate());
+    } else if (gridX === this.officialPos.x && gridY === this.officialPos.y) {
+      this.player.faceTowards(this.officialPos.x, this.officialPos.y);
+      this.official.faceTowards(this.player.isoX, this.player.isoY);
+      this.dialogueSystem.startOfficialConversation();
     }
   }
 
@@ -277,7 +376,7 @@ export class GameScene extends Phaser.Scene {
 
   // Update states, disable buttons based on AP/Turns
   private updateHUDState() {
-    const isPlayerTurn = this.turnManager.getCurrentState() === 'PLAYER' && this.player.hp > 0;
+    const isPlayerTurn = this.turnManager.getCurrentState() === 'PLAYER' && this.player.hp > 0 && !this.isWalkingPath;
     
     // Sync AP display in overlay
     const apCurrent = document.getElementById('ap-current');
