@@ -8,16 +8,23 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
-  <script type="module" crossorigin src="./assets/index-DN-4N7jq.js"></script>
+  <script type="module" crossorigin src="./assets/index-PnqHyc73.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/phaser-0RJB29YE.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-CjzkJBIr.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-CvR2erYp.css">
 </head>
 <body>
   <div id="app">
     <!-- Header -->
     <header class="game-header">
-      <h1 class="logo">THING IN THE WOODS</h1>
-      <div class="subtitle">Agent of the Deep Deity</div>
+      <div class="header-left">
+        <h1 class="logo">THING IN THE WOODS</h1>
+        <div class="subtitle">Agent of the Deep Deity</div>
+      </div>
+      <!-- Mode Switcher Navigation -->
+      <nav class="mode-nav">
+        <button id="nav-mode-play" class="mode-btn active">🎮 Play Game</button>
+        <button id="nav-mode-editor" class="mode-btn">🗺️ Map Editor</button>
+      </nav>
     </header>
 
     <!-- Main Workspace -->
@@ -25,7 +32,7 @@
       <!-- Phaser Canvas Container -->
       <section class="viewport-panel">
         <div id="game-container" class="canvas-frame"></div>
-        <div class="action-bar-overlay">
+        <div id="play-action-bar" class="action-bar-overlay">
           <div class="ap-display">
             <span class="ap-icon">⚡</span> AP: <span id="ap-current">10</span>/<span id="ap-max">10</span>
           </div>
@@ -37,44 +44,208 @@
           <button id="btn-release" class="action-btn">Release (3 AP)</button>
           <button id="btn-end-turn" class="action-btn end-turn-btn">End Turn</button>
         </div>
+
+        <!-- Editor Toolbar Overlay (Visible in Editor Mode) -->
+        <div id="editor-action-bar" class="action-bar-overlay editor-overlay" style="display: none;">
+          <div class="editor-tool-group">
+            <button id="tool-paint" class="editor-tool-btn active" title="Paint Brush (Click/Drag)">🖌️ Paint</button>
+            <button id="tool-fill" class="editor-tool-btn" title="Bucket Fill Area">🪣 Fill</button>
+            <button id="tool-erase" class="editor-tool-btn" title="Eraser">🧹 Erase</button>
+            <button id="tool-entity" class="editor-tool-btn" title="Place Entity Marker">📍 Entity</button>
+            <button id="tool-select" class="editor-tool-btn" title="Select & Inspect">🔍 Select</button>
+          </div>
+          <div class="editor-action-group">
+            <button id="btn-editor-grid" class="editor-action-btn" title="Toggle Grid Lines">🌐 Grid: ON</button>
+            <button id="btn-editor-clear" class="editor-action-btn danger-btn" title="Clear Map">🗑️ Clear</button>
+            <button id="btn-editor-export" class="editor-action-btn primary-btn" title="Export Map JSON">💾 Export JSON</button>
+            <label class="editor-action-btn file-input-label" title="Import Map JSON">
+              📂 Import JSON
+              <input type="file" id="input-editor-import" accept=".json" style="display:none;">
+            </label>
+            <button id="btn-editor-test" class="editor-action-btn test-btn" title="Playtest Map">▶️ Test Map</button>
+          </div>
+        </div>
       </section>
 
-      <!-- Sidebar UI Dashboard (Deity favor, dialogue, action log) -->
+      <!-- Sidebar UI Dashboard (Deity favor, dialogue, action log OR Editor Inspector) -->
       <section class="dashboard-panel">
-        <!-- Deity Status Tracker -->
-        <div class="card favor-card">
-          <h3>Shrine Alignment</h3>
-          <div class="stat-group">
-            <div class="stat-row">
-              <span class="label">Divine Favor:</span>
-              <div class="bar-container"><div id="bar-favor" class="bar favor-bar" style="width: 50%;"></div></div>
-              <span id="val-favor" class="value">50</span>
+        <!-- GAME PLAY DASHBOARD PANELS -->
+        <div id="play-dashboard-content">
+          <!-- Deity Status Tracker -->
+          <div class="card favor-card">
+            <h3>Shrine Alignment</h3>
+            <div class="stat-group">
+              <div class="stat-row">
+                <span class="label">Divine Favor:</span>
+                <div class="bar-container"><div id="bar-favor" class="bar favor-bar" style="width: 50%;"></div></div>
+                <span id="val-favor" class="value">50</span>
+              </div>
+              <div class="stat-row">
+                <span class="label">Village Trust:</span>
+                <div class="bar-container"><div id="bar-trust" class="bar trust-bar" style="width: 50%;"></div></div>
+                <span id="val-trust" class="value">50</span>
+              </div>
+              <div class="stat-row">
+                <span class="label">Forest Anger:</span>
+                <div class="bar-container"><div id="bar-anger" class="bar anger-bar" style="width: 20%;"></div></div>
+                <span id="val-anger" class="value">20</span>
+              </div>
+              <div class="stat-row">
+                <span class="label">Deity Patience:</span>
+                <div class="bar-container"><div id="bar-patience" class="bar patience-bar" style="width: 80%;"></div></div>
+                <span id="val-patience" class="value">80</span>
+              </div>
             </div>
-            <div class="stat-row">
-              <span class="label">Village Trust:</span>
-              <div class="bar-container"><div id="bar-trust" class="bar trust-bar" style="width: 50%;"></div></div>
-              <span id="val-trust" class="value">50</span>
+          </div>
+
+          <!-- Dialogue Box -->
+          <div class="card dialogue-card">
+            <h3>Dialogue Parser</h3>
+            <div id="dialogue-box" class="dialogue-box-content">
+              <p class="dialogue-placeholder">Approach the shrine or speak to village folk to begin...</p>
             </div>
-            <div class="stat-row">
-              <span class="label">Forest Anger:</span>
-              <div class="bar-container"><div id="bar-anger" class="bar anger-bar" style="width: 20%;"></div></div>
-              <span id="val-anger" class="value">20</span>
-            </div>
-            <div class="stat-row">
-              <span class="label">Deity Patience:</span>
-              <div class="bar-container"><div id="bar-patience" class="bar patience-bar" style="width: 80%;"></div></div>
-              <span id="val-patience" class="value">80</span>
-            </div>
+            <div id="dialogue-choices" class="dialogue-choices-container"></div>
           </div>
         </div>
 
-        <!-- Dialogue Box -->
-        <div class="card dialogue-card">
-          <h3>Dialogue Parser</h3>
-          <div id="dialogue-box" class="dialogue-box-content">
-            <p class="dialogue-placeholder">Approach the shrine or speak to village folk to begin...</p>
+        <!-- MAP EDITOR DASHBOARD PANELS (Visible in Editor Mode) -->
+        <div id="editor-dashboard-content" style="display: none;">
+          <!-- Tileset Asset Browser Card -->
+          <div class="card editor-card">
+            <h3>Tileset Asset Browser</h3>
+            <div class="tile-palette-grid">
+              <button class="tile-palette-btn active" data-tile-id="0" title="Grass Terrain">
+                <span class="tile-preview grass-preview"></span>
+                <span class="tile-name">Grass</span>
+              </button>
+              <button class="tile-palette-btn" data-tile-id="1" title="Root Base">
+                <span class="tile-preview root-preview"></span>
+                <span class="tile-name">Root Base</span>
+              </button>
+              <button class="tile-palette-btn" data-tile-id="2" title="Fern Cluster">
+                <span class="tile-preview fern-preview"></span>
+                <span class="tile-name">Fern</span>
+              </button>
+              <button class="tile-palette-btn" data-tile-id="3" title="Overgrown Ruin">
+                <span class="tile-preview overgrown-preview"></span>
+                <span class="tile-name">Moss Ruin</span>
+              </button>
+
+              <button class="tile-palette-btn" data-tile-id="4" title="Stone Path">
+                <span class="tile-preview path-preview"></span>
+                <span class="tile-name">Stone Path</span>
+              </button>
+              <button class="tile-palette-btn" data-tile-id="5" title="Cobblestone Road">
+                <span class="tile-preview cobble-preview"></span>
+                <span class="tile-name">Cobblestone</span>
+              </button>
+              <button class="tile-palette-btn" data-tile-id="6" title="Muddy Swamp">
+                <span class="tile-preview mud-preview"></span>
+                <span class="tile-name">Swamp Mud</span>
+              </button>
+              <button class="tile-palette-btn" data-tile-id="11" title="Ruin Floor">
+                <span class="tile-preview ruin-preview"></span>
+                <span class="tile-name">Ruin Floor</span>
+              </button>
+
+              <button class="tile-palette-btn" data-tile-id="7" title="Stone Wall">
+                <span class="tile-preview wall-preview"></span>
+                <span class="tile-name">Stone Wall</span>
+              </button>
+              <button class="tile-palette-btn" data-tile-id="8" title="Mossy Wall">
+                <span class="tile-preview mossywall-preview"></span>
+                <span class="tile-name">Mossy Wall</span>
+              </button>
+              <button class="tile-palette-btn" data-tile-id="9" title="Ancient Pillar">
+                <span class="tile-preview pillar-preview"></span>
+                <span class="tile-name">Pillar</span>
+              </button>
+              <button class="tile-palette-btn" data-tile-id="10" title="Ruin Archway">
+                <span class="tile-preview arch-preview"></span>
+                <span class="tile-name">Rune Arch</span>
+              </button>
+
+              <button class="tile-palette-btn" data-tile-id="12" title="Broken Wall">
+                <span class="tile-preview broken-preview"></span>
+                <span class="tile-name">Broken Wall</span>
+              </button>
+              <button class="tile-palette-btn" data-tile-id="13" title="Glowing Mushroom">
+                <span class="tile-preview mushroom-preview"></span>
+                <span class="tile-name">Mushroom</span>
+              </button>
+              <button class="tile-palette-btn" data-tile-id="14" title="Gnarled Tree">
+                <span class="tile-preview tree-preview"></span>
+                <span class="tile-name">Gnarled Tree</span>
+              </button>
+              <button class="tile-palette-btn" data-tile-id="15" title="Ember Campfire">
+                <span class="tile-preview campfire-preview"></span>
+                <span class="tile-name">Campfire</span>
+              </button>
+
+              <button class="tile-palette-btn" data-tile-id="16" title="Ancient Deity Totem">
+                <span class="tile-preview totem-preview"></span>
+                <span class="tile-name">Deity Totem</span>
+              </button>
+              <button class="tile-palette-btn" data-tile-id="17" title="Mystic Water Pool">
+                <span class="tile-preview pool-preview"></span>
+                <span class="tile-name">Mystic Pool</span>
+              </button>
+            </div>
           </div>
-          <div id="dialogue-choices" class="dialogue-choices-container"></div>
+
+          <!-- Entity Type Selector Card -->
+          <div id="entity-selector-card" class="card editor-card" style="display: none;">
+            <h3>Entity Type Marker</h3>
+            <div class="entity-type-grid">
+              <button class="entity-type-btn active" data-entity-type="PLAYER_SPAWN">
+                <span class="badge player-badge">P</span> Player Start
+              </button>
+              <button class="entity-type-btn" data-entity-type="MONSTER_SPAWN">
+                <span class="badge monster-badge">M</span> Monster Spawn
+              </button>
+              <button class="entity-type-btn" data-entity-type="SHRINE">
+                <span class="badge shrine-badge">S</span> Ancient Shrine
+              </button>
+              <button class="entity-type-btn" data-entity-type="TORCH">
+                <span class="badge torch-badge">T</span> Light Torch
+              </button>
+            </div>
+          </div>
+
+          <!-- Object Property Inspector Card -->
+          <div class="card editor-card inspector-card">
+            <h3>Object Inspector</h3>
+            <div class="inspector-form">
+              <div class="inspector-field">
+                <label>Grid Coord:</label>
+                <span id="inspector-coords" class="field-val">[0, 0]</span>
+              </div>
+              <div class="inspector-field">
+                <label>Selected Tile:</label>
+                <span id="inspector-tile-name" class="field-val">grass_flat</span>
+              </div>
+              <div class="inspector-field">
+                <label for="inspector-walkable">Walkable:</label>
+                <input type="checkbox" id="inspector-walkable" checked>
+              </div>
+              <div class="inspector-field">
+                <label for="inspector-occlusion">Occlusion Mode:</label>
+                <select id="inspector-occlusion">
+                  <option value="NONE">None</option>
+                  <option value="SILHOUETTE">SILHOUETTE (Fade)</option>
+                  <option value="KNOCKOUT">KNOCKOUT (Stencil)</option>
+                </select>
+              </div>
+              <div class="inspector-field">
+                <label for="inspector-ap-cost">AP Movement Cost:</label>
+                <input type="number" id="inspector-ap-cost" value="1" min="1" max="5">
+              </div>
+              <div id="inspector-entity-row" class="inspector-field" style="display: none;">
+                <label>Entity at Tile:</label>
+                <span id="inspector-entity-name" class="field-val">None</span>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- Combat & Action Logs -->
@@ -84,15 +255,21 @@
             <div class="log-entry system-log">Engine loading... Welcome, Agent.</div>
           </div>
         </div>
-      </main>
+      </section>
     </main>
 
     <!-- Footer / Control Hint Overlay -->
     <footer class="game-footer">
-      <div class="controls-hint">
+      <div id="hint-play" class="controls-hint">
         <span class="key">WASD / Arrow Keys</span> Pan Camera | 
         <span class="key">Left-Click</span> Interact / Move / Target | 
         <span class="key">Buttons</span> Execute AP Archery (Aim / Draw / Release)
+      </div>
+      <div id="hint-editor" class="controls-hint" style="display: none;">
+        <span class="key">WASD / Middle-Drag</span> Pan Camera | 
+        <span class="key">Scroll Wheel</span> Zoom | 
+        <span class="key">Left-Click</span> Paint / Place / Inspect | 
+        <span class="key">Right-Click + Drag</span> Pan
       </div>
     </footer>
   </div>

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { Preloader } from './scenes/Preloader';
 import { GameScene } from './scenes/GameScene';
+import { EditorScene } from './scenes/EditorScene';
 
 // Define a type for our global game state API to update the HTML dashboard
 export interface DashboardAPI {
@@ -11,6 +12,22 @@ export interface DashboardAPI {
   logAction: (message: string, type?: 'system' | 'combat' | 'deity' | 'action') => void;
   setDialogue: (speaker: string, speakerClass: string, text: string, choices?: Array<{ text: string, callback: () => void }>) => void;
   clearDialogue: () => void;
+}
+
+export interface EditorAPI {
+  scene?: EditorScene;
+  setTool?: (tool: any) => void;
+  setTileId?: (tileId: number) => void;
+  setEntityType?: (type: any) => void;
+  toggleGrid?: (visible?: boolean) => void;
+  clearMap?: () => void;
+  exportMapJSON?: () => void;
+  importMapJSON?: (jsonStr: string) => void;
+  updateTileMetadata?: (tileId: number, partial: any) => void;
+  testMapInGame?: () => void;
+  onSceneReady?: (scene: EditorScene) => void;
+  onInspectorUpdate?: (data: any) => void;
+  onModeChange?: (mode: 'play' | 'editor') => void;
 }
 
 // Implement the DOM binding API
@@ -77,9 +94,12 @@ const createDashboardAPI = (): DashboardAPI => {
 declare global {
   interface Window {
     GameAPI: DashboardAPI;
+    EditorAPI: EditorAPI;
+    game: Phaser.Game;
   }
 }
 window.GameAPI = createDashboardAPI();
+window.EditorAPI = window.EditorAPI || {};
 
 // Phaser Config
 const config: Phaser.Types.Core.GameConfig = {
@@ -88,7 +108,7 @@ const config: Phaser.Types.Core.GameConfig = {
   height: 550,
   parent: 'game-container',
   backgroundColor: '#050608',
-  scene: [Preloader, GameScene],
+  scene: [Preloader, GameScene, EditorScene],
   physics: {
     default: 'arcade',
     arcade: {
@@ -104,4 +124,6 @@ const config: Phaser.Types.Core.GameConfig = {
 
 // Start the game
 export const game = new Phaser.Game(config);
+window.game = game;
 window.GameAPI.logAction('System loaded. Game starting...', 'system');
+

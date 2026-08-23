@@ -36,6 +36,10 @@ export class GameScene extends Phaser.Scene {
   private pathQueue: Phaser.Math.Vector2[] = [];
   private pendingInteraction: { x: number, y: number } | null = null;
 
+  // Graphics overlays
+  private hoverGraphics!: Phaser.GameObjects.Graphics;
+  private hoverText!: Phaser.GameObjects.Text;
+
   // Keyboard controls
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd!: {
@@ -45,14 +49,37 @@ export class GameScene extends Phaser.Scene {
     D: Phaser.Input.Keyboard.Key;
   };
 
+  private customMapData?: any;
+
   constructor() {
     super('GameScene');
+  }
+
+  public init(data?: { customMapData?: any }) {
+    if (data && data.customMapData) {
+      this.customMapData = data.customMapData;
+    }
   }
 
   create() {
     // 1. Initialize Map (15x15 grid)
     this.map = new IsometricMap(this, 15, 15);
-    this.map.renderMap();
+    if (this.customMapData) {
+      this.map.loadMapData(this.customMapData);
+      
+      // Override spawn positions if entities exist in custom map
+      const entities = this.map.getEntities();
+      const pSpawn = entities.find(e => e.type === 'PLAYER_SPAWN');
+      if (pSpawn) {
+        // Player spawn override
+      }
+      const sSpawn = entities.find(e => e.type === 'SHRINE');
+      if (sSpawn) {
+        this.shrinePos = { x: sSpawn.x, y: sSpawn.y };
+      }
+    } else {
+      this.map.renderMap();
+    }
 
     // 2. Initialize Dialogue System
     this.dialogueSystem = new DialogueSystem();
@@ -106,9 +133,17 @@ export class GameScene extends Phaser.Scene {
 
     // Click on map listener
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      const worldPoint = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
-      const gridPos = this.map.screenToGrid(worldPoint.x, worldPoint.y);
+      if (pointer.rightButtonDown()) return;
+      console.log(`🎮 [GameScene] pointerdown: screen(${Math.round(pointer.x)}, ${Math.round(pointer.y)}) world(${Math.round(pointer.worldX)}, ${Math.round(pointer.worldY)}) active:${this.sys.settings.active}`);
+      const gridPos = this.map.screenToGrid(pointer.worldX, pointer.worldY);
       this.handleMapClick(gridPos.x, gridPos.y);
+    });
+
+    this.hoverGraphics = this.add.graphics();
+    this.hoverGraphics.setDepth(9999);
+
+    this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      this.updateHoverHighlight(pointer);
     });
 
     // Initial camera placement
@@ -150,11 +185,63 @@ export class GameScene extends Phaser.Scene {
     this.drawTargetIndicator();
   }
 
+  private updateHoverHighlight(pointer: Phaser.Input.Pointer) {
+    this.hoverGraphics.clear();
+    const gridPos = this.map.screenToGrid(pointer.worldX, pointer.worldY);
+
+    if (!this.map.isValidGridPos(gridPos.x, gridPos.y)) {
+      if (this.hoverText) this.hoverText.setVisible(false);
+      return;
+    }
+
+    const tile = this.map.getTile(gridPos.x, gridPos.y);
+    const tileName = tile ? tile.name : 'Unknown';
+    const screenPos = this.map.gridToScreen(gridPos.x, gridPos.y);
+    const tw = 64 / 2;
+    const th = 32 / 2;
+
+    // Draw isometric hover diamond
+    this.hoverGraphics.lineStyle(2, 0x10b981, 0.9);
+    this.hoverGraphics.fillStyle(0x10b981, 0.2);
+
+    this.hoverGraphics.beginPath();
+    this.hoverGraphics.moveTo(screenPos.x, screenPos.y - th);
+    this.hoverGraphics.lineTo(screenPos.x + tw, screenPos.y);
+    this.hoverGraphics.lineTo(screenPos.x, screenPos.y + th);
+    this.hoverGraphics.lineTo(screenPos.x - tw, screenPos.y);
+    this.hoverGraphics.closePath();
+    this.hoverGraphics.fillPath();
+    this.hoverGraphics.strokePath();
+
+    if (!this.hoverText) {
+      this.hoverText = this.add.text(0, 0, '', {
+        fontFamily: 'Outfit, sans-serif',
+        fontSize: '11px',
+        color: '#10b981',
+        backgroundColor: '#052e16',
+        padding: { x: 6, y: 3 }
+      }).setOrigin(0.5, 1.7).setDepth(10001);
+    }
+
+    this.hoverText.setPosition(screenPos.x, screenPos.y - th);
+    this.hoverText.setText(`[${gridPos.x}, ${gridPos.y}] ${tileName}`);
+    this.hoverText.setVisible(true);
+  }
+
   // Handle map pointer clicks
   private handleMapClick(gridX: number, gridY: number) {
+    if (!this.sys.settings.active || !this.sys.settings.visible) return;
     if (this.turnManager.getCurrentState() !== 'PLAYER') return;
-    if (this.player.hp <= 0) return;
-    if (this.isWalkingPath) return; // Ignore input while walking automatically
+  if (this.player.hp <= 0) return;
+  if (this.isWalkingPath) return; // Ignore input while walking automatically
+
+  if (!this.map.isValidGridPos(gridX, gridY)) {
+    window.GameAPI.logAction(`⚠️ Clicked outside map grid [${gridX}, ${gridY}]`, 'system');
+    return;
+  }
+
+  const tile = this.map.getTile(gridX, gridY);
+  window.GameAPI.logAction(`🎯 Target clicked: Tile [${gridX}, ${gridY}] (${tile ? tile.name : 'Unknown'})`, 'action');
 
     // Check distance to clicked tile
     const dist = Phaser.Math.Distance.Between(this.player.isoX, this.player.isoY, gridX, gridY);
