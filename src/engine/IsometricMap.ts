@@ -56,8 +56,15 @@ export class IsometricMap {
   private gridHeight: number;
   private tileWidth: number = 64;
   private tileHeight: number = 32; // Standard 2:1 isometric ratio
-  private mapGrid: number[][];
-  private tileSprites: Phaser.GameObjects.Image[][];
+  
+  // 2-Layer Map Architecture: Ground Terrain + Overlay Objects/Structures
+  private mapGrid: number[][];       // Backward-compatible single grid array
+  private groundGrid: number[][];    // Layer 0: Ground Terrain (grass, stone_path, ruin_floor, etc.)
+  private objectGrid: number[][];    // Layer 1: Objects & Structures (arches, trees, walls, mushrooms, etc.)
+  
+  private tileSprites: Phaser.GameObjects.Image[][]; // Ground tile sprites
+  private objectSprites: (Phaser.GameObjects.Image | null)[][]; // Overlay object sprites
+  
   private customMetadataMap: Record<number, TileMetadata> = JSON.parse(JSON.stringify(TILE_METADATA));
   private entities: MapEntityData[] = [];
   
@@ -73,54 +80,67 @@ export class IsometricMap {
     this.originY = 80; // Align towards the top so isometric projects downwards
 
     this.mapGrid = [];
+    this.groundGrid = [];
+    this.objectGrid = [];
     this.tileSprites = [];
+    this.objectSprites = [];
     this.generateDefaultMap();
+  }
+
+  // Helper: check if a tile ID is an overlay object/structure
+  public isObjectTile(tileId: number): boolean {
+    // 7: stone_wall, 8: mossy_wall, 9: ancient_pillar, 10: ruin_arch, 12: broken_wall, 13: glowing_mushroom, 14: gnarled_tree, 15: campfire, 16: ancient_totem, 17: mystic_pool, 1: root_base, 2: fern_cluster, 3: overgrown_ruin
+    return [1, 2, 3, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17].includes(tileId);
   }
 
   // Generates a nice default village + forest layout for the GDD MVP
   private generateDefaultMap() {
     for (let y = 0; y < this.gridHeight; y++) {
       this.mapGrid[y] = [];
+      this.groundGrid[y] = [];
+      this.objectGrid[y] = [];
       for (let x = 0; x < this.gridWidth; x++) {
-        // Default to grass_flat (0)
-        let tileId = 0;
+        let groundId = 0; // Default to grass_flat
+        let objectId = 0; // Default to no object
 
         // Path (4) connecting village to forest
         if (x === 4 && y < 10) {
-          tileId = 4;
+          groundId = 4;
         } else if (y === 5 && x <= 6) {
-          tileId = 4;
+          groundId = 4;
         }
 
         // Ruined Temple Area (8, 9, 10, 11) in the forest (bottom-right)
         if (x >= 9 && x <= 12 && y >= 9 && y <= 12) {
-          tileId = 11; // Ruin Floor
+          groundId = 11; // Ruin Floor
           
           // Outer pillars
           if ((x === 9 || x === 12) && (y === 9 || y === 12)) {
-            tileId = 9; // Ancient Pillar
+            objectId = 9; // Ancient Pillar on Ruin Floor
           }
           // Ruined archway at the entrance of the temple
           if (x === 10 && y === 9) {
-            tileId = 10; // Ruin Arch
+            objectId = 10; // Ruin Arch on Ruin Floor
           }
         }
 
         // Add some random details
-        if (tileId === 0) {
+        if (groundId === 0 && objectId === 0) {
           const rand = Math.random();
           if (rand < 0.06) {
-            tileId = 2; // Fern cluster
+            objectId = 2; // Fern cluster
           } else if (rand < 0.10) {
-            tileId = 13; // Glowing mushroom (mystical vibes)
+            objectId = 13; // Glowing mushroom (mystical vibes)
           } else if (rand < 0.13) {
-            tileId = 1; // Root base
+            objectId = 1; // Root base
           } else if (rand < 0.16) {
-            tileId = 14; // Gnarled tree
+            objectId = 14; // Gnarled tree
           }
         }
 
-        this.mapGrid[y][x] = tileId;
+        this.groundGrid[y][x] = groundId;
+        this.objectGrid[y][x] = objectId;
+        this.mapGrid[y][x] = objectId > 0 ? objectId : groundId;
       }
     }
   }
@@ -133,42 +153,42 @@ export class IsometricMap {
     3: 3,               // overgrown_ruin
     4: 5,               // stone_path
     5: 6,               // cobblestone_road
-    6: 7,               // muddy_swamp
-    7: 'stone_wall',    // procedural 2.5D stone wall
-    8: 'mossy_wall',    // procedural 2.5D mossy wall
-    9: 'ancient_pillar', // procedural 2.5D pillar
-    10: 'ruin_arch',    // procedural 2.5D rune arch
-    11: 5,              // ruin_floor (engraved stone pavement tile)
-    12: 'broken_wall',                // procedural 2.5D broken wall
-    13: 'glowing_mushroom_procedural', // procedural bioluminescent glowing mushroom clump
-    14: 'gnarled_tree',               // procedural 2.5D tree
-    15: 'campfire',     // procedural 2.5D campfire
-    16: 'ancient_totem', // procedural 2.5D totem
-    17: 1               // mystic_pool (Teal Swirling Water Spring)
+    6: 'muddy_swamp_hd',   // High-resolution 2.5D Muddy Swamp
+    7: 'stone_wall_hd',        // High-resolution 2.5D stone wall
+    8: 'mossy_wall_hd',        // High-resolution 2.5D mossy wall
+    9: 'ancient_pillar_hd',    // High-resolution 2.5D pillar
+    10: 'ruin_arch_hd',        // High-resolution 2.5D rune archway
+    11: 5,                     // ruin_floor (engraved stone pavement tile)
+    12: 'stone_wall_hd',       // broken_wall -> stone wall HD
+    13: 'glowing_mushroom_hd', // High-resolution 2.5D bioluminescent mushroom clump
+    14: 'gnarled_tree_hd',     // High-resolution 2.5D gnarled tree
+    15: 'campfire_hd',         // High-resolution 2.5D campfire
+    16: 'ancient_totem',       // procedural 2.5D totem
+    17: 'mystic_pool_hd'       // High-resolution 2.5D Mystic Pool
   };
 
   // Per-tile exact empirical origin alignment:
   // - Ground tiles use (0.5, 0.401) matching the exact pixel center of the top diamond in 352x384 frames (Py = 154px).
   // - 2.5D structures and props use their exact bottom base anchor so they rest flat on top of the ground diamond.
   private tileOriginMapping: Record<number, { x: number; y: number }> = {
-    0:  { x: 0.5, y: 0.401 },  // grass_flat (exact pixel center Py=154px)
-    1:  { x: 0.5, y: 0.401 },  // root_base (original high-res tree root base)
-    2:  { x: 0.5, y: 0.401 },  // fern_cluster
-    3:  { x: 0.5, y: 0.401 },  // overgrown_ruin
-    4:  { x: 0.5, y: 0.401 },  // stone_path
-    5:  { x: 0.5, y: 0.401 },  // cobblestone_road
-    6:  { x: 0.5, y: 0.401 },  // muddy_swamp
-    7:  { x: 0.5, y: 0.77 },   // stone_wall (procedural 2.5D wall block base)
-    8:  { x: 0.5, y: 0.77 },   // mossy_wall (procedural 2.5D wall block base)
-    9:  { x: 0.5, y: 0.833 },  // ancient_pillar
-    10: { x: 0.5, y: 0.875 },  // ruin_arch
-    11: { x: 0.5, y: 0.401 },  // ruin_floor
-    12: { x: 0.5, y: 0.77 },   // broken_wall
-    13: { x: 0.5, y: 0.78 },   // glowing_mushroom (procedural bioluminescent clump)
-    14: { x: 0.5, y: 0.895 },  // gnarled_tree (roots sit flat on ground diamond)
-    15: { x: 0.5, y: 0.8125 }, // campfire (stone ring sits flat on ground diamond)
-    16: { x: 0.5, y: 0.875 },  // ancient_totem (monolith base sits flat on ground diamond)
-    17: { x: 0.5, y: 0.401 }   // mystic_pool
+    0:  { x: 0.5, y: 0.401 },    // grass_flat (exact pixel center Py=154px)
+    1:  { x: 0.5, y: 0.401 },    // root_base (original high-res tree root base)
+    2:  { x: 0.5, y: 0.401 },    // fern_cluster
+    3:  { x: 0.5, y: 0.401 },    // overgrown_ruin
+    4:  { x: 0.5, y: 0.401 },    // stone_path
+    5:  { x: 0.5, y: 0.401 },    // cobblestone_road
+    6:  { x: 0.4995, y: 0.4354 },// muddy_swamp_hd
+    7:  { x: 0.4988, y: 0.6993 },// stone_wall_hd (seamless 1x1x2 wall block)
+    8:  { x: 0.4988, y: 0.8269 },// mossy_wall_hd (seamless 1x1x2 wall block)
+    9:  { x: 0.4984, y: 0.8640 },// ancient_pillar_hd
+    10: { x: 0.4799, y: 0.8267 },// ruin_arch_hd
+    11: { x: 0.5, y: 0.401 },    // ruin_floor
+    12: { x: 0.4988, y: 0.6993 },// broken_wall -> stone_wall_hd
+    13: { x: 0.4964, y: 0.8356 },// glowing_mushroom_hd
+    14: { x: 0.5687, y: 0.9110 },// gnarled_tree_hd
+    15: { x: 0.5009, y: 0.6014 },// campfire_hd
+    16: { x: 0.5, y: 0.875 },    // ancient_totem (monolith base sits flat on ground diamond)
+    17: { x: 0.4823, y: 0.6500 } // mystic_pool_hd
   };
 
   public getTileOrigin(tileId: number): { x: number; y: number } {
@@ -178,35 +198,67 @@ export class IsometricMap {
   public renderMap() {
     for (let y = 0; y < this.gridHeight; y++) {
       this.tileSprites[y] = [];
+      this.objectSprites[y] = [];
+
       for (let x = 0; x < this.gridWidth; x++) {
-        const tileId = this.mapGrid[y][x];
+        const groundId = this.groundGrid[y][x] ?? 0;
+        const objectId = this.objectGrid[y][x] ?? 0;
         const screenPos = this.gridToScreen(x, y);
 
-        const frameVal = this.tileFrameMapping[tileId] ?? 0;
-        const origin = this.getTileOrigin(tileId);
-        let sprite: Phaser.GameObjects.Image;
+        // 1. Layer 0: Ground Terrain Sprite
+        const groundFrameVal = this.tileFrameMapping[groundId] ?? 0;
+        const groundOrigin = this.getTileOrigin(groundId);
+        let groundSprite: Phaser.GameObjects.Image;
 
-        if (typeof frameVal === 'string') {
-          sprite = this.scene.add.image(screenPos.x, screenPos.y, frameVal);
-          sprite.setOrigin(origin.x, origin.y);
+        if (typeof groundFrameVal === 'string') {
+          groundSprite = this.scene.add.image(screenPos.x, screenPos.y, groundFrameVal);
+          if (groundFrameVal.endsWith('_hd')) {
+            groundSprite.setScale(64 / groundSprite.width);
+          }
+          groundSprite.setOrigin(groundOrigin.x, groundOrigin.y);
         } else {
-          sprite = this.scene.add.image(screenPos.x, screenPos.y, 'tileset', frameVal);
-          sprite.setScale(64 / 352);
-          sprite.setOrigin(origin.x, origin.y);
-          // Crop off the extra bottom frame artifact (rows 250..384 in frame)
-          sprite.setCrop(0, 0, 352, 245);
+          groundSprite = this.scene.add.image(screenPos.x, screenPos.y, 'tileset', groundFrameVal);
+          groundSprite.setScale(64 / 352);
+          groundSprite.setOrigin(groundOrigin.x, groundOrigin.y);
+          groundSprite.setCrop(0, 0, 352, 245);
         }
-        
-        // Save metadata on the sprite object
-        (sprite as any).isoX = x;
-        (sprite as any).isoY = y;
-        (sprite as any).isIso = true;
-        (sprite as any).tileId = tileId;
 
-        // Custom depth formula: tiles have slightly lower depth than entities on them
-        sprite.depth = (x + y) * 10;
+        (groundSprite as any).isoX = x;
+        (groundSprite as any).isoY = y;
+        (groundSprite as any).isIso = true;
+        (groundSprite as any).tileId = groundId;
+        groundSprite.depth = (x + y) * 10;
+        this.tileSprites[y][x] = groundSprite;
 
-        this.tileSprites[y][x] = sprite;
+        // 2. Layer 1: Overlay Object / Structure Sprite (if present)
+        if (objectId > 0) {
+          const objFrameVal = this.tileFrameMapping[objectId] ?? 0;
+          const objOrigin = this.getTileOrigin(objectId);
+          let objSprite: Phaser.GameObjects.Image;
+
+          if (typeof objFrameVal === 'string') {
+            objSprite = this.scene.add.image(screenPos.x, screenPos.y, objFrameVal);
+            if (objFrameVal.endsWith('_hd')) {
+              const targetWidth = objFrameVal === 'gnarled_tree_hd' ? 110 : (objFrameVal === 'ruin_arch_hd' ? 76 : (objFrameVal === 'mystic_pool_hd' ? 82 : (objFrameVal === 'ancient_pillar_hd' ? 68 : 64)));
+              objSprite.setScale(targetWidth / objSprite.width);
+            }
+            objSprite.setOrigin(objOrigin.x, objOrigin.y);
+          } else {
+            objSprite = this.scene.add.image(screenPos.x, screenPos.y, 'tileset', objFrameVal);
+            objSprite.setScale(64 / 352);
+            objSprite.setOrigin(objOrigin.x, objOrigin.y);
+            objSprite.setCrop(0, 0, 352, 245);
+          }
+
+          (objSprite as any).isoX = x;
+          (objSprite as any).isoY = y;
+          (objSprite as any).isIso = true;
+          (objSprite as any).tileId = objectId;
+          objSprite.depth = (x + y) * 10 + 2;
+          this.objectSprites[y][x] = objSprite;
+        } else {
+          this.objectSprites[y][x] = null;
+        }
       }
     }
   }
@@ -242,54 +294,53 @@ export class IsometricMap {
 
   public getTile(x: number, y: number): TileMetadata | null {
     if (x < 0 || x >= this.gridWidth || y < 0 || y >= this.gridHeight) return null;
-    const tileId = this.mapGrid[y][x];
-    return TILE_METADATA[tileId] || null;
+    const objectId = this.objectGrid[y]?.[x] ?? 0;
+    const groundId = this.groundGrid[y]?.[x] ?? 0;
+    const activeTileId = objectId > 0 ? objectId : groundId;
+    return TILE_METADATA[activeTileId] || null;
   }
 
   public isWalkable(x: number, y: number): boolean {
-    const tile = this.getTile(x, y);
-    return tile ? tile.walkable : false;
+    if (x < 0 || x >= this.gridWidth || y < 0 || y >= this.gridHeight) return false;
+    const objectId = this.objectGrid[y]?.[x] ?? 0;
+    const groundId = this.groundGrid[y]?.[x] ?? 0;
+
+    const groundMeta = TILE_METADATA[groundId];
+    if (groundMeta && !groundMeta.walkable) return false;
+
+    if (objectId > 0) {
+      const objMeta = TILE_METADATA[objectId];
+      if (objMeta && !objMeta.walkable) return false;
+    }
+
+    return true;
   }
 
   // Update dynamic depth and apply stencil/silhouette occlusion effects
   public updateOcclusions(playerIsoX: number, playerIsoY: number) {
     for (let y = 0; y < this.gridHeight; y++) {
       for (let x = 0; x < this.gridWidth; x++) {
-        const sprite = this.tileSprites[y][x];
+        const sprite = this.objectSprites[y]?.[x] || this.tileSprites[y]?.[x];
         const meta = this.getTile(x, y);
         if (!meta || !sprite) continue;
 
         // Reset overlays/tints
         sprite.clearAlpha();
         sprite.clearTint();
-        if (sprite.mask) {
-          sprite.clearMask();
-        }
 
         // Apply SILHOUETTE occlusion
         if (meta.occlusion === 'SILHOUETTE') {
-          // If player is standing directly behind this tile (further down the isometric axis)
-          // i.e., player has larger or equal grid coords but sits behind the visual height overlap.
           if (playerIsoX <= x && playerIsoY <= y && (playerIsoX + playerIsoY >= x + y - 2)) {
-            // Fade out the tile so the player is visible
             sprite.setAlpha(0.35);
-            // Apply a mystical bluish silhouette tint to denote it's a faded forest structure
             sprite.setTint(0x7dd3fc); 
           }
         }
 
-        // Apply KNOCKOUT occlusion (stencil mask simulation)
+        // Apply KNOCKOUT occlusion
         if (meta.occlusion === 'KNOCKOUT') {
           if (playerIsoX <= x && playerIsoY <= y && (playerIsoX + playerIsoY >= x + y - 2)) {
-            // Player is occluded by this pillar or arch. 
-            // We simulate a gorgeous glow-through stencil shadow / knockout: alpha = 0.2, and set a purple mystical tint.
             sprite.setAlpha(0.2);
             sprite.setTint(0xc084fc);
-            
-            // Log that shader triggered
-            if (Math.random() < 0.005) {
-              window.GameAPI.logAction(`Occlusion shader: KNOCKOUT mask activated at [${x}, ${y}]`, 'deity');
-            }
           }
         }
       }
@@ -364,43 +415,98 @@ export class IsometricMap {
     if (x < 0 || x >= this.gridWidth || y < 0 || y >= this.gridHeight) return false;
 
     console.log(`🗺️ [IsometricMap] setTileId: [${x}, ${y}] -> tileId ${tileId}`);
-    this.mapGrid[y][x] = tileId;
+    
+    if (tileId === 0) {
+      // Eraser / Clear: remove object overlay, keep ground
+      this.objectGrid[y][x] = 0;
+      this.mapGrid[y][x] = this.groundGrid[y][x];
+    } else if (this.isObjectTile(tileId)) {
+      // Place object overlay on top of existing ground
+      this.objectGrid[y][x] = tileId;
+      this.mapGrid[y][x] = tileId;
+    } else {
+      // Place ground terrain underneath existing object
+      this.groundGrid[y][x] = tileId;
+      if (this.objectGrid[y][x] === 0) {
+        this.mapGrid[y][x] = tileId;
+      }
+    }
+
     this.updateTileSprite(x, y);
     return true;
   }
 
   public updateTileSprite(x: number, y: number) {
-    if (!this.tileSprites[y] || !this.tileSprites[y][x]) return;
+    if (!this.tileSprites[y]) return;
     
-    const tileId = this.mapGrid[y][x];
-    const frameVal = this.tileFrameMapping[tileId] ?? 0;
-    const oldSprite = this.tileSprites[y][x];
+    const groundId = this.groundGrid[y][x] ?? 0;
+    const objectId = this.objectGrid[y][x] ?? 0;
     const screenPos = this.gridToScreen(x, y);
 
-    // Destroy old sprite and recreate with new texture/frame if needed
-    oldSprite.destroy();
-
-    const origin = this.getTileOrigin(tileId);
-
-    let newSprite: Phaser.GameObjects.Image;
-    if (typeof frameVal === 'string') {
-      newSprite = this.scene.add.image(screenPos.x, screenPos.y, frameVal);
-      newSprite.setOrigin(origin.x, origin.y);
-    } else {
-      newSprite = this.scene.add.image(screenPos.x, screenPos.y, 'tileset', frameVal);
-      newSprite.setScale(64 / 352);
-      newSprite.setOrigin(origin.x, origin.y);
-      newSprite.setCrop(0, 0, 352, 245);
+    // Destroy old ground sprite
+    if (this.tileSprites[y][x]) {
+      this.tileSprites[y][x].destroy();
+    }
+    // Destroy old object sprite
+    if (this.objectSprites[y][x]) {
+      this.objectSprites[y][x]!.destroy();
+      this.objectSprites[y][x] = null;
     }
 
-    (newSprite as any).isoX = x;
-    (newSprite as any).isoY = y;
-    (newSprite as any).isIso = true;
-    (newSprite as any).tileId = tileId;
-    newSprite.depth = (x + y) * 10;
+    // 1. Re-render Ground Sprite
+    const groundFrameVal = this.tileFrameMapping[groundId] ?? 0;
+    const groundOrigin = this.getTileOrigin(groundId);
+    let newGroundSprite: Phaser.GameObjects.Image;
 
-    this.tileSprites[y][x] = newSprite;
-    console.log(`🖼️ [IsometricMap] updateTileSprite: [${x}, ${y}] sprite updated to tileId ${tileId}`);
+    if (typeof groundFrameVal === 'string') {
+      newGroundSprite = this.scene.add.image(screenPos.x, screenPos.y, groundFrameVal);
+      if (groundFrameVal.endsWith('_hd')) {
+        newGroundSprite.setScale(64 / newGroundSprite.width);
+      }
+      newGroundSprite.setOrigin(groundOrigin.x, groundOrigin.y);
+    } else {
+      newGroundSprite = this.scene.add.image(screenPos.x, screenPos.y, 'tileset', groundFrameVal);
+      newGroundSprite.setScale(64 / 352);
+      newGroundSprite.setOrigin(groundOrigin.x, groundOrigin.y);
+      newGroundSprite.setCrop(0, 0, 352, 245);
+    }
+
+    (newGroundSprite as any).isoX = x;
+    (newGroundSprite as any).isoY = y;
+    (newGroundSprite as any).isIso = true;
+    (newGroundSprite as any).tileId = groundId;
+    newGroundSprite.depth = (x + y) * 10;
+    this.tileSprites[y][x] = newGroundSprite;
+
+    // 2. Re-render Object Sprite (if object exists)
+    if (objectId > 0) {
+      const objFrameVal = this.tileFrameMapping[objectId] ?? 0;
+      const objOrigin = this.getTileOrigin(objectId);
+      let newObjSprite: Phaser.GameObjects.Image;
+
+      if (typeof objFrameVal === 'string') {
+        newObjSprite = this.scene.add.image(screenPos.x, screenPos.y, objFrameVal);
+        if (objFrameVal.endsWith('_hd')) {
+          const targetWidth = objFrameVal === 'gnarled_tree_hd' ? 110 : (objFrameVal === 'ruin_arch_hd' ? 76 : (objFrameVal === 'mystic_pool_hd' ? 82 : (objFrameVal === 'ancient_pillar_hd' ? 68 : 64)));
+          newObjSprite.setScale(targetWidth / newObjSprite.width);
+        }
+        newObjSprite.setOrigin(objOrigin.x, objOrigin.y);
+      } else {
+        newObjSprite = this.scene.add.image(screenPos.x, screenPos.y, 'tileset', objFrameVal);
+        newObjSprite.setScale(64 / 352);
+        newObjSprite.setOrigin(objOrigin.x, objOrigin.y);
+        newObjSprite.setCrop(0, 0, 352, 245);
+      }
+
+      (newObjSprite as any).isoX = x;
+      (newObjSprite as any).isoY = y;
+      (newObjSprite as any).isIso = true;
+      (newObjSprite as any).tileId = objectId;
+      newObjSprite.depth = (x + y) * 10 + 2;
+      this.objectSprites[y][x] = newObjSprite;
+    }
+
+    console.log(`🖼️ [IsometricMap] updateTileSprite: [${x}, ${y}] ground:${groundId} object:${objectId}`);
   }
 
   public getMapGrid(): number[][] {

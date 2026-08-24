@@ -84,7 +84,9 @@ export class Character {
 
   // Update depth so it sorts relative to tiles and other entities
   public updateDepth() {
-    this.sprite.depth = (this.isoX + this.isoY) * 10 + 5;
+    if (this.sprite && this.sprite.active) {
+      this.sprite.depth = (this.isoX + this.isoY) * 10 + 5;
+    }
   }
 
   // Helper: converts movement delta into 8-directional suffix string
@@ -108,15 +110,21 @@ export class Character {
     this.currentDir = dir;
 
     // Reset frame to matching idle index in Stand Still row (index starts at 64)
-    const idx = this.directions.indexOf(dir);
-    if (idx !== -1) {
-      this.sprite.anims.stop();
-      this.sprite.setFrame(64 + idx);
+    if (this.sprite && this.sprite.active && this.sprite.anims) {
+      const idx = this.directions.indexOf(dir);
+      if (idx !== -1) {
+        try {
+          this.sprite.anims.stop();
+          this.sprite.setFrame(64 + idx);
+        } catch (e) {}
+      }
     }
   }
 
   // Action: Move to adjacent tile, supporting optional completion callback
   public move(targetX: number, targetY: number, apCost: number = 2, onComplete?: () => void): boolean {
+    if (this.hp <= 0 || !this.sprite || !this.sprite.active) return false;
+
     if (this.ap < apCost) {
       if (this.isPlayer) window.GameAPI.logAction(`Insufficient AP. Need ${apCost} AP to move.`, 'system');
       return false;
@@ -138,8 +146,12 @@ export class Character {
     this.isoX = targetX;
     this.isoY = targetY;
 
-    // Play directional walk animation loop
-    this.sprite.play(`walk_${dir}`);
+    // Play directional walk animation loop safely
+    if (this.sprite && this.sprite.active && this.sprite.anims) {
+      try {
+        this.sprite.play(`walk_${dir}`, true);
+      } catch (e) {}
+    }
 
     // Slide sprite smoothly to target screen position
     const screenPos = this.map.gridToScreen(this.isoX, this.isoY);
@@ -153,10 +165,14 @@ export class Character {
         this.updateDepth();
         
         // Return to stand still frame
-        const idx = this.directions.indexOf(this.currentDir);
-        if (idx !== -1) {
-          this.sprite.anims.stop();
-          this.sprite.setFrame(64 + idx);
+        if (this.sprite && this.sprite.active && this.sprite.anims) {
+          const idx = this.directions.indexOf(this.currentDir);
+          if (idx !== -1) {
+            try {
+              this.sprite.anims.stop();
+              this.sprite.setFrame(64 + idx);
+            } catch (e) {}
+          }
         }
 
         if (this.isPlayer) {

@@ -53,6 +53,18 @@ export class Preloader extends Phaser.Scene {
       frameWidth: 88,
       frameHeight: 96
     });
+
+    // 4. Load High-Resolution Mockup Isometric Assets
+    this.load.image('stone_wall_hd', 'assets/stone_wall_hd.png');
+    this.load.image('mossy_wall_hd', 'assets/mossy_wall_hd.png');
+    this.load.image('ruin_arch_hd', 'assets/ruin_arch_hd.png');
+    this.load.image('gnarled_tree_hd', 'assets/gnarled_tree_hd.png');
+    this.load.image('glowing_mushroom_hd', 'assets/glowing_mushroom_hd.png');
+    this.load.image('ground_tile_hd', 'assets/ground_tile_hd.png');
+    this.load.image('mystic_pool_hd', 'assets/mystic_pool_hd.png');
+    this.load.image('ancient_pillar_hd', 'assets/ancient_pillar_hd.png');
+    this.load.image('campfire_hd', 'assets/campfire_hd.png');
+    this.load.image('muddy_swamp_hd', 'assets/muddy_swamp_hd.png');
   }
 
   create() {

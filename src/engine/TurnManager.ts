@@ -55,11 +55,13 @@ export class TurnManager {
   }
 
   private async runMonsterAISequence() {
-    const activeMonsters = this.monsters.filter(m => m.hp > 0);
+    window.GameAPI.logAction("⚠️ Monster Turn begins...", 'system');
+    this.clearDeadMonsters();
 
-    for (const monster of activeMonsters) {
-      if (this.player.hp <= 0) break;
+    for (const monster of this.monsters) {
+      if (monster.hp <= 0 || !monster.sprite || !monster.sprite.active) continue;
 
+      monster.replenishAP();
       // Small delay between monster actions to make it visually readable
       await new Promise(resolve => setTimeout(resolve, 600));
 

@@ -186,11 +186,18 @@ export class GameScene extends Phaser.Scene {
   }
 
   private updateHoverHighlight(pointer: Phaser.Input.Pointer) {
-    this.hoverGraphics.clear();
-    const gridPos = this.map.screenToGrid(pointer.worldX, pointer.worldY);
+    if (!this.sys.settings.active || !this.sys.settings.visible || !this.scene.isActive()) {
+      if (this.hoverText && this.hoverText.scene) this.hoverText.setVisible(false);
+      if (this.hoverGraphics && this.hoverGraphics.scene) this.hoverGraphics.clear();
+      return;
+    }
 
+    if (!this.hoverGraphics || !this.hoverGraphics.scene) return;
+    this.hoverGraphics.clear();
+
+    const gridPos = this.map.screenToGrid(pointer.worldX, pointer.worldY);
     if (!this.map.isValidGridPos(gridPos.x, gridPos.y)) {
-      if (this.hoverText) this.hoverText.setVisible(false);
+      if (this.hoverText && this.hoverText.scene) this.hoverText.setVisible(false);
       return;
     }
 
@@ -213,7 +220,7 @@ export class GameScene extends Phaser.Scene {
     this.hoverGraphics.fillPath();
     this.hoverGraphics.strokePath();
 
-    if (!this.hoverText) {
+    if (!this.hoverText || !this.hoverText.scene) {
       this.hoverText = this.add.text(0, 0, '', {
         fontFamily: 'Outfit, sans-serif',
         fontSize: '11px',
@@ -223,9 +230,13 @@ export class GameScene extends Phaser.Scene {
       }).setOrigin(0.5, 1.7).setDepth(10001);
     }
 
-    this.hoverText.setPosition(screenPos.x, screenPos.y - th);
-    this.hoverText.setText(`[${gridPos.x}, ${gridPos.y}] ${tileName}`);
-    this.hoverText.setVisible(true);
+    try {
+      this.hoverText.setPosition(screenPos.x, screenPos.y - th);
+      this.hoverText.setText(`[${gridPos.x}, ${gridPos.y}] ${tileName}`);
+      this.hoverText.setVisible(true);
+    } catch (e) {
+      // Gracefully catch canvas drawImage issues during scene transitions
+    }
   }
 
   // Handle map pointer clicks
