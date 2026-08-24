@@ -597,6 +597,10 @@ body {
 .campfire-preview { background: #f59e0b; box-shadow: 0 0 6px #f59e0b; }
 .totem-preview { background: #a855f7; box-shadow: 0 0 6px #a855f7; }
 .pool-preview { background: #0d9488; box-shadow: 0 0 6px #0d9488; }
+.cottage-preview { background: #b45309; border: 1px solid #f59e0b; }
+.forge-preview { background: #ea580c; box-shadow: 0 0 6px #ea580c; }
+.stall-preview { background: #dc2626; border: 1px solid #fca5a5; }
+.well-preview { background: #64748b; border: 1px solid #38bdf8; }
 
 .tile-name {
   font-size: 0.68rem;

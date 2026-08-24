@@ -65,6 +65,10 @@ export class Preloader extends Phaser.Scene {
     this.load.image('ancient_pillar_hd', 'assets/ancient_pillar_hd.png');
     this.load.image('campfire_hd', 'assets/campfire_hd.png');
     this.load.image('muddy_swamp_hd', 'assets/muddy_swamp_hd.png');
+    this.load.image('timber_cottage_hd', 'assets/timber_cottage_hd.png');
+    this.load.image('blacksmith_forge_hd', 'assets/blacksmith_forge_hd.png');
+    this.load.image('market_stall_hd', 'assets/market_stall_hd.png');
+    this.load.image('village_well_hd', 'assets/village_well_hd.png');
   }
 
   create() {

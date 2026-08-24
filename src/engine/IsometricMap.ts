@@ -47,7 +47,11 @@ export const TILE_METADATA: Record<number, TileMetadata> = {
   14: { id: 14, name: "gnarled_tree", walkable: false, occlusion: "SILHOUETTE", apCost: 0, elevation: 3 },
   15: { id: 15, name: "campfire", walkable: false, occlusion: null, apCost: 0, elevation: 1 },
   16: { id: 16, name: "ancient_totem", walkable: false, occlusion: "KNOCKOUT", apCost: 0, elevation: 2 },
-  17: { id: 17, name: "mystic_pool", walkable: true, occlusion: null, apCost: 1, elevation: 0 }
+  17: { id: 17, name: "mystic_pool", walkable: true, occlusion: null, apCost: 1, elevation: 0 },
+  18: { id: 18, name: "timber_cottage", walkable: false, occlusion: "KNOCKOUT", apCost: 0, elevation: 3 },
+  19: { id: 19, name: "blacksmith_forge", walkable: false, occlusion: "KNOCKOUT", apCost: 0, elevation: 2 },
+  20: { id: 20, name: "market_stall", walkable: false, occlusion: "SILHOUETTE", apCost: 0, elevation: 1 },
+  21: { id: 21, name: "village_well", walkable: false, occlusion: null, apCost: 0, elevation: 1 }
 };
 
 export class IsometricMap {
@@ -89,51 +93,75 @@ export class IsometricMap {
 
   // Helper: check if a tile ID is an overlay object/structure
   public isObjectTile(tileId: number): boolean {
-    // 7: stone_wall, 8: mossy_wall, 9: ancient_pillar, 10: ruin_arch, 12: broken_wall, 13: glowing_mushroom, 14: gnarled_tree, 15: campfire, 16: ancient_totem, 17: mystic_pool, 1: root_base, 2: fern_cluster, 3: overgrown_ruin
-    return [1, 2, 3, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17].includes(tileId);
+    return [1, 2, 3, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21].includes(tileId);
   }
 
-  // Generates a nice default village + forest layout for the GDD MVP
+  // Deterministic coordinate-seeded pseudo-random generator
+  private pseudoRandom(x: number, y: number): number {
+    const dot = x * 12.9898 + y * 78.233;
+    const sinVal = Math.sin(dot) * 43758.5453123;
+    return sinVal - Math.floor(sinVal);
+  }
+
+  // Generates a rich medieval village + mystic forest layout matching IMG_1943.PNG
   private generateDefaultMap() {
     for (let y = 0; y < this.gridHeight; y++) {
-      this.mapGrid[y] = [];
       this.groundGrid[y] = [];
       this.objectGrid[y] = [];
+      this.mapGrid[y] = [];
       for (let x = 0; x < this.gridWidth; x++) {
         let groundId = 0; // Default to grass_flat
         let objectId = 0; // Default to no object
 
-        // Path (4) connecting village to forest
-        if (x === 4 && y < 10) {
-          groundId = 4;
-        } else if (y === 5 && x <= 6) {
-          groundId = 4;
+        // 1. Medieval Village Plaza Area (Top-Left 0..7, 0..7)
+        if (x <= 7 && y <= 7) {
+          // Cobblestone Paved Village Square
+          if ((x >= 2 && x <= 6 && y >= 2 && y <= 6) || (x === 4 && y <= 8) || (y === 4 && x <= 8)) {
+            groundId = 5; // Cobblestone road
+          }
+
+          // Village Buildings & Facilities matching IMG_1943.PNG
+          if (x === 2 && y === 2) {
+            objectId = 19; // Blacksmith Forge Workshop
+          } else if (x === 5 && y === 2) {
+            objectId = 18; // Timber-framed Village Cottage
+          } else if (x === 2 && y === 5) {
+            objectId = 20; // Seamstress / Baker Market Stall
+          } else if (x === 5 && y === 5) {
+            objectId = 21; // Village Stone Water Well
+          }
         }
 
-        // Ruined Temple Area (8, 9, 10, 11) in the forest (bottom-right)
+        // 2. Stone Wall Boundary separating Village from Mystic Forest
+        if ((y === 7 && x >= 0 && x <= 3) || (y === 7 && x >= 6 && x < this.gridWidth)) {
+          objectId = 7; // Stone Wall Block
+        }
+        if (y === 7 && x === 4) {
+          objectId = 10; // Rune Arch Gate between Village & Forest
+        }
+
+        // 3. Ruined Temple Area (bottom-right)
         if (x >= 9 && x <= 12 && y >= 9 && y <= 12) {
           groundId = 11; // Ruin Floor
           
-          // Outer pillars
           if ((x === 9 || x === 12) && (y === 9 || y === 12)) {
             objectId = 9; // Ancient Pillar on Ruin Floor
           }
-          // Ruined archway at the entrance of the temple
           if (x === 10 && y === 9) {
-            objectId = 10; // Ruin Arch on Ruin Floor
+            objectId = 17; // Mystic Pool
           }
         }
 
-        // Add some random details
-        if (groundId === 0 && objectId === 0) {
-          const rand = Math.random();
-          if (rand < 0.06) {
+        // 4. Add forest details in the forest zone
+        if (groundId === 0 && objectId === 0 && y > 7) {
+          const rand = this.pseudoRandom(x, y);
+          if (rand < 0.08) {
             objectId = 2; // Fern cluster
-          } else if (rand < 0.10) {
-            objectId = 13; // Glowing mushroom (mystical vibes)
-          } else if (rand < 0.13) {
+          } else if (rand < 0.14) {
+            objectId = 13; // Glowing mushroom
+          } else if (rand < 0.18) {
             objectId = 1; // Root base
-          } else if (rand < 0.16) {
+          } else if (rand < 0.22) {
             objectId = 14; // Gnarled tree
           }
         }
@@ -147,39 +175,41 @@ export class IsometricMap {
 
   // Mapping of GDD tile IDs to actual frame indices in spritesheet or procedural keys
   private tileFrameMapping: Record<number, number | string> = {
-    0: 0,               // grass_flat
-    1: 1,               // root_base (original high-res tree root base tile from spritesheet)
-    2: 2,               // fern_cluster
-    3: 3,               // overgrown_ruin
-    4: 5,               // stone_path
-    5: 6,               // cobblestone_road
-    6: 'muddy_swamp_hd',   // High-resolution 2.5D Muddy Swamp
-    7: 'stone_wall_hd',        // High-resolution 2.5D stone wall
-    8: 'mossy_wall_hd',        // High-resolution 2.5D mossy wall
-    9: 'ancient_pillar_hd',    // High-resolution 2.5D pillar
-    10: 'ruin_arch_hd',        // High-resolution 2.5D rune archway
-    11: 5,                     // ruin_floor (engraved stone pavement tile)
-    12: 'stone_wall_hd',       // broken_wall -> stone wall HD
-    13: 'glowing_mushroom_hd', // High-resolution 2.5D bioluminescent mushroom clump
-    14: 'gnarled_tree_hd',     // High-resolution 2.5D gnarled tree
-    15: 'campfire_hd',         // High-resolution 2.5D campfire
-    16: 'ancient_totem',       // procedural 2.5D totem
-    17: 'mystic_pool_hd'       // High-resolution 2.5D Mystic Pool
+    0: 0,                    // grass_flat
+    1: 1,                    // root_base
+    2: 2,                    // fern_cluster
+    3: 3,                    // overgrown_ruin
+    4: 5,                    // stone_path
+    5: 6,                    // cobblestone_road
+    6: 'muddy_swamp_hd',        // High-resolution 2.5D Muddy Swamp
+    7: 'stone_wall_hd',         // High-resolution 2.5D stone wall
+    8: 'mossy_wall_hd',         // High-resolution 2.5D mossy wall
+    9: 'ancient_pillar_hd',     // High-resolution 2.5D pillar
+    10: 'ruin_arch_hd',         // High-resolution 2.5D rune archway
+    11: 5,                      // ruin_floor
+    12: 'stone_wall_hd',        // broken_wall -> stone wall HD
+    13: 'glowing_mushroom_hd',  // High-resolution 2.5D bioluminescent mushroom clump
+    14: 'gnarled_tree_hd',      // High-resolution 2.5D gnarled tree
+    15: 'campfire_hd',          // High-resolution 2.5D campfire
+    16: 'ancient_totem',        // procedural 2.5D totem
+    17: 'mystic_pool_hd',       // High-resolution 2.5D Mystic Pool
+    18: 'timber_cottage_hd',    // High-resolution 2.5D Timber Cottage
+    19: 'blacksmith_forge_hd',  // High-resolution 2.5D Blacksmith Forge
+    20: 'market_stall_hd',      // High-resolution 2.5D Market Stall
+    21: 'village_well_hd'       // High-resolution 2.5D Village Well
   };
 
   // Per-tile exact empirical origin alignment:
-  // - Ground tiles use (0.5, 0.401) matching the exact pixel center of the top diamond in 352x384 frames (Py = 154px).
-  // - 2.5D structures and props use their exact bottom base anchor so they rest flat on top of the ground diamond.
   private tileOriginMapping: Record<number, { x: number; y: number }> = {
-    0:  { x: 0.5, y: 0.401 },    // grass_flat (exact pixel center Py=154px)
-    1:  { x: 0.5, y: 0.401 },    // root_base (original high-res tree root base)
+    0:  { x: 0.5, y: 0.401 },    // grass_flat
+    1:  { x: 0.5, y: 0.401 },    // root_base
     2:  { x: 0.5, y: 0.401 },    // fern_cluster
     3:  { x: 0.5, y: 0.401 },    // overgrown_ruin
     4:  { x: 0.5, y: 0.401 },    // stone_path
     5:  { x: 0.5, y: 0.401 },    // cobblestone_road
     6:  { x: 0.4995, y: 0.4354 },// muddy_swamp_hd
-    7:  { x: 0.4988, y: 0.6993 },// stone_wall_hd (seamless 1x1x2 wall block)
-    8:  { x: 0.4988, y: 0.8269 },// mossy_wall_hd (seamless 1x1x2 wall block)
+    7:  { x: 0.4988, y: 0.6993 },// stone_wall_hd
+    8:  { x: 0.4988, y: 0.8269 },// mossy_wall_hd
     9:  { x: 0.4984, y: 0.8640 },// ancient_pillar_hd
     10: { x: 0.4799, y: 0.8267 },// ruin_arch_hd
     11: { x: 0.5, y: 0.401 },    // ruin_floor
@@ -187,12 +217,30 @@ export class IsometricMap {
     13: { x: 0.4964, y: 0.8356 },// glowing_mushroom_hd
     14: { x: 0.5687, y: 0.9110 },// gnarled_tree_hd
     15: { x: 0.5009, y: 0.6014 },// campfire_hd
-    16: { x: 0.5, y: 0.875 },    // ancient_totem (monolith base sits flat on ground diamond)
-    17: { x: 0.4823, y: 0.6500 } // mystic_pool_hd
+    16: { x: 0.5, y: 0.875 },    // ancient_totem
+    17: { x: 0.4823, y: 0.6500 },// mystic_pool_hd
+    18: { x: 0.5088, y: 0.7898 },// timber_cottage_hd
+    19: { x: 0.4896, y: 0.6918 },// blacksmith_forge_hd
+    20: { x: 0.4988, y: 0.6913 },// market_stall_hd
+    21: { x: 0.5121, y: 0.6620 } // village_well_hd
   };
 
   public getTileOrigin(tileId: number): { x: number; y: number } {
     return this.tileOriginMapping[tileId] || { x: 0.5, y: 0.401 };
+  }
+
+  private getObjectTargetWidth(frameVal: string): number {
+    switch (frameVal) {
+      case 'timber_cottage_hd': return 120;
+      case 'blacksmith_forge_hd': return 110;
+      case 'gnarled_tree_hd': return 110;
+      case 'market_stall_hd': return 96;
+      case 'mystic_pool_hd': return 82;
+      case 'ruin_arch_hd': return 76;
+      case 'village_well_hd': return 72;
+      case 'ancient_pillar_hd': return 68;
+      default: return 64;
+    }
   }
 
   public renderMap() {
@@ -239,7 +287,7 @@ export class IsometricMap {
           if (typeof objFrameVal === 'string') {
             objSprite = this.scene.add.image(screenPos.x, screenPos.y, objFrameVal);
             if (objFrameVal.endsWith('_hd')) {
-              const targetWidth = objFrameVal === 'gnarled_tree_hd' ? 110 : (objFrameVal === 'ruin_arch_hd' ? 76 : (objFrameVal === 'mystic_pool_hd' ? 82 : (objFrameVal === 'ancient_pillar_hd' ? 68 : 64)));
+              const targetWidth = this.getObjectTargetWidth(objFrameVal);
               objSprite.setScale(targetWidth / objSprite.width);
             }
             objSprite.setOrigin(objOrigin.x, objOrigin.y);
@@ -487,7 +535,7 @@ export class IsometricMap {
       if (typeof objFrameVal === 'string') {
         newObjSprite = this.scene.add.image(screenPos.x, screenPos.y, objFrameVal);
         if (objFrameVal.endsWith('_hd')) {
-          const targetWidth = objFrameVal === 'gnarled_tree_hd' ? 110 : (objFrameVal === 'ruin_arch_hd' ? 76 : (objFrameVal === 'mystic_pool_hd' ? 82 : (objFrameVal === 'ancient_pillar_hd' ? 68 : 64)));
+          const targetWidth = this.getObjectTargetWidth(objFrameVal);
           newObjSprite.setScale(targetWidth / newObjSprite.width);
         }
         newObjSprite.setOrigin(objOrigin.x, objOrigin.y);
