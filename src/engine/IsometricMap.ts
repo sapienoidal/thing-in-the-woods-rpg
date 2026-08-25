@@ -72,7 +72,7 @@ export class IsometricMap {
   private customMetadataMap: Record<number, TileMetadata> = JSON.parse(JSON.stringify(TILE_METADATA));
   private entities: MapEntityData[] = [];
   
-  // Offset to center the map on screen
+  private currentRegionId: 'village' | 'forest-edge' | 'deep-forest' | 'forest-temple' = 'village';
   private originX: number;
   private originY: number;
 
@@ -88,7 +88,7 @@ export class IsometricMap {
     this.objectGrid = [];
     this.tileSprites = [];
     this.objectSprites = [];
-    this.generateDefaultMap();
+    this.loadRegion('village');
   }
 
   // Helper: check if a tile ID is an overlay object/structure
@@ -103,67 +103,91 @@ export class IsometricMap {
     return sinVal - Math.floor(sinVal);
   }
 
-  // Generates a rich medieval village + mystic forest layout matching IMG_1943.PNG
-  private generateDefaultMap() {
+  public getCurrentRegionId(): 'village' | 'forest-edge' | 'deep-forest' | 'forest-temple' {
+    return this.currentRegionId;
+  }
+
+  // Loads a specific world region preset (village -> forest-edge -> deep-forest -> forest-temple)
+  public loadRegion(regionId: 'village' | 'forest-edge' | 'deep-forest' | 'forest-temple') {
+    this.currentRegionId = regionId;
+    this.entities = [];
+
+    // Clear existing sprites if initialized
+    for (let y = 0; y < this.gridHeight; y++) {
+      if (this.tileSprites[y]) {
+        for (let x = 0; x < this.gridWidth; x++) {
+          if (this.tileSprites[y][x]) this.tileSprites[y][x].destroy();
+          if (this.objectSprites[y] && this.objectSprites[y][x]) this.objectSprites[y][x]!.destroy();
+        }
+      }
+    }
+
     for (let y = 0; y < this.gridHeight; y++) {
       this.groundGrid[y] = [];
       this.objectGrid[y] = [];
       this.mapGrid[y] = [];
       for (let x = 0; x < this.gridWidth; x++) {
-        let groundId = 0; // Default to grass_flat
-        let objectId = 0; // Default to no object
+        let groundId = 0; // Default grass_flat
+        let objectId = 0; // Default none
 
-        // 1. Medieval Village Plaza Area (Top-Left 0..7, 0..7)
-        if (x <= 7 && y <= 7) {
-          // Cobblestone Paved Village Square
-          if ((x >= 2 && x <= 6 && y >= 2 && y <= 6) || (x === 4 && y <= 8) || (y === 4 && x <= 8)) {
+        if (regionId === 'village') {
+          // 🏰 Medieval Village Square
+          if ((x >= 2 && x <= 12 && y >= 2 && y <= 12) || (x === 7 && y <= 14) || (y === 7 && x <= 14)) {
             groundId = 5; // Cobblestone road
           }
+          if (x === 3 && y === 3) objectId = 19; // Blacksmith Forge
+          else if (x === 10 && y === 3) objectId = 18; // Timber Cottage
+          else if (x === 3 && y === 10) objectId = 20; // Market Stall
+          else if (x === 10 && y === 10) objectId = 21; // Village Well
+          else if (x === 7 && y === 4) objectId = 15; // Central Campfire
 
-          // Village Buildings & Facilities matching IMG_1943.PNG
-          if (x === 2 && y === 2) {
-            objectId = 19; // Blacksmith Forge Workshop
-          } else if (x === 5 && y === 2) {
-            objectId = 18; // Timber-framed Village Cottage
-          } else if (x === 2 && y === 5) {
-            objectId = 20; // Seamstress / Baker Market Stall
-          } else if (x === 5 && y === 5) {
-            objectId = 21; // Village Stone Water Well
-          }
+          // Gate boundary leading to Forest Edge
+          if (y === 14 && (x < 6 || x > 8)) objectId = 7;
+          if (y === 14 && x === 7) objectId = 10; // Rune Arch Gate to Forest Edge
         }
-
-        // 2. Stone Wall Boundary separating Village from Mystic Forest
-        if ((y === 7 && x >= 0 && x <= 3) || (y === 7 && x >= 6 && x < this.gridWidth)) {
-          objectId = 7; // Stone Wall Block
-        }
-        if (y === 7 && x === 4) {
-          objectId = 10; // Rune Arch Gate between Village & Forest
-        }
-
-        // 3. Ruined Temple Area (bottom-right)
-        if (x >= 9 && x <= 12 && y >= 9 && y <= 12) {
-          groundId = 11; // Ruin Floor
+        else if (regionId === 'forest-edge') {
+          // 🌲 Forest Edge Boundary
+          if (x === 7) groundId = 4; // Stone path connecting gates
           
-          if ((x === 9 || x === 12) && (y === 9 || y === 12)) {
-            objectId = 9; // Ancient Pillar on Ruin Floor
-          }
-          if (x === 10 && y === 9) {
-            objectId = 17; // Mystic Pool
-          }
-        }
+          if (y === 0 && x === 7) objectId = 10; // Arch Gate to Village
+          if (y === 14 && x === 7) objectId = 10; // Arch Gate to Deep Forest
 
-        // 4. Add forest details in the forest zone
-        if (groundId === 0 && objectId === 0 && y > 7) {
+          if (x >= 2 && x <= 4 && y >= 4 && y <= 6) groundId = 6; // Muddy Swamp pool
+          if (x === 11 && y === 5) objectId = 15; // Campfire Rest Spot
+          if (x === 11 && y === 10) objectId = 17; // Small Mystic Spring
+
           const rand = this.pseudoRandom(x, y);
-          if (rand < 0.08) {
-            objectId = 2; // Fern cluster
-          } else if (rand < 0.14) {
-            objectId = 13; // Glowing mushroom
-          } else if (rand < 0.18) {
-            objectId = 1; // Root base
-          } else if (rand < 0.22) {
-            objectId = 14; // Gnarled tree
+          if (rand < 0.12 && objectId === 0 && groundId === 0) objectId = 2; // Ferns
+          else if (rand < 0.20 && objectId === 0 && groundId === 0) objectId = 14; // Young Trees
+        }
+        else if (regionId === 'deep-forest') {
+          // 🍄 Deep Mystic Forest
+          if (x === 7 || y === 7) groundId = 4; // Winding path
+
+          if (y === 0 && x === 7) objectId = 10; // Gate to Forest Edge
+          if (y === 14 && x === 7) objectId = 10; // Gate to Forest Temple
+
+          const rand = this.pseudoRandom(x * 3, y * 3);
+          if (rand < 0.18 && objectId === 0) objectId = 13; // Bioluminescent Glowing Mushrooms
+          else if (rand < 0.32 && objectId === 0) objectId = 14; // Gnarled Ancient Trees
+          else if (rand < 0.42 && objectId === 0) objectId = 1; // Tree Root Bases
+          else if (rand < 0.50 && objectId === 0) objectId = 2; // Fern Clusters
+        }
+        else if (regionId === 'forest-temple') {
+          // 🏛️ Ancient Forest Temple Ruins
+          if (y === 0 && x === 7) objectId = 10; // Arch Entrance from Deep Forest
+
+          if (x >= 4 && x <= 11 && y >= 4 && y <= 11) {
+            groundId = 11; // Ruin Floor stone pavement
+            
+            if ((x === 4 || x === 11) && (y === 4 || y === 11)) objectId = 9; // Corner Pillars
+            if (x === 7 && y === 7) objectId = 17; // Mystic Pool Centerpiece
+            if ((x === 5 || x === 10) && (y === 7)) objectId = 16; // Ancient Totems
           }
+
+          // Temple outer ruined walls
+          if ((y === 3 || y === 12) && (x >= 4 && x <= 11 && x !== 7)) objectId = 8; // Mossy Wall
+          if ((x === 3 || x === 12) && (y >= 4 && y <= 11)) objectId = 8; // Mossy Wall
         }
 
         this.groundGrid[y][x] = groundId;
@@ -171,6 +195,25 @@ export class IsometricMap {
         this.mapGrid[y][x] = objectId > 0 ? objectId : groundId;
       }
     }
+
+    // Set region entities
+    if (regionId === 'village') {
+      this.entities.push({ id: 'player_spawn_1', type: 'PLAYER_SPAWN', x: 7, y: 7, name: 'Village Square' });
+      this.entities.push({ id: 'shrine_1', type: 'SHRINE', x: 7, y: 3, name: 'Village Shrine' });
+    } else if (regionId === 'forest-edge') {
+      this.entities.push({ id: 'player_spawn_1', type: 'PLAYER_SPAWN', x: 7, y: 1, name: 'Forest Border' });
+      this.entities.push({ id: 'monster_spawn_1', type: 'MONSTER_SPAWN', x: 10, y: 10, name: 'Forest Stalker' });
+    } else if (regionId === 'deep-forest') {
+      this.entities.push({ id: 'player_spawn_1', type: 'PLAYER_SPAWN', x: 7, y: 1, name: 'Deep Woods' });
+      this.entities.push({ id: 'monster_spawn_1', type: 'MONSTER_SPAWN', x: 5, y: 8, name: 'Woodland Beast' });
+      this.entities.push({ id: 'monster_spawn_2', type: 'MONSTER_SPAWN', x: 11, y: 6, name: 'Night Crawler' });
+    } else if (regionId === 'forest-temple') {
+      this.entities.push({ id: 'player_spawn_1', type: 'PLAYER_SPAWN', x: 7, y: 1, name: 'Temple Gates' });
+      this.entities.push({ id: 'shrine_1', type: 'SHRINE', x: 7, y: 7, name: 'Mystic Temple Altar' });
+      this.entities.push({ id: 'monster_spawn_1', type: 'MONSTER_SPAWN', x: 7, y: 10, name: 'Temple Guardian' });
+    }
+
+    this.renderMap();
   }
 
   // Mapping of GDD tile IDs to actual frame indices in spritesheet or procedural keys

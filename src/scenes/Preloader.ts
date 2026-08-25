@@ -69,6 +69,15 @@ export class Preloader extends Phaser.Scene {
     this.load.image('blacksmith_forge_hd', 'assets/blacksmith_forge_hd.png');
     this.load.image('market_stall_hd', 'assets/market_stall_hd.png');
     this.load.image('village_well_hd', 'assets/village_well_hd.png');
+
+    // 7 Concept Character HD Sprites (from IMG_1940 - IMG_1943)
+    this.load.image('warden_hd', 'assets/warden_hd.png');
+    this.load.image('blacksmith_hd', 'assets/blacksmith_hd.png');
+    this.load.image('craftsman_hd', 'assets/craftsman_hd.png');
+    this.load.image('seamstress_hd', 'assets/seamstress_hd.png');
+    this.load.image('bandit_hd', 'assets/bandit_hd.png');
+    this.load.image('priest_hd', 'assets/priest_hd.png');
+    this.load.image('merchant_hd', 'assets/merchant_hd.png');
   }
 
   create() {

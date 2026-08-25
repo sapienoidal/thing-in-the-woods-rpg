@@ -53,7 +53,11 @@ export class Character {
     // Differentiate textures:
     // If it's a character key, we resolve it to the character_sprites sheet.
     // We then apply a color tint to distinguish between Player, Warden, Official, and Monsters.
-    if (['player', 'monster', 'warden', 'official'].includes(textureKey)) {
+    if (textureKey.endsWith('_hd')) {
+      this.sprite = this.scene.add.sprite(screenPos.x, screenPos.y, textureKey);
+      this.sprite.setScale(56 / this.sprite.height);
+      this.sprite.setOrigin(0.5, 0.88);
+    } else if (['player', 'monster', 'warden', 'official'].includes(textureKey)) {
       // Start with SE idle frame (global frame index 67 -> row 4, column 3)
       let initialFrame = 67; 
       
@@ -80,6 +84,16 @@ export class Character {
 
     this.sprite.setOrigin(0.5, 0.85); // Shift Y origin down to align feet with isometric tiles
     this.updateDepth();
+  }
+
+  public setPosition(x: number, y: number) {
+    this.isoX = x;
+    this.isoY = y;
+    const screenPos = this.map.gridToScreen(x, y);
+    if (this.sprite) {
+      this.sprite.setPosition(screenPos.x, screenPos.y);
+      this.updateDepth();
+    }
   }
 
   // Update depth so it sorts relative to tiles and other entities

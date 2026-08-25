@@ -51,6 +51,8 @@ export class GameScene extends Phaser.Scene {
 
   private customMapData?: any;
 
+  private villageNPCs: Character[] = [];
+
   constructor() {
     super('GameScene');
   }
@@ -84,16 +86,19 @@ export class GameScene extends Phaser.Scene {
     // 2. Initialize Dialogue System
     this.dialogueSystem = new DialogueSystem();
 
-    // 3. Initialize Characters
-    // Player starts at (2, 2)
-    this.player = new Character(this, this.map, 2, 2, "Agent", 100, 10, 'player', true);
+    // 3. Initialize Characters with HD Concept Sprites
+    // Player starts at (7, 7) in the Village Square
+    this.player = new Character(this, this.map, 7, 7, "Agent", 100, 10, 'player', true);
     
-    // NPC: Warden at (4, 5)
-    this.warden = new Character(this, this.map, this.wardenPos.x, this.wardenPos.y, "Shrine Warden", 80, 6, 'warden');
-    
-    // NPC: Village Official at (2, 5)
-    this.official = new Character(this, this.map, this.officialPos.x, this.officialPos.y, "Village Official", 60, 6, 'warden');
-    this.official.sprite.setTint(0x38bdf8); // Blue tint for distinction
+    // Village NPC Characters from Concept Art (IMG_1940 - IMG_1943)
+    this.warden = new Character(this, this.map, 6, 4, "Warden Captain", 80, 6, 'warden_hd');
+    this.official = new Character(this, this.map, 8, 6, "Factor Merchant", 60, 6, 'merchant_hd');
+
+    // Additional Village Specialists
+    this.villageNPCs.push(new Character(this, this.map, 2, 3, "Blacksmith Master", 90, 6, 'blacksmith_hd'));
+    this.villageNPCs.push(new Character(this, this.map, 10, 4, "Artisan Craftsman", 70, 6, 'craftsman_hd'));
+    this.villageNPCs.push(new Character(this, this.map, 4, 10, "Village Seamstress", 60, 6, 'seamstress_hd'));
+    this.villageNPCs.push(new Character(this, this.map, 7, 2, "Deity Priest", 75, 6, 'priest_hd'));
 
     // Shrine structure image at (1, 4)
     const shrineScreen = this.map.gridToScreen(this.shrinePos.x, this.shrinePos.y);
@@ -367,11 +372,66 @@ export class GameScene extends Phaser.Scene {
 
     if (moved) {
       this.updateHUDState();
+      this.checkAreaGateway();
     } else {
       this.pathQueue = [];
       this.isWalkingPath = false;
       this.updateHUDState();
     }
+  }
+
+  private checkAreaGateway() {
+    const curRegion = this.map.getCurrentRegionId();
+    const px = this.player.isoX;
+    const py = this.player.isoY;
+
+    let targetRegion: 'village' | 'forest-edge' | 'deep-forest' | 'forest-temple' | null = null;
+    let spawnX = 7;
+    let spawnY = 1;
+
+    // Moving South / Down
+    if (py >= 14 || (px === 7 && py === 14)) {
+      if (curRegion === 'village') {
+        targetRegion = 'forest-edge';
+        spawnY = 1;
+      } else if (curRegion === 'forest-edge') {
+        targetRegion = 'deep-forest';
+        spawnY = 1;
+      } else if (curRegion === 'deep-forest') {
+        targetRegion = 'forest-temple';
+        spawnY = 1;
+      }
+    }
+    // Moving North / Up
+    else if (py <= 0 || (px === 7 && py === 0)) {
+      if (curRegion === 'forest-temple') {
+        targetRegion = 'deep-forest';
+        spawnY = 13;
+      } else if (curRegion === 'deep-forest') {
+        targetRegion = 'forest-edge';
+        spawnY = 13;
+      } else if (curRegion === 'forest-edge') {
+        targetRegion = 'village';
+        spawnY = 13;
+      }
+    }
+
+    if (targetRegion) {
+      this.switchRegion(targetRegion, spawnX, spawnY);
+    }
+  }
+
+  public switchRegion(regionId: 'village' | 'forest-edge' | 'deep-forest' | 'forest-temple', spawnX: number = 7, spawnY: number = 7) {
+    window.GameAPI.logAction(`🏞️ Entering area: ${regionId.toUpperCase()}...`, 'system');
+    this.pathQueue = [];
+    this.isWalkingPath = false;
+    this.map.loadRegion(regionId);
+    this.player.setPosition(spawnX, spawnY);
+
+    // Update active region UI buttons
+    document.querySelectorAll('.region-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.getAttribute('data-region') === regionId);
+    });
   }
 
   // Find a walkable adjacent tile to interact from

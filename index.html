@@ -18,6 +18,17 @@
         <h1 class="logo">THING IN THE WOODS</h1>
         <div class="subtitle">Agent of the Deep Deity</div>
       </div>
+      <!-- World Region Navigation -->
+      <nav class="region-nav">
+        <span class="region-label">Area:</span>
+        <button class="region-btn active" data-region="village" title="Medieval Village Square">🏰 Village</button>
+        <span class="region-arrow">➔</span>
+        <button class="region-btn" data-region="forest-edge" title="Forest Edge Boundary">🌲 Forest Edge</button>
+        <span class="region-arrow">➔</span>
+        <button class="region-btn" data-region="deep-forest" title="Mystic Deep Woods">🍄 Deep Forest</button>
+        <span class="region-arrow">➔</span>
+        <button class="region-btn" data-region="forest-temple" title="Ancient Forest Temple Ruins">🏛️ Forest Temple</button>
+      </nav>
       <!-- Mode Switcher Navigation -->
       <nav class="mode-nav">
         <button id="nav-mode-play" class="mode-btn active">🎮 Play Game</button>
@@ -421,6 +432,29 @@
           }
           const entityCard = document.getElementById('entity-selector-card');
           if (entityCard) entityCard.style.display = 'block';
+        });
+      });
+
+      // --- World Region Navigation Buttons ---
+      document.querySelectorAll('.region-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const regionId = btn.getAttribute('data-region');
+          if (!regionId) return;
+
+          document.querySelectorAll('.region-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+
+          if (window.game && window.game.scene) {
+            const gameScene = window.game.scene.getScene('GameScene');
+            const editorScene = window.game.scene.getScene('EditorScene');
+
+            if (gameScene && typeof gameScene.switchRegion === 'function') {
+              gameScene.switchRegion(regionId);
+            }
+            if (editorScene && editorScene.map && typeof editorScene.map.loadRegion === 'function') {
+              editorScene.map.loadRegion(regionId);
+            }
+          }
         });
       });
 
