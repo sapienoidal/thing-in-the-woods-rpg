@@ -14,6 +14,7 @@ export class Character {
 
   // Archery AP States
   public isAiming: boolean = false;
+  public textureKey: string;
   public drawTension: number = 0; // 0 to 100
   public aimTarget: Character | null = null;
   
@@ -47,6 +48,7 @@ export class Character {
     this.maxAp = maxAp;
     this.ap = maxAp;
     this.isPlayer = isPlayer;
+    this.textureKey = textureKey;
 
     const screenPos = this.map.gridToScreen(this.isoX, this.isoY);
 
@@ -122,6 +124,9 @@ export class Character {
     const dy = targetY - this.isoY;
     const dir = this.calculateDirection(dx, dy);
     this.currentDir = dir;
+
+    // Single-image HD character textures do not use spritesheet direction frames
+    if (this.textureKey.endsWith('_hd')) return;
 
     // Reset frame to matching idle index in Stand Still row (index starts at 64)
     if (this.sprite && this.sprite.active && this.sprite.anims) {
@@ -330,10 +335,23 @@ export class Character {
     });
   }
 
+  private healthBarGraphics?: Phaser.GameObjects.Graphics;
+
   public takeDamage(amount: number) {
     this.hp = Math.max(0, this.hp - amount);
     
-    // Simple flash effect
+    // Log hit details and exact remaining HP
+    if (this.hp > 0) {
+      window.GameAPI.logAction(`💥 ${this.name} takes ${amount} damage! [Remaining HP: ${this.hp}/${this.maxHp}]`, 'combat');
+    } else {
+      window.GameAPI.logAction(`💥 ${this.name} takes ${amount} damage! Defeated! [0/${this.maxHp} HP]`, 'combat');
+    }
+
+    // Spawn floating animated damage text & remaining HP badge
+    this.showDamagePopup(amount);
+    this.renderHealthBar();
+
+    // Flash hit animation
     this.scene.tweens.add({
       targets: this.sprite,
       alpha: 0.2,
@@ -341,7 +359,7 @@ export class Character {
       duration: 75,
       repeat: 2,
       onComplete: () => {
-        this.sprite.alpha = 1;
+        if (this.sprite && this.sprite.active) this.sprite.alpha = 1;
         if (this.hp <= 0) {
           this.die();
         }
@@ -349,7 +367,95 @@ export class Character {
     });
   }
 
+  // Floating damage text popup (-25 HP) and remaining HP overlay badge
+  private showDamagePopup(amount: number) {
+    const screenPos = this.map.gridToScreen(this.isoX, this.isoY);
+    
+    const popup = this.scene.add.container(screenPos.x, screenPos.y - 45);
+    popup.depth = 9999;
+
+    // Floating damage number text
+    const dmgText = this.scene.add.text(0, -10, `-${amount} HP`, {
+      fontFamily: 'system-ui, sans-serif',
+      fontSize: '16px',
+      fontStyle: 'bold',
+      color: '#ef4444',
+      stroke: '#000000',
+      strokeThickness: 3
+    }).setOrigin(0.5);
+
+    // Remaining HP badge text
+    const hpText = this.scene.add.text(0, 8, `HP: ${this.hp}/${this.maxHp}`, {
+      fontFamily: 'system-ui, sans-serif',
+      fontSize: '12px',
+      fontStyle: 'bold',
+      color: '#f87171',
+      stroke: '#000000',
+      strokeThickness: 2
+    }).setOrigin(0.5);
+
+    popup.add([dmgText, hpText]);
+
+    // Animate upward float and fade out
+    this.scene.tweens.add({
+      targets: popup,
+      y: screenPos.y - 90,
+      alpha: 0,
+      duration: 1250,
+      ease: 'Cubic.easeOut',
+      onComplete: () => {
+        popup.destroy();
+      }
+    });
+  }
+
+  // Render persistent 2.5D overhead health bar above monster/character
+  public renderHealthBar() {
+    if (this.hp <= 0 || !this.sprite || !this.sprite.active) {
+      if (this.healthBarGraphics) {
+        this.healthBarGraphics.destroy();
+        this.healthBarGraphics = undefined;
+      }
+      return;
+    }
+
+    if (!this.healthBarGraphics) {
+      this.healthBarGraphics = this.scene.add.graphics();
+      this.healthBarGraphics.setDepth(9990);
+    }
+
+    this.healthBarGraphics.clear();
+
+    // Show health bar if damaged or if non-player monster
+    if (this.hp < this.maxHp || !this.isPlayer) {
+      const screenPos = this.map.gridToScreen(this.isoX, this.isoY);
+      const barWidth = 40;
+      const barHeight = 6;
+      const x = screenPos.x - barWidth / 2;
+      const y = screenPos.y - 52;
+
+      const hpRatio = Math.max(0, this.hp / this.maxHp);
+
+      // Background border and fill
+      this.healthBarGraphics.fillStyle(0x000000, 0.85);
+      this.healthBarGraphics.fillRect(x - 1, y - 1, barWidth + 2, barHeight + 2);
+
+      // HP Bar Fill (Green -> Yellow -> Red based on HP ratio)
+      let fillColor = 0x22c55e; // Green
+      if (hpRatio < 0.3) fillColor = 0xef4444; // Red
+      else if (hpRatio < 0.6) fillColor = 0xeab308; // Yellow
+
+      this.healthBarGraphics.fillStyle(fillColor, 1);
+      this.healthBarGraphics.fillRect(x, y, barWidth * hpRatio, barHeight);
+    }
+  }
+
   private die() {
+    if (this.healthBarGraphics) {
+      this.healthBarGraphics.destroy();
+      this.healthBarGraphics = undefined;
+    }
+
     window.GameAPI.logAction(`💀 ${this.name} has fallen.`, 'combat');
     this.scene.tweens.add({
       targets: this.sprite,

@@ -228,4 +228,87 @@ export class DialogueSystem {
       );
     }
   }
+
+  public startBlacksmithConversation() {
+    window.GameAPI.setDialogue(
+      "Blacksmith Master",
+      "villager",
+      `"Welcome to the forge! [Duty: Crafting weapons for defense]. The iron ore near the forest edge has been contaminated by glowing roots. Help me forge safe weapons! [Desire: Uncover ancient iron forging secrets from the deep temple]."`,
+      [
+        {
+          text: "Pledge iron ore to the Forge (+15 Trust, -5 Favor)",
+          callback: () => {
+            this.modifyStat('trust', 15);
+            this.modifyStat('favor', -5);
+            window.GameAPI.logAction("Pledged iron ore supplies to the Blacksmith.", "action");
+            window.GameAPI.clearDialogue();
+          }
+        },
+        {
+          text: "Consecrate the Forge to the Deep Deity (+15 Favor, -5 Trust)",
+          callback: () => {
+            this.modifyStat('favor', 15);
+            this.modifyStat('trust', -5);
+            window.GameAPI.logAction("Consecrated forge fires to the Deep Deity.", "deity");
+            window.GameAPI.clearDialogue();
+          }
+        }
+      ]
+    );
+  }
+
+  public startCraftsmanConversation() {
+    window.GameAPI.setDialogue(
+      "Artisan Craftsman",
+      "villager",
+      `"Ah, traveler! [Duty: Maintaining village timber works]. These blueprints detail the ancient masonry of the forest ruins. The stone arches are engineered with lost secrets! [Desire: Measure the temple pillars to build a magnificent hall]."`,
+      [
+        {
+          text: "Share temple masonry blueprints (+10 Trust, +10 Favor)",
+          callback: () => {
+            this.modifyStat('trust', 10);
+            this.modifyStat('favor', 10);
+            window.GameAPI.logAction("Shared ancient ruin masonry schematics.", "action");
+            window.GameAPI.clearDialogue();
+          }
+        }
+      ]
+    );
+  }
+
+  public startSeamstressConversation() {
+    window.GameAPI.setDialogue(
+      "Village Seamstress",
+      "villager",
+      `"Greetings! [Duty: Weaving heavy cloaks for forest patrols]. The bioluminescent mushrooms in the deep forest yield brilliant cyan dyes! [Desire: Obtain rare glowing mushroom spores]."`,
+      [
+        {
+          text: "Offer glowing mushroom dye samples (+15 Trust)",
+          callback: () => {
+            this.modifyStat('trust', 15);
+            window.GameAPI.logAction("Provided glowing mushroom pigments to the Seamstress.", "action");
+            window.GameAPI.clearDialogue();
+          }
+        }
+      ]
+    );
+  }
+
+  public startPriestConversation() {
+    window.GameAPI.setDialogue(
+      "Deity High Priest",
+      "villager",
+      `"Blessings of the Deep Deity! [Duty: Performing sacred rites]. The ancient altar in the forest temple pulses with celestial energy! [Desire: Purify the forest ruins and awaken the ancient god]."`,
+      [
+        {
+          text: "Pray together for the Deity's blessing (+20 Favor)",
+          callback: () => {
+            this.modifyStat('favor', 20);
+            window.GameAPI.logAction("Performed sacred prayer rites with the High Priest.", "deity");
+            window.GameAPI.clearDialogue();
+          }
+        }
+      ]
+    );
+  }
 }

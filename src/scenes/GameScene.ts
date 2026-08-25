@@ -35,9 +35,11 @@ export class GameScene extends Phaser.Scene {
   private isWalkingPath: boolean = false;
   private pathQueue: Phaser.Math.Vector2[] = [];
   private pendingInteraction: { x: number, y: number } | null = null;
+  private pendingTravelGate: { x: number, y: number, direction?: 'south' | 'north' } | null = null;
 
   // Graphics overlays
   private hoverGraphics!: Phaser.GameObjects.Graphics;
+  private actionMarkerGraphics!: Phaser.GameObjects.Graphics;
   private hoverText!: Phaser.GameObjects.Text;
 
   // Keyboard controls
@@ -112,17 +114,23 @@ export class GameScene extends Phaser.Scene {
     this.boardSprite.setOrigin(0.5, 0.75);
     this.boardSprite.depth = (this.boardPos.x + this.boardPos.y) * 10 + 2;
 
-    // 4. Initialize Monsters (Shadow Crawler at 10, 11 in forest ruins)
-    const crawler = new Character(this, this.map, 10, 11, "Ruin Crawler", 45, 8, 'monster');
-    this.monsters.push(crawler);
+    // 4. Initialize Monsters (Only spawn in dangerous areas outside the safe village)
+    this.monsters = [];
+    if (this.map.getCurrentRegionId() !== 'village') {
+      const crawler = new Character(this, this.map, 10, 11, "Ruin Crawler", 45, 8, 'monster');
+      this.monsters.push(crawler);
+    }
 
     // 5. Initialize Turn Manager
     this.turnManager = new TurnManager(this.player, this.monsters);
     this.turnManager.registerOnTurnChange((state) => this.handleTurnChange(state));
 
-    // 6. Setup Target UI Indicator
+    // 6. Setup Target UI Indicator & Action Markers Layer
     this.targetIndicator = this.add.graphics();
     this.targetIndicator.depth = 500;
+
+    this.actionMarkerGraphics = this.add.graphics();
+    this.actionMarkerGraphics.setDepth(450);
 
     // 7. Bind HTML Action UI Buttons
     this.bindHUDButtons();
@@ -155,7 +163,8 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.scrollX = 100;
     this.cameras.main.scrollY = 0;
 
-    window.GameAPI.logAction("Agent deployed. Objective: Pray at the Ancient Shrine.", "deity");
+    window.GameAPI.logAction("Agent deployed. Village is a safe sanctuary. Objective: Explore the forest.", "deity");
+    this.renderActionMarkers();
     this.updateHUDState();
   }
 
@@ -180,11 +189,14 @@ export class GameScene extends Phaser.Scene {
       this.player.isoY
     );
 
-    // Dynamic player depth sorting
+    // Dynamic player depth sorting & health bar rendering
     this.player.updateDepth();
     this.warden.updateDepth();
     this.official.updateDepth();
-    this.monsters.forEach(m => m.updateDepth());
+    this.monsters.forEach(m => {
+      m.updateDepth();
+      m.renderHealthBar();
+    });
 
     // 3. Render targeting line if aiming
     this.drawTargetIndicator();
@@ -275,11 +287,56 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    // Check if clicked tile is an interactive NPC/object
-    const isInteractive = (gridX === this.shrinePos.x && gridY === this.shrinePos.y) ||
-                          (gridX === this.wardenPos.x && gridY === this.wardenPos.y) ||
-                          (gridX === this.boardPos.x && gridY === this.boardPos.y) ||
-                          (gridX === this.officialPos.x && gridY === this.officialPos.y);
+    // Check if clicked tile is an interactive NPC/dialogue object
+    const npcPositions = [
+      { x: this.shrinePos.x, y: this.shrinePos.y },
+      { x: this.wardenPos.x, y: this.wardenPos.y },
+      { x: this.boardPos.x, y: this.boardPos.y },
+      { x: this.officialPos.x, y: this.officialPos.y },
+      { x: 2, y: 3 },  // Blacksmith
+      { x: 10, y: 4 }, // Craftsman
+      { x: 4, y: 10 }, // Seamstress
+      { x: 7, y: 2 }   // Priest
+    ];
+    const isInteractive = npcPositions.some(p => p.x === gridX && p.y === gridY);
+
+    // Check if clicked tile is near a Travel Gateway location (South Gate at bottom y >= 13 or North Gate at top y <= 1)
+    const isSouthGate = (gridX >= 5 && gridX <= 9 && gridY >= 13);
+    const isNorthGate = (gridX >= 5 && gridX <= 9 && gridY <= 1);
+    const isTravelGate = isSouthGate || isNorthGate;
+
+    if (isTravelGate) {
+      const gateDir = isSouthGate ? 'south' : 'north';
+      const targetY = isSouthGate ? 13 : 1;
+      const targetX = 7;
+      window.GameAPI.logAction(`🚶 Navigating to ${gateDir.toUpperCase()} travel gateway...`, "action");
+
+      if (this.player.isoX === targetX && this.player.isoY === targetY) {
+        this.switchRegionFromGate(gateDir);
+        return;
+      }
+
+      const path = this.map.findPath(
+        this.player.isoX,
+        this.player.isoY,
+        targetX,
+        targetY,
+        false,
+        this.gatePos.y
+      );
+
+      if (path && path.length > 0) {
+        this.pathQueue = path;
+        this.isWalkingPath = true;
+        this.pendingTravelGate = { x: targetX, y: targetY, direction: gateDir };
+        this.executeNextPathStep();
+        return;
+      } else {
+        // Fallback: switch region directly if path is obstructed
+        this.switchRegionFromGate(gateDir);
+        return;
+      }
+    }
 
     if (isInteractive) {
       if (dist <= 1.5) {
@@ -294,7 +351,7 @@ export class GameScene extends Phaser.Scene {
             this.player.isoY,
             adjacentTile.x,
             adjacentTile.y,
-            this.gateLocked,
+            false,
             this.gatePos.y
           );
           if (path) {
@@ -305,7 +362,7 @@ export class GameScene extends Phaser.Scene {
             return;
           }
         }
-        window.GameAPI.logAction("No clear path to reach that object.", "system");
+        window.GameAPI.logAction("No clear path to reach that character.", "system");
         return;
       }
     }
@@ -322,7 +379,7 @@ export class GameScene extends Phaser.Scene {
         this.player.isoY,
         gridX,
         gridY,
-        this.gateLocked,
+        false,
         this.gatePos.y
       );
 
@@ -345,6 +402,14 @@ export class GameScene extends Phaser.Scene {
       this.isWalkingPath = false;
       this.updateHUDState();
 
+      // Trigger area transition if we arrived at a travel gate
+      if (this.pendingTravelGate) {
+        const dir = (this.pendingTravelGate as any).direction || 'south';
+        this.pendingTravelGate = null;
+        this.switchRegionFromGate(dir);
+        return;
+      }
+
       // Trigger dialogue/interaction if we were walking to an NPC/object
       if (this.pendingInteraction) {
         const { x, y } = this.pendingInteraction;
@@ -357,7 +422,9 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    if (this.player.ap < 2) {
+    const hasMonsters = this.hasActiveMonsters();
+
+    if (hasMonsters && this.player.ap < 2) {
       window.GameAPI.logAction("Out of Action Points (AP). Stance halted.", "system");
       this.pathQueue = [];
       this.isWalkingPath = false;
@@ -365,8 +432,14 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    // Free Exploration Mode: Keep AP full when no active enemies exist
+    if (!hasMonsters) {
+      this.player.replenishAP();
+    }
+
     const nextStep = this.pathQueue.shift()!;
-    const moved = this.player.move(nextStep.x, nextStep.y, 2, () => {
+    const cost = hasMonsters ? 2 : 0;
+    const moved = this.player.move(nextStep.x, nextStep.y, cost, () => {
       this.executeNextPathStep();
     });
 
@@ -421,6 +494,30 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  public switchRegionFromGate(direction: 'south' | 'north') {
+    const curRegion = this.map.getCurrentRegionId();
+    let targetRegion: 'village' | 'forest-edge' | 'deep-forest' | 'forest-temple' | null = null;
+    let spawnY = 1;
+
+    if (direction === 'south') {
+      if (curRegion === 'village') targetRegion = 'forest-edge';
+      else if (curRegion === 'forest-edge') targetRegion = 'deep-forest';
+      else if (curRegion === 'deep-forest') targetRegion = 'forest-temple';
+      spawnY = 1;
+    } else if (direction === 'north') {
+      if (curRegion === 'forest-temple') targetRegion = 'deep-forest';
+      else if (curRegion === 'deep-forest') targetRegion = 'forest-edge';
+      else if (curRegion === 'forest-edge') targetRegion = 'village';
+      spawnY = 13;
+    }
+
+    if (targetRegion) {
+      this.switchRegion(targetRegion, 7, spawnY);
+    } else {
+      window.GameAPI.logAction("You have reached the edge of the known map.", "system");
+    }
+  }
+
   public switchRegion(regionId: 'village' | 'forest-edge' | 'deep-forest' | 'forest-temple', spawnX: number = 7, spawnY: number = 7) {
     window.GameAPI.logAction(`🏞️ Entering area: ${regionId.toUpperCase()}...`, 'system');
     this.pathQueue = [];
@@ -428,9 +525,75 @@ export class GameScene extends Phaser.Scene {
     this.map.loadRegion(regionId);
     this.player.setPosition(spawnX, spawnY);
 
+    // Safe Village Area: No monsters in village!
+    this.monsters = [];
+    if (regionId !== 'village') {
+      const crawler = new Character(this, this.map, 10, 11, "Ruin Crawler", 45, 8, 'monster');
+      this.monsters.push(crawler);
+    }
+    if (this.turnManager) {
+      this.turnManager = new TurnManager(this.player, this.monsters);
+      this.turnManager.registerOnTurnChange((state) => this.handleTurnChange(state));
+    }
+
     // Update active region UI buttons
     document.querySelectorAll('.region-btn').forEach(btn => {
       btn.classList.toggle('active', btn.getAttribute('data-region') === regionId);
+    });
+
+    this.renderActionMarkers();
+  }
+
+  // Render rounded isometric action badge markers (matching concept art UI) for dialogue and travel locations
+  private renderActionMarkers() {
+    if (!this.actionMarkerGraphics) return;
+    this.actionMarkerGraphics.clear();
+
+    const curRegion = this.map.getCurrentRegionId();
+    const markers: Array<{ x: number; y: number; color: number; type: 'dialogue' | 'travel' }> = [];
+
+    if (curRegion === 'village') {
+      // Dialogue Action Triggers in Village
+      markers.push({ x: this.shrinePos.x, y: this.shrinePos.y, color: 0x06b6d4, type: 'dialogue' });
+      markers.push({ x: this.wardenPos.x, y: this.wardenPos.y, color: 0xeab308, type: 'dialogue' });
+      markers.push({ x: this.officialPos.x, y: this.officialPos.y, color: 0x38bdf8, type: 'dialogue' });
+      markers.push({ x: 2, y: 3, color: 0xf97316, type: 'dialogue' });  // Blacksmith
+      markers.push({ x: 10, y: 4, color: 0x10b981, type: 'dialogue' }); // Craftsman
+      markers.push({ x: 4, y: 10, color: 0xa855f7, type: 'dialogue' }); // Seamstress
+      markers.push({ x: 7, y: 2, color: 0x3b82f6, type: 'dialogue' });  // Priest
+
+      // Travel Location (South Gate to Forest Edge)
+      markers.push({ x: 7, y: 14, color: 0xf59e0b, type: 'travel' });
+    } else {
+      // Travel Locations (North Gate 7,0 and South Gate 7,14)
+      markers.push({ x: 7, y: 0, color: 0xf59e0b, type: 'travel' });
+      markers.push({ x: 7, y: 14, color: 0xf59e0b, type: 'travel' });
+    }
+
+    markers.forEach(m => {
+      const screenPos = this.map.gridToScreen(m.x, m.y);
+      const isTravel = m.type === 'travel';
+
+      // Draw isometric rounded square badge (matching screenshot)
+      const badgeW = isTravel ? 20 : 16;
+      const badgeH = isTravel ? 14 : 12;
+
+      this.actionMarkerGraphics.lineStyle(2, m.color, 0.9);
+      this.actionMarkerGraphics.fillStyle(m.color, 0.35);
+
+      // Isometric diamond badge
+      this.actionMarkerGraphics.beginPath();
+      this.actionMarkerGraphics.moveTo(screenPos.x, screenPos.y - badgeH);
+      this.actionMarkerGraphics.lineTo(screenPos.x + badgeW, screenPos.y);
+      this.actionMarkerGraphics.lineTo(screenPos.x, screenPos.y + badgeH);
+      this.actionMarkerGraphics.lineTo(screenPos.x - badgeW, screenPos.y);
+      this.actionMarkerGraphics.closePath();
+      this.actionMarkerGraphics.fillPath();
+      this.actionMarkerGraphics.strokePath();
+
+      // Inner glowing dot
+      this.actionMarkerGraphics.fillStyle(0xffffff, 0.95);
+      this.actionMarkerGraphics.fillCircle(screenPos.x, screenPos.y, isTravel ? 4 : 3);
     });
   }
 
@@ -444,7 +607,6 @@ export class GameScene extends Phaser.Scene {
     ];
     for (const n of neighbors) {
       if (this.map.isWalkable(n.x, n.y)) {
-        if (this.gateLocked && n.y >= this.gatePos.y) continue;
         return n;
       }
     }
@@ -467,6 +629,18 @@ export class GameScene extends Phaser.Scene {
       this.player.faceTowards(this.officialPos.x, this.officialPos.y);
       this.official.faceTowards(this.player.isoX, this.player.isoY);
       this.dialogueSystem.startOfficialConversation();
+    } else if (gridX === 2 && gridY === 3) {
+      this.player.faceTowards(2, 3);
+      this.dialogueSystem.startBlacksmithConversation();
+    } else if (gridX === 10 && gridY === 4) {
+      this.player.faceTowards(10, 4);
+      this.dialogueSystem.startCraftsmanConversation();
+    } else if (gridX === 4 && gridY === 10) {
+      this.player.faceTowards(4, 10);
+      this.dialogueSystem.startSeamstressConversation();
+    } else if (gridX === 7 && gridY === 2) {
+      this.player.faceTowards(7, 2);
+      this.dialogueSystem.startPriestConversation();
     }
   }
 
@@ -532,9 +706,21 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  // Check if any active monsters remain in the current area
+  private hasActiveMonsters(): boolean {
+    return this.monsters.some(m => m.hp > 0 && m.sprite && m.sprite.active);
+  }
+
   // Update states, disable buttons based on AP/Turns
   private updateHUDState() {
-    const isPlayerTurn = this.turnManager.getCurrentState() === 'PLAYER' && this.player.hp > 0 && !this.isWalkingPath;
+    const hasMonsters = this.hasActiveMonsters();
+
+    // In free exploration mode (no active enemies), keep AP full
+    if (!hasMonsters) {
+      this.player.replenishAP();
+    }
+
+    const isPlayerTurn = (this.turnManager.getCurrentState() === 'PLAYER' || !hasMonsters) && this.player.hp > 0 && !this.isWalkingPath;
     
     // Sync AP display in overlay
     const apCurrent = document.getElementById('ap-current');
@@ -570,7 +756,12 @@ export class GameScene extends Phaser.Scene {
       btnRelease.disabled = !isPlayerTurn || this.player.ap < 3 || !this.player.isAiming || this.player.drawTension === 0;
     }
     if (btnEndTurn) {
-      btnEndTurn.disabled = !isPlayerTurn;
+      if (!hasMonsters) {
+        btnEndTurn.style.display = 'none';
+      } else {
+        btnEndTurn.style.display = 'inline-block';
+        btnEndTurn.disabled = !isPlayerTurn;
+      }
     }
   }
 

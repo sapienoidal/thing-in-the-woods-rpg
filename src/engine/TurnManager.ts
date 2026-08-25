@@ -42,6 +42,12 @@ export class TurnManager {
     this.player.drawTension = 0;
     this.player.aimTarget = null;
 
+    const activeMonsters = this.monsters.filter(m => m.hp > 0 && m.sprite && m.sprite.active);
+    if (activeMonsters.length === 0) {
+      this.startPlayerTurn();
+      return;
+    }
+
     this.startMonsterTurn();
   }
 
