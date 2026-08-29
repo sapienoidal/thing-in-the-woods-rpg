@@ -90,12 +90,15 @@ const createDashboardAPI = (): DashboardAPI => {
   };
 };
 
+import { TileAlignmentTool } from './engine/TileAlignmentTool';
+
 // Expose the API globally
 declare global {
   interface Window {
     GameAPI: DashboardAPI;
     EditorAPI: EditorAPI;
     game: Phaser.Game;
+    tileAlignmentTool?: TileAlignmentTool;
   }
 }
 window.GameAPI = createDashboardAPI();
@@ -126,4 +129,15 @@ const config: Phaser.Types.Core.GameConfig = {
 export const game = new Phaser.Game(config);
 window.game = game;
 window.GameAPI.logAction('System loaded. Game starting...', 'system');
+
+// Initialize Tile Alignment Tool
+document.addEventListener('DOMContentLoaded', () => {
+  window.tileAlignmentTool = new TileAlignmentTool();
+});
+if (document.readyState === 'complete' || document.readyState === 'interactive') {
+  if (!window.tileAlignmentTool) {
+    window.tileAlignmentTool = new TileAlignmentTool();
+  }
+}
+
 

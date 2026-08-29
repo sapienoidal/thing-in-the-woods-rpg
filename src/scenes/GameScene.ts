@@ -65,6 +65,10 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  public getMap(): IsometricMap {
+    return this.map;
+  }
+
   create() {
     // 1. Initialize Map (15x15 grid)
     this.map = new IsometricMap(this, 15, 15);

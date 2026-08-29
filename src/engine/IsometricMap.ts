@@ -60,18 +60,18 @@ export class IsometricMap {
   private gridHeight: number;
   private tileWidth: number = 64;
   private tileHeight: number = 32; // Standard 2:1 isometric ratio
-  
+
   // 2-Layer Map Architecture: Ground Terrain + Overlay Objects/Structures
   private mapGrid: number[][];       // Backward-compatible single grid array
   private groundGrid: number[][];    // Layer 0: Ground Terrain (grass, stone_path, ruin_floor, etc.)
   private objectGrid: number[][];    // Layer 1: Objects & Structures (arches, trees, walls, mushrooms, etc.)
-  
+
   private tileSprites: Phaser.GameObjects.Image[][]; // Ground tile sprites
   private objectSprites: (Phaser.GameObjects.Image | null)[][]; // Overlay object sprites
-  
+
   private customMetadataMap: Record<number, TileMetadata> = JSON.parse(JSON.stringify(TILE_METADATA));
   private entities: MapEntityData[] = [];
-  
+
   private currentRegionId: 'village' | 'forest-edge' | 'deep-forest' | 'forest-temple' = 'village';
   private originX: number;
   private originY: number;
@@ -88,6 +88,7 @@ export class IsometricMap {
     this.objectGrid = [];
     this.tileSprites = [];
     this.objectSprites = [];
+    this.loadSavedAlignments();
     this.loadRegion('village');
   }
 
@@ -148,7 +149,7 @@ export class IsometricMap {
         else if (regionId === 'forest-edge') {
           // 🌲 Forest Edge Boundary
           if (x === 7) groundId = 4; // Stone path connecting gates
-          
+
           if (y === 0 && x === 7) objectId = 10; // Arch Gate to Village
           if (y === 14 && x === 7) objectId = 10; // Arch Gate to Deep Forest
 
@@ -179,7 +180,7 @@ export class IsometricMap {
 
           if (x >= 4 && x <= 11 && y >= 4 && y <= 11) {
             groundId = 11; // Ruin Floor stone pavement
-            
+
             if ((x === 4 || x === 11) && (y === 4 || y === 11)) objectId = 9; // Corner Pillars
             if (x === 7 && y === 7) objectId = 17; // Mystic Pool Centerpiece
             if ((x === 5 || x === 10) && (y === 7)) objectId = 16; // Ancient Totems
@@ -242,37 +243,230 @@ export class IsometricMap {
     21: 'village_well_hd'       // High-resolution 2.5D Village Well
   };
 
-  // Per-tile exact empirical origin alignment:
-  private tileOriginMapping: Record<number, { x: number; y: number }> = {
-    0:  { x: 0.5, y: 0.401 },    // grass_flat
-    1:  { x: 0.5, y: 0.401 },    // root_base
-    2:  { x: 0.5, y: 0.401 },    // fern_cluster
-    3:  { x: 0.5, y: 0.401 },    // overgrown_ruin
-    4:  { x: 0.5, y: 0.401 },    // stone_path
-    5:  { x: 0.5, y: 0.401 },    // cobblestone_road
-    6:  { x: 0.4995, y: 0.4354 },// muddy_swamp_hd
-    7:  { x: 0.4988, y: 0.6993 },// stone_wall_hd
-    8:  { x: 0.4988, y: 0.8269 },// mossy_wall_hd
-    9:  { x: 0.4984, y: 0.8640 },// ancient_pillar_hd
-    10: { x: 0.4799, y: 0.8267 },// ruin_arch_hd
-    11: { x: 0.5, y: 0.401 },    // ruin_floor
-    12: { x: 0.4988, y: 0.6993 },// broken_wall -> stone_wall_hd
-    13: { x: 0.4964, y: 0.8356 },// glowing_mushroom_hd
-    14: { x: 0.5687, y: 0.9110 },// gnarled_tree_hd
-    15: { x: 0.5009, y: 0.6014 },// campfire_hd
-    16: { x: 0.5, y: 0.875 },    // ancient_totem
-    17: { x: 0.4823, y: 0.6500 },// mystic_pool_hd
-    18: { x: 0.5088, y: 0.7898 },// timber_cottage_hd
-    19: { x: 0.4896, y: 0.6918 },// blacksmith_forge_hd
-    20: { x: 0.4988, y: 0.6913 },// market_stall_hd
-    21: { x: 0.5121, y: 0.6620 } // village_well_hd
+  // Calibrated Tile Origins:
+  public static readonly DEFAULT_TILE_ORIGINS: Record<number, { x: number; y: number }> = {
+    0: { x: 0.6165, y: 0.6420 }, // grass_flat
+    1: { x: 0.5560, y: 0.6955 }, // root_base
+    2: { x: 0.5560, y: 0.6920 }, // fern_cluster
+    3: { x: 0.5255, y: 0.6990 }, // overgrown_ruin
+    4: { x: 0.4580, y: 0.6475 }, // stone_path
+    5: { x: 0.4710, y: 0.6710 }, // cobblestone_road
+    6: { x: 0.5230, y: 0.5100 }, // muddy_swamp
+    7: { x: 0.5360, y: 0.8585 }, // stone_wall
+    8: { x: 0.5360, y: 0.8585 }, // mossy_wall
+    9: { x: 0.5650, y: 0.9430 }, // ancient_pillar
+    10: { x: 0.5700, y: 0.8040 }, // ruin_arch
+    11: { x: 0.4860, y: 0.6645 }, // ruin_floor
+    12: { x: 0.5420, y: 0.8550 }, // broken_wall
+    13: { x: 0.5235, y: 0.8445 }, // glowing_mushroom
+    14: { x: 0.5687, y: 0.9110 }, // gnarled_tree
+    15: { x: 0.5585, y: 0.6355 }, // campfire
+    16: { x: 0.5000, y: 0.8750 }, // ancient_totem
+    17: { x: 0.5265, y: 0.7105 }, // mystic_pool
+    18: { x: 0.5205, y: 0.8830 }, // timber_cottage
+    19: { x: 0.5970, y: 0.7380 }, // blacksmith_forge
+    20: { x: 0.5485, y: 0.8400 }, // market_stall
+    21: { x: 0.5121, y: 0.8755 }, // village_well
   };
+
+  // Calibrated Tile Target Widths:
+  public static readonly DEFAULT_TILE_WIDTHS: Record<number, number> = {
+    0: 70, // grass_flat
+    1: 70, // root_base
+    2: 70, // fern_cluster
+    3: 70, // overgrown_ruin
+    4: 70, // stone_path
+    5: 70, // cobblestone_road
+    6: 70, // muddy_swamp
+    7: 70, // stone_wall
+    8: 70, // mossy_wall
+    9: 70, // ancient_pillar
+    10: 70, // ruin_arch
+    11: 70, // ruin_floor
+    12: 70, // broken_wall
+    13: 70, // glowing_mushroom
+    14: 110, // gnarled_tree
+    15: 42, // campfire
+    16: 64, // ancient_totem
+    17: 70, // mystic_pool
+    18: 120, // timber_cottage
+    19: 110, // blacksmith_forge
+    20: 96, // market_stall
+    21: 72, // village_well
+  };
+
+
+  private tileOriginMapping: Record<number, { x: number; y: number }> = { ...IsometricMap.DEFAULT_TILE_ORIGINS };
+  private tileTargetWidthMapping: Record<number, number> = { ...IsometricMap.DEFAULT_TILE_WIDTHS };
+  private guideGraphics?: Phaser.GameObjects.Graphics;
+  private activeGuideTileId: number | null = null;
+
+  private loadSavedAlignments() {
+    try {
+      const saved = localStorage.getItem('RPG_TILE_ALIGNMENTS');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.origins) {
+          Object.entries(parsed.origins).forEach(([id, val]) => {
+            const numId = Number(id);
+            if (val && typeof val === 'object' && 'x' in (val as any) && 'y' in (val as any)) {
+              this.tileOriginMapping[numId] = { x: (val as any).x, y: (val as any).y };
+            }
+          });
+        }
+        if (parsed.widths) {
+          Object.entries(parsed.widths).forEach(([id, val]) => {
+            const numId = Number(id);
+            if (typeof val === 'number') {
+              this.tileTargetWidthMapping[numId] = val;
+            }
+          });
+        }
+      }
+    } catch (e) {
+      console.warn('Failed to load tile alignments from storage:', e);
+    }
+  }
 
   public getTileOrigin(tileId: number): { x: number; y: number } {
     return this.tileOriginMapping[tileId] || { x: 0.5, y: 0.401 };
   }
 
-  private getObjectTargetWidth(frameVal: string): number {
+  public setTileOrigin(tileId: number, origin: { x: number; y: number }, saveToStorage: boolean = true) {
+    this.tileOriginMapping[tileId] = { x: origin.x, y: origin.y };
+
+    // Dynamically update all active sprites of this tileId in real-time
+    for (let y = 0; y < this.gridHeight; y++) {
+      for (let x = 0; x < this.gridWidth; x++) {
+        if (this.groundGrid[y] && this.groundGrid[y][x] === tileId && this.tileSprites[y] && this.tileSprites[y][x]) {
+          this.tileSprites[y][x].setOrigin(origin.x, origin.y);
+        }
+        if (this.objectGrid[y] && this.objectGrid[y][x] === tileId && this.objectSprites[y] && this.objectSprites[y][x]) {
+          this.objectSprites[y][x]!.setOrigin(origin.x, origin.y);
+        }
+      }
+    }
+
+    if (this.activeGuideTileId === tileId) {
+      this.renderAlignmentGuide(tileId);
+    }
+
+    if (saveToStorage) {
+      this.saveAlignmentsToStorage();
+    }
+  }
+
+  public getTileTargetWidth(tileId: number): number {
+    return this.tileTargetWidthMapping[tileId] || 64;
+  }
+
+  public setTileTargetWidth(tileId: number, width: number, saveToStorage: boolean = true) {
+    this.tileTargetWidthMapping[tileId] = width;
+
+    // Dynamically update sprite scales in real-time
+    for (let y = 0; y < this.gridHeight; y++) {
+      for (let x = 0; x < this.gridWidth; x++) {
+        if (this.groundGrid[y] && this.groundGrid[y][x] === tileId && this.tileSprites[y] && this.tileSprites[y][x]) {
+          const sprite = this.tileSprites[y][x];
+          const frameVal = this.tileFrameMapping[tileId];
+          if (typeof frameVal === 'string' && frameVal.endsWith('_hd')) {
+            sprite.setScale(width / sprite.width);
+          } else {
+            sprite.setScale(width / 352);
+          }
+        }
+        if (this.objectGrid[y] && this.objectGrid[y][x] === tileId && this.objectSprites[y] && this.objectSprites[y][x]) {
+          const sprite = this.objectSprites[y][x]!;
+          const frameVal = this.tileFrameMapping[tileId];
+          if (typeof frameVal === 'string' && frameVal.endsWith('_hd')) {
+            sprite.setScale(width / sprite.width);
+          } else {
+            sprite.setScale(width / 352);
+          }
+        }
+      }
+    }
+
+    if (saveToStorage) {
+      this.saveAlignmentsToStorage();
+    }
+  }
+
+  public resetTileOrigin(tileId: number) {
+    const def = IsometricMap.DEFAULT_TILE_ORIGINS[tileId] || { x: 0.5, y: 0.401 };
+    const defW = IsometricMap.DEFAULT_TILE_WIDTHS[tileId] || 64;
+    this.setTileOrigin(tileId, def, false);
+    this.setTileTargetWidth(tileId, defW, true);
+  }
+
+  public resetAllTileOrigins() {
+    this.tileOriginMapping = { ...IsometricMap.DEFAULT_TILE_ORIGINS };
+    this.tileTargetWidthMapping = { ...IsometricMap.DEFAULT_TILE_WIDTHS };
+    this.saveAlignmentsToStorage();
+    this.renderMap();
+  }
+
+  public saveAlignmentsToStorage() {
+    try {
+      localStorage.setItem('RPG_TILE_ALIGNMENTS', JSON.stringify({
+        origins: this.tileOriginMapping,
+        widths: this.tileTargetWidthMapping
+      }));
+    } catch (e) {
+      console.warn('Failed to save tile alignments:', e);
+    }
+  }
+
+  public renderAlignmentGuide(tileId: number | null) {
+    this.activeGuideTileId = tileId;
+    if (!this.guideGraphics) {
+      this.guideGraphics = this.scene.add.graphics();
+      this.guideGraphics.setDepth(10005);
+    }
+    this.guideGraphics.clear();
+
+    if (tileId === null || tileId === undefined) return;
+
+    const tw = this.tileWidth;
+    const th = this.tileHeight;
+
+    for (let y = 0; y < this.gridHeight; y++) {
+      for (let x = 0; x < this.gridWidth; x++) {
+        const isMatch = (this.groundGrid[y] && this.groundGrid[y][x] === tileId) ||
+          (this.objectGrid[y] && this.objectGrid[y][x] === tileId);
+        if (isMatch) {
+          const screenPos = this.gridToScreen(x, y);
+
+          // Draw neon cyan isometric diamond outline
+          this.guideGraphics.lineStyle(2, 0x00f3ff, 0.9);
+          this.guideGraphics.fillStyle(0x00f3ff, 0.12);
+
+          this.guideGraphics.beginPath();
+          this.guideGraphics.moveTo(screenPos.x, screenPos.y - th / 2);
+          this.guideGraphics.lineTo(screenPos.x + tw / 2, screenPos.y);
+          this.guideGraphics.lineTo(screenPos.x, screenPos.y + th / 2);
+          this.guideGraphics.lineTo(screenPos.x - tw / 2, screenPos.y);
+          this.guideGraphics.closePath();
+          this.guideGraphics.fillPath();
+          this.guideGraphics.strokePath();
+
+          // Center crosshair
+          this.guideGraphics.lineStyle(1, 0xff0055, 0.8);
+          this.guideGraphics.strokeLineShape(new Phaser.Geom.Line(screenPos.x - 6, screenPos.y, screenPos.x + 6, screenPos.y));
+          this.guideGraphics.strokeLineShape(new Phaser.Geom.Line(screenPos.x, screenPos.y - 4, screenPos.x, screenPos.y + 4));
+        }
+      }
+    }
+  }
+
+  public getTileFrameValue(tileId: number): string | number {
+    return this.tileFrameMapping[tileId] ?? 0;
+  }
+
+  private getObjectTargetWidth(frameVal: string, tileId?: number): number {
+    if (tileId !== undefined && this.tileTargetWidthMapping[tileId]) {
+      return this.tileTargetWidthMapping[tileId];
+    }
     switch (frameVal) {
       case 'timber_cottage_hd': return 120;
       case 'blacksmith_forge_hd': return 110;
@@ -299,17 +493,18 @@ export class IsometricMap {
         // 1. Layer 0: Ground Terrain Sprite
         const groundFrameVal = this.tileFrameMapping[groundId] ?? 0;
         const groundOrigin = this.getTileOrigin(groundId);
+        const groundWidth = this.getTileTargetWidth(groundId);
         let groundSprite: Phaser.GameObjects.Image;
 
         if (typeof groundFrameVal === 'string') {
           groundSprite = this.scene.add.image(screenPos.x, screenPos.y, groundFrameVal);
           if (groundFrameVal.endsWith('_hd')) {
-            groundSprite.setScale(64 / groundSprite.width);
+            groundSprite.setScale(groundWidth / groundSprite.width);
           }
           groundSprite.setOrigin(groundOrigin.x, groundOrigin.y);
         } else {
           groundSprite = this.scene.add.image(screenPos.x, screenPos.y, 'tileset', groundFrameVal);
-          groundSprite.setScale(64 / 352);
+          groundSprite.setScale(groundWidth / 352);
           groundSprite.setOrigin(groundOrigin.x, groundOrigin.y);
           groundSprite.setCrop(0, 0, 352, 245);
         }
@@ -325,18 +520,18 @@ export class IsometricMap {
         if (objectId > 0) {
           const objFrameVal = this.tileFrameMapping[objectId] ?? 0;
           const objOrigin = this.getTileOrigin(objectId);
+          const objWidth = this.getTileTargetWidth(objectId);
           let objSprite: Phaser.GameObjects.Image;
 
           if (typeof objFrameVal === 'string') {
             objSprite = this.scene.add.image(screenPos.x, screenPos.y, objFrameVal);
             if (objFrameVal.endsWith('_hd')) {
-              const targetWidth = this.getObjectTargetWidth(objFrameVal);
-              objSprite.setScale(targetWidth / objSprite.width);
+              objSprite.setScale(objWidth / objSprite.width);
             }
             objSprite.setOrigin(objOrigin.x, objOrigin.y);
           } else {
             objSprite = this.scene.add.image(screenPos.x, screenPos.y, 'tileset', objFrameVal);
-            objSprite.setScale(64 / 352);
+            objSprite.setScale(objWidth / 352);
             objSprite.setOrigin(objOrigin.x, objOrigin.y);
             objSprite.setCrop(0, 0, 352, 245);
           }
@@ -423,7 +618,7 @@ export class IsometricMap {
         if (meta.occlusion === 'SILHOUETTE') {
           if (playerIsoX <= x && playerIsoY <= y && (playerIsoX + playerIsoY >= x + y - 2)) {
             sprite.setAlpha(0.35);
-            sprite.setTint(0x7dd3fc); 
+            sprite.setTint(0x7dd3fc);
           }
         }
 
@@ -506,7 +701,7 @@ export class IsometricMap {
     if (x < 0 || x >= this.gridWidth || y < 0 || y >= this.gridHeight) return false;
 
     console.log(`🗺️ [IsometricMap] setTileId: [${x}, ${y}] -> tileId ${tileId}`);
-    
+
     if (tileId === 0) {
       // Eraser / Clear: remove object overlay, keep ground
       this.objectGrid[y][x] = 0;
@@ -529,7 +724,7 @@ export class IsometricMap {
 
   public updateTileSprite(x: number, y: number) {
     if (!this.tileSprites[y]) return;
-    
+
     const groundId = this.groundGrid[y][x] ?? 0;
     const objectId = this.objectGrid[y][x] ?? 0;
     const screenPos = this.gridToScreen(x, y);

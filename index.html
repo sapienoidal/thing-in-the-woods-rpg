@@ -33,6 +33,7 @@
       <nav class="mode-nav">
         <button id="nav-mode-play" class="mode-btn active">🎮 Play Game</button>
         <button id="nav-mode-editor" class="mode-btn">🗺️ Map Editor</button>
+        <button id="nav-btn-alignment" class="mode-btn align-nav-btn" title="Open Tile Origin & Scale Alignment Calibration Tool">📐 Tile Alignment</button>
       </nav>
     </header>
 
@@ -269,6 +270,7 @@
                 <label>Entity at Tile:</label>
                 <span id="inspector-entity-name" class="field-val">None</span>
               </div>
+              <button type="button" id="btn-inspect-align" class="align-nav-btn" style="margin-top: 0.25rem; padding: 0.35rem 0.5rem; font-size: 0.78rem; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 0.3rem;" title="Open Tile Alignment Tool for selected tile">📐 Calibrate Tile Alignment</button>
             </div>
           </div>
         </div>
@@ -565,7 +567,161 @@
           }
         };
       }
+
+      document.getElementById('btn-inspect-align')?.addEventListener('click', () => {
+        const activeTileBtn = document.querySelector('.tile-palette-btn.active');
+        const tileId = parseInt(activeTileBtn?.getAttribute('data-tile-id') || '0', 10);
+        if (window.tileAlignmentTool) {
+          window.tileAlignmentTool.open();
+          window.tileAlignmentTool.selectTile(tileId);
+        }
+      });
     });
   </script>
+
+  <!-- Tile Alignment Calibration Tool Modal Dialog -->
+  <dialog id="tile-alignment-dialog" class="alignment-dialog">
+    <div class="alignment-modal-content">
+      <!-- Header -->
+      <div class="alignment-header">
+        <div class="alignment-title-wrap">
+          <span class="alignment-icon">📐</span>
+          <h3>Tile Origin & Scale Alignment Tool</h3>
+        </div>
+        <button type="button" id="align-close-btn" class="align-close-btn" title="Close Tool (Esc)">&times;</button>
+      </div>
+
+      <!-- Tile Selector -->
+      <div class="alignment-selector-row">
+        <label for="align-tile-select">Select Tile:</label>
+        <div class="align-select-wrap">
+          <button type="button" id="align-prev-tile-btn" class="align-nav-arrow-btn" title="Previous Tile ([)">◀</button>
+          <select id="align-tile-select" class="alignment-select"></select>
+          <button type="button" id="align-next-tile-btn" class="align-nav-arrow-btn" title="Next Tile (])">▶</button>
+        </div>
+      </div>
+
+      <!-- Active Tile Info Card -->
+      <div class="alignment-info-card">
+        <div class="info-pill"><span class="info-k">Tile:</span> <strong id="align-info-name" class="info-v">cobblestone_road</strong></div>
+        <div class="info-pill"><span class="info-k">Frame:</span> <span id="align-info-frame" class="info-v">Frame 6</span></div>
+        <div class="info-pill"><span class="info-k">Origin:</span> <span id="align-info-origin" class="info-v">{ x: 0.5000, y: 0.4010 }</span></div>
+        <div class="info-pill"><span class="info-k">Target Width:</span> <span id="align-info-width" class="info-v">64px</span></div>
+      </div>
+
+      <!-- Live Isometric Alignment Preview Viewport Card -->
+      <div class="alignment-preview-card">
+        <div class="preview-header">
+          <div class="preview-title">
+            <span>🔬 Live Alignment Preview (3x3 Isometric Patch)</span>
+          </div>
+          <div class="preview-options">
+            <select id="align-preview-env" class="preview-env-select" title="Choose surrounding environment tiles">
+              <option value="grass">🌾 Surround with Grass</option>
+              <option value="cobble">🪨 Surround with Road</option>
+              <option value="ruin">🏛️ Surround with Ruin Floor</option>
+              <option value="wall_row">🧱 Contiguous Wall Row</option>
+              <option value="solo">🎯 Solo Tile + Grid Wireframe</option>
+            </select>
+            <div class="zoom-btn-group">
+              <button type="button" class="zoom-btn" data-zoom="1">1x</button>
+              <button type="button" class="zoom-btn active" data-zoom="1.5">1.5x</button>
+              <button type="button" class="zoom-btn" data-zoom="2">2x</button>
+            </div>
+          </div>
+        </div>
+        <div class="preview-canvas-wrapper">
+          <canvas id="align-preview-canvas" width="480" height="220" class="align-preview-canvas"></canvas>
+          <div class="preview-legend">
+            <span class="legend-item"><span class="legend-dot cyan"></span> Center Active Tile Diamond Grid</span>
+            <span class="legend-item"><span class="legend-dot pink"></span> Origin Anchor Point (+)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Calibration Controls Body -->
+      <div class="alignment-body">
+        <!-- Origin Y (Vertical Nudge) -->
+        <div class="control-group">
+          <div class="control-label-row">
+            <label for="align-origin-y">Vertical Origin (Origin Y):</label>
+            <div class="input-with-unit">
+              <input type="number" id="align-origin-y" step="0.0005" min="0" max="1" class="align-num-input">
+            </div>
+          </div>
+          <input type="range" id="align-origin-y-slider" min="0" max="1" step="0.0005" class="align-range-slider">
+          <div class="nudge-buttons-row">
+            <span class="nudge-label">Vertical Nudge:</span>
+            <button type="button" id="align-nudge-up" class="align-btn-nudge" title="Move Visual Sprite UP (+0.001)">▲ Up</button>
+            <button type="button" id="align-nudge-down" class="align-btn-nudge" title="Move Visual Sprite DOWN (-0.001)">▼ Down</button>
+            <button type="button" id="align-nudge-up-large" class="align-btn-nudge fine" title="Move Visual Sprite UP Large (+0.005)">▲▲ +0.005</button>
+            <button type="button" id="align-nudge-down-large" class="align-btn-nudge fine" title="Move Visual Sprite DOWN Large (-0.005)">▼▼ -0.005</button>
+          </div>
+        </div>
+
+        <!-- Origin X (Horizontal Nudge) -->
+        <div class="control-group">
+          <div class="control-label-row">
+            <label for="align-origin-x">Horizontal Origin (Origin X):</label>
+            <div class="input-with-unit">
+              <input type="number" id="align-origin-x" step="0.0005" min="0" max="1" class="align-num-input">
+            </div>
+          </div>
+          <input type="range" id="align-origin-x-slider" min="0" max="1" step="0.0005" class="align-range-slider">
+          <div class="nudge-buttons-row">
+            <span class="nudge-label">Horizontal Nudge:</span>
+            <button type="button" id="align-nudge-left" class="align-btn-nudge" title="Move Visual Sprite LEFT (+0.001)">◀ Left</button>
+            <button type="button" id="align-nudge-right" class="align-btn-nudge" title="Move Visual Sprite RIGHT (-0.001)">▶ Right</button>
+            <button type="button" id="align-nudge-left-large" class="align-btn-nudge fine" title="Move Visual Sprite LEFT Large (+0.005)">◀◀ +0.005</button>
+            <button type="button" id="align-nudge-right-large" class="align-btn-nudge fine" title="Move Visual Sprite RIGHT Large (-0.005)">▶▶ -0.005</button>
+          </div>
+        </div>
+
+        <!-- Target Width / Scale -->
+        <div class="control-group">
+          <div class="control-label-row">
+            <label for="align-width">Target Width / Scale:</label>
+            <div class="input-with-unit">
+              <input type="number" id="align-width" step="1" min="16" max="300" class="align-num-input">
+              <span class="unit">px</span>
+            </div>
+          </div>
+          <input type="range" id="align-width-slider" min="16" max="256" step="1" class="align-range-slider">
+          <div class="nudge-buttons-row">
+            <span class="nudge-label">Width Adjust:</span>
+            <button type="button" id="align-width-minus" class="align-btn-nudge" title="Decrease Width (-2px)">-2px</button>
+            <button type="button" id="align-width-plus" class="align-btn-nudge" title="Increase Width (+2px)">+2px</button>
+          </div>
+        </div>
+
+        <!-- Guide Overlay Toggle -->
+        <div class="alignment-guide-row">
+          <label class="guide-checkbox-label">
+            <input type="checkbox" id="align-guide-toggle" checked>
+            <span>Show Isometric Diamond Wireframe & Crosshairs Guide (Press 'G')</span>
+          </label>
+        </div>
+
+        <!-- Shortcuts Hint -->
+        <div class="alignment-shortcuts-hint">
+          <span>💡 <strong>Shortcuts:</strong> <code>Arrow Keys</code>: Nudge &nbsp;|&nbsp; <code>Shift+Arrow</code>: 5x &nbsp;|&nbsp; <code>[ / ]</code>: Switch Tile &nbsp;|&nbsp; <code>G</code>: Guide &nbsp;|&nbsp; <code>Esc</code>: Close</span>
+        </div>
+      </div>
+
+      <!-- Footer Actions -->
+      <div class="alignment-footer">
+        <div class="footer-left">
+          <button type="button" id="align-reset-tile-btn" class="align-btn secondary-btn" title="Reset this tile to default values">🔄 Reset Tile</button>
+          <button type="button" id="align-reset-all-btn" class="align-btn danger-btn" title="Reset all tiles to defaults">🔄 Reset All</button>
+        </div>
+        <div class="footer-right">
+          <button type="button" id="align-save-btn" class="align-btn save-btn" title="Save calibration to browser storage">💾 Save to Storage</button>
+          <button type="button" id="align-copy-code-btn" class="align-btn copy-btn" title="Copy complete TypeScript code mapping to clipboard">📋 Copy Config Code</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
