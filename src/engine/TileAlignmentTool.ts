@@ -4,6 +4,8 @@ import { Character } from './Character';
 export type AlignmentMode = 'tiles' | 'characters';
 
 export interface FrameCropData {
+  boxShiftX: number;
+  boxShiftY: number;
   top: number;
   bottom: number;
   left: number;
@@ -64,7 +66,7 @@ export class TileAlignmentTool {
   }
 
   public getFrameCrop(frameIndex: number): FrameCropData {
-    return this.frameCrops[frameIndex] || { top: 0, bottom: 0, left: 0, right: 0, nudgeX: 0, nudgeY: 0 };
+    return this.frameCrops[frameIndex] || { boxShiftX: 0, boxShiftY: 0, top: 0, bottom: 0, left: 0, right: 0, nudgeX: 0, nudgeY: 0 };
   }
 
   private getActiveMap(): IsometricMap | null {
@@ -167,6 +169,8 @@ export class TileAlignmentTool {
     const label = document.getElementById('align-crop-frame-label');
     if (label) label.textContent = this.activeCharFrame.toString();
 
+    const inShiftY = document.getElementById('align-box-shift-y') as HTMLInputElement | null;
+    const inShiftX = document.getElementById('align-box-shift-x') as HTMLInputElement | null;
     const inTop = document.getElementById('align-crop-top') as HTMLInputElement | null;
     const inBot = document.getElementById('align-crop-bottom') as HTMLInputElement | null;
     const inLeft = document.getElementById('align-crop-left') as HTMLInputElement | null;
@@ -174,12 +178,14 @@ export class TileAlignmentTool {
     const inNudgeX = document.getElementById('align-nudge-px-x') as HTMLInputElement | null;
     const inNudgeY = document.getElementById('align-nudge-px-y') as HTMLInputElement | null;
 
-    if (inTop) inTop.value = crop.top.toString();
-    if (inBot) inBot.value = crop.bottom.toString();
-    if (inLeft) inLeft.value = crop.left.toString();
-    if (inRight) inRight.value = crop.right.toString();
-    if (inNudgeX) inNudgeX.value = crop.nudgeX.toString();
-    if (inNudgeY) inNudgeY.value = crop.nudgeY.toString();
+    if (inShiftY) inShiftY.value = (crop.boxShiftY || 0).toString();
+    if (inShiftX) inShiftX.value = (crop.boxShiftX || 0).toString();
+    if (inTop) inTop.value = (crop.top || 0).toString();
+    if (inBot) inBot.value = (crop.bottom || 0).toString();
+    if (inLeft) inLeft.value = (crop.left || 0).toString();
+    if (inRight) inRight.value = (crop.right || 0).toString();
+    if (inNudgeX) inNudgeX.value = (crop.nudgeX || 0).toString();
+    if (inNudgeY) inNudgeY.value = (crop.nudgeY || 0).toString();
   }
 
   public toggleAnimationPlayback() {
@@ -612,14 +618,27 @@ export class TileAlignmentTool {
           const frameObj = tex.get(frameIndex);
           if (img && frameObj) {
             const crop = this.getFrameCrop(frameIndex);
-            const cutX = frameObj.cutX + crop.left;
-            const cutY = frameObj.cutY + crop.top;
+            // Fixed 1:1 un-distorted pixel scale:
+            const scale = (cfg.targetHeight / 96) * this.previewZoom;
+
+            // Shift extraction window on raw source texture
+            const cutX = Math.max(0, frameObj.cutX + (crop.boxShiftX || 0) + crop.left);
+            const cutY = Math.max(0, frameObj.cutY + (crop.boxShiftY || 0) + crop.top);
             const cutW = Math.max(1, frameObj.cutWidth - crop.left - crop.right);
             const cutH = Math.max(1, frameObj.cutHeight - crop.top - crop.bottom);
 
-            const destW = (cutW / cutH) * destH;
-            const drawX = screenPos.x - destW * cfg.origin.x + crop.nudgeX * this.previewZoom;
-            const drawY = screenPos.y - destH * cfg.origin.y + crop.nudgeY * this.previewZoom;
+            // Render at exact 1:1 scale of remaining cropped pixels (no stretching)
+            const destW = cutW * scale;
+            const destH = cutH * scale;
+
+            // Base cell origin anchoring:
+            const fullCellW = 88 * scale;
+            const fullCellH = 96 * scale;
+            const cellAnchorX = screenPos.x - fullCellW * cfg.origin.x + (crop.nudgeX || 0) * this.previewZoom;
+            const cellAnchorY = screenPos.y - fullCellH * cfg.origin.y + (crop.nudgeY || 0) * this.previewZoom;
+
+            const drawX = cellAnchorX + crop.left * scale;
+            const drawY = cellAnchorY + crop.top * scale;
 
             // Ground shadow ellipse
             ctx.save();
@@ -812,6 +831,8 @@ export class TileAlignmentTool {
 
     // Frame Crop & Bounding Box Inputs
     const updateActiveCrop = () => {
+      const inShiftY = document.getElementById('align-box-shift-y') as HTMLInputElement | null;
+      const inShiftX = document.getElementById('align-box-shift-x') as HTMLInputElement | null;
       const inTop = document.getElementById('align-crop-top') as HTMLInputElement | null;
       const inBot = document.getElementById('align-crop-bottom') as HTMLInputElement | null;
       const inLeft = document.getElementById('align-crop-left') as HTMLInputElement | null;
@@ -820,6 +841,8 @@ export class TileAlignmentTool {
       const inNudgeY = document.getElementById('align-nudge-px-y') as HTMLInputElement | null;
 
       this.frameCrops[this.activeCharFrame] = {
+        boxShiftY: inShiftY ? parseInt(inShiftY.value, 10) || 0 : 0,
+        boxShiftX: inShiftX ? parseInt(inShiftX.value, 10) || 0 : 0,
         top: inTop ? parseInt(inTop.value, 10) || 0 : 0,
         bottom: inBot ? parseInt(inBot.value, 10) || 0 : 0,
         left: inLeft ? parseInt(inLeft.value, 10) || 0 : 0,
@@ -831,7 +854,7 @@ export class TileAlignmentTool {
       this.drawLivePreview();
     };
 
-    ['align-crop-top', 'align-crop-bottom', 'align-crop-left', 'align-crop-right', 'align-nudge-px-x', 'align-nudge-px-y'].forEach(id => {
+    ['align-box-shift-y', 'align-box-shift-x', 'align-crop-top', 'align-crop-bottom', 'align-crop-left', 'align-crop-right', 'align-nudge-px-x', 'align-nudge-px-y'].forEach(id => {
       const el = document.getElementById(id);
       if (el) {
         el.oninput = updateActiveCrop;

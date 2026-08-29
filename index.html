@@ -759,23 +759,33 @@
             </div>
           </div>
           <div class="crop-grid-controls">
+            <div class="crop-input-box highlight">
+              <label for="align-box-shift-y" title="Move extraction box UP/DOWN on source image (Negative moves up, Positive moves down)">Shift Box Y:</label>
+              <input type="number" id="align-box-shift-y" min="-60" max="60" value="0" class="align-num-input crop-input">
+              <span class="unit">px</span>
+            </div>
+            <div class="crop-input-box highlight">
+              <label for="align-box-shift-x" title="Move extraction box LEFT/RIGHT on source image">Shift Box X:</label>
+              <input type="number" id="align-box-shift-x" min="-60" max="60" value="0" class="align-num-input crop-input">
+              <span class="unit">px</span>
+            </div>
             <div class="crop-input-box">
-              <label for="align-crop-top">Top Crop:</label>
+              <label for="align-crop-top" title="Clip pixels off top of frame without scaling">Top Clip:</label>
               <input type="number" id="align-crop-top" min="0" max="60" value="0" class="align-num-input crop-input">
               <span class="unit">px</span>
             </div>
             <div class="crop-input-box">
-              <label for="align-crop-bottom">Bottom Crop:</label>
+              <label for="align-crop-bottom" title="Clip pixels off bottom of frame">Bottom Clip:</label>
               <input type="number" id="align-crop-bottom" min="0" max="60" value="0" class="align-num-input crop-input">
               <span class="unit">px</span>
             </div>
             <div class="crop-input-box">
-              <label for="align-crop-left">Left Crop:</label>
+              <label for="align-crop-left" title="Clip pixels off left edge">Left Clip:</label>
               <input type="number" id="align-crop-left" min="0" max="40" value="0" class="align-num-input crop-input">
               <span class="unit">px</span>
             </div>
             <div class="crop-input-box">
-              <label for="align-crop-right">Right Crop:</label>
+              <label for="align-crop-right" title="Clip pixels off right edge">Right Clip:</label>
               <input type="number" id="align-crop-right" min="0" max="40" value="0" class="align-num-input crop-input">
               <span class="unit">px</span>
             </div>
