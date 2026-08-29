@@ -8,9 +8,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
-  <script type="module" crossorigin src="./assets/index-Bi1gTBSf.js"></script>
+  <script type="module" crossorigin src="./assets/index-CeehI0St.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/phaser-0RJB29YE.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-D3wlpnHP.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-CnpVX06M.css">
 </head>
 <body>
   <div id="app">
@@ -349,6 +349,34 @@
             <option value="monster">👾 Monster Legacy</option>
           </select>
           <button type="button" id="align-next-char-btn" class="align-nav-arrow-btn" title="Next Character (])">▶</button>
+        </div>
+      </div>
+
+      <!-- Character Animation & Frame Stepper Row (Visible in Character Mode) -->
+      <div id="align-char-anim-row" class="alignment-anim-stepper-row" style="display: none;">
+        <div class="anim-stepper-group">
+          <label for="align-char-anim-select">Action:</label>
+          <select id="align-char-anim-select" class="alignment-select anim-select">
+            <option value="idle">🧍 Idle Stance (8 Dirs)</option>
+            <option value="walk_se">🚶 Walk South-East (SE)</option>
+            <option value="walk_sw">🚶 Walk South-West (SW)</option>
+            <option value="walk_s">🚶 Walk South (S)</option>
+            <option value="walk_ne">🚶 Walk North-East (NE)</option>
+            <option value="walk_nw">🚶 Walk North-West (NW)</option>
+            <option value="walk_n">🚶 Walk North (N)</option>
+            <option value="walk_e">🚶 Walk East (E)</option>
+            <option value="walk_w">🚶 Walk West (W)</option>
+            <option value="bow_aim">🏹 Bow Aim & Shoot</option>
+            <option value="manual">🔢 Manual Frame (0..127)</option>
+          </select>
+        </div>
+
+        <div class="anim-frame-stepper">
+          <label>Frame:</label>
+          <button type="button" id="align-prev-frame-btn" class="align-frame-step-btn" title="Previous Frame (-)">◀</button>
+          <input type="number" id="align-char-frame-num" class="align-frame-input" min="0" max="127" value="67">
+          <button type="button" id="align-next-frame-btn" class="align-frame-step-btn" title="Next Frame (+)">▶</button>
+          <button type="button" id="align-play-anim-btn" class="align-play-btn" title="Play/Pause live animation">▶ Play Loop</button>
         </div>
       </div>
 

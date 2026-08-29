@@ -4,9 +4,27 @@ import { Character } from './Character';
 export type AlignmentMode = 'tiles' | 'characters';
 
 export class TileAlignmentTool {
+  public static readonly ACTION_FRAMES: Record<string, { name: string; frames: number[] }> = {
+    'idle':    { name: 'Idle (8 Dirs)', frames: [64, 65, 66, 67, 68, 69, 70, 71] },
+    'walk_se': { name: 'Walk SE', frames: [24, 25, 26, 27, 28, 29, 30, 31] },
+    'walk_sw': { name: 'Walk SW', frames: [56, 57, 58, 59, 60, 61, 62, 63] },
+    'walk_s':  { name: 'Walk S', frames: [8, 9, 10, 11, 12, 13, 14, 15] },
+    'walk_ne': { name: 'Walk NE', frames: [16, 17, 18, 19, 20, 21, 22, 23] },
+    'walk_nw': { name: 'Walk NW', frames: [48, 49, 50, 51, 52, 53, 54, 55] },
+    'walk_n':  { name: 'Walk N', frames: [0, 1, 2, 3, 4, 5, 6, 7] },
+    'walk_e':  { name: 'Walk E', frames: [32, 33, 34, 35, 36, 37, 38, 39] },
+    'walk_w':  { name: 'Walk W', frames: [40, 41, 42, 43, 44, 45, 46, 47] },
+    'bow_aim': { name: 'Bow Aim & Shoot', frames: [96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111] },
+    'manual':  { name: 'Manual Frame', frames: [] }
+  };
+
   private activeMode: AlignmentMode = 'tiles';
   private activeTileId: number = 5; // Default to cobblestone_road
-  private activeCharKey: string = 'warden_hd'; // Default to warden_hd
+  private activeCharKey: string = 'player'; // Default to player
+  private activeCharFrame: number = 67; // Default to SE Idle
+  private activeCharAction: string = 'idle';
+  private isAnimationPlaying: boolean = false;
+  private animIntervalId: any = null;
   private isGuideActive: boolean = true;
   private isOpen: boolean = false;
   private previewZoom: number = 1.5;
@@ -49,6 +67,7 @@ export class TileAlignmentTool {
   }
 
   public close() {
+    this.stopAnimationPlayback();
     const dialog = document.getElementById('tile-alignment-dialog') as HTMLDialogElement | null;
     const panel = document.getElementById('tile-alignment-panel') as HTMLElement | null;
     if (panel) panel.style.display = 'none';
@@ -80,14 +99,17 @@ export class TileAlignmentTool {
     const tabChars = document.getElementById('align-tab-chars');
     const tileSelectRow = document.getElementById('align-tile-select-row');
     const charSelectRow = document.getElementById('align-char-select-row');
+    const charAnimRow = document.getElementById('align-char-anim-row');
     const footprintPill = document.getElementById('align-pill-footprint');
     const labelSize = document.getElementById('align-label-control-size');
 
     if (mode === 'tiles') {
+      this.stopAnimationPlayback();
       tabTiles?.classList.add('active');
       tabChars?.classList.remove('active');
       if (tileSelectRow) tileSelectRow.style.display = 'flex';
       if (charSelectRow) charSelectRow.style.display = 'none';
+      if (charAnimRow) charAnimRow.style.display = 'none';
       if (footprintPill) footprintPill.style.display = 'flex';
       if (labelSize) labelSize.textContent = 'Target Width (Size in px):';
     } else {
@@ -95,12 +117,85 @@ export class TileAlignmentTool {
       tabTiles?.classList.remove('active');
       if (tileSelectRow) tileSelectRow.style.display = 'none';
       if (charSelectRow) charSelectRow.style.display = 'flex';
+      if (charAnimRow) charAnimRow.style.display = 'flex';
       if (footprintPill) footprintPill.style.display = 'none';
       if (labelSize) labelSize.textContent = 'Character Height (Size in px):';
     }
 
     this.syncFromActiveTarget();
     this.drawLivePreview();
+  }
+
+  public toggleAnimationPlayback() {
+    if (this.isAnimationPlaying) {
+      this.stopAnimationPlayback();
+    } else {
+      this.startAnimationPlayback();
+    }
+  }
+
+  public startAnimationPlayback() {
+    this.isAnimationPlaying = true;
+    const playBtn = document.getElementById('align-play-anim-btn');
+    if (playBtn) {
+      playBtn.textContent = '⏸ Pause';
+      playBtn.classList.add('playing');
+    }
+
+    const actionInfo = TileAlignmentTool.ACTION_FRAMES[this.activeCharAction] || TileAlignmentTool.ACTION_FRAMES['idle'];
+    const frames = actionInfo.frames.length > 0 ? actionInfo.frames : [this.activeCharFrame];
+    let frameIdx = 0;
+
+    clearInterval(this.animIntervalId);
+    this.animIntervalId = setInterval(() => {
+      if (!this.isOpen || this.activeMode !== 'characters') {
+        this.stopAnimationPlayback();
+        return;
+      }
+      this.activeCharFrame = frames[frameIdx % frames.length];
+      frameIdx++;
+      
+      const frameInput = document.getElementById('align-char-frame-num') as HTMLInputElement | null;
+      if (frameInput) frameInput.value = this.activeCharFrame.toString();
+      
+      const infoFrame = document.getElementById('align-info-frame');
+      if (infoFrame) infoFrame.textContent = `Frame ${this.activeCharFrame}`;
+
+      this.drawLivePreview();
+    }, 125);
+  }
+
+  public stopAnimationPlayback() {
+    this.isAnimationPlaying = false;
+    clearInterval(this.animIntervalId);
+    this.animIntervalId = null;
+    const playBtn = document.getElementById('align-play-anim-btn');
+    if (playBtn) {
+      playBtn.textContent = '▶ Play Loop';
+      playBtn.classList.remove('playing');
+    }
+  }
+
+  public setCharFrame(frameNum: number) {
+    this.activeCharFrame = Math.max(0, Math.min(127, frameNum));
+    const frameInput = document.getElementById('align-char-frame-num') as HTMLInputElement | null;
+    if (frameInput) frameInput.value = this.activeCharFrame.toString();
+
+    const infoFrame = document.getElementById('align-info-frame');
+    if (infoFrame) infoFrame.textContent = `Frame ${this.activeCharFrame}`;
+
+    this.drawLivePreview();
+  }
+
+  public setCharAction(actionKey: string) {
+    this.activeCharAction = actionKey;
+    const actionInfo = TileAlignmentTool.ACTION_FRAMES[actionKey];
+    if (actionInfo && actionInfo.frames.length > 0) {
+      this.setCharFrame(actionInfo.frames[0]);
+    }
+    if (this.isAnimationPlaying) {
+      this.startAnimationPlayback();
+    }
   }
 
   public selectTile(tileId: number) {
@@ -455,7 +550,7 @@ export class TileAlignmentTool {
         const tex = window.game.textures.get('character_sprites');
         if (tex && tex.key) {
           const img = tex.getSourceImage() as (HTMLImageElement | HTMLCanvasElement);
-          const frameIndex = cfg.key === 'monster' ? 68 : 67;
+          const frameIndex = this.activeCharFrame;
           const frameObj = tex.get(frameIndex);
           if (img && frameObj) {
             const destW = (frameObj.cutWidth / frameObj.cutHeight) * destH;
@@ -610,6 +705,44 @@ export class TileAlignmentTool {
         const idx = charKeys.indexOf(this.activeCharKey);
         const newIdx = (idx + 1) % charKeys.length;
         this.selectCharacter(charKeys[newIdx]);
+      };
+    }
+
+    // Character Animation Action Select
+    const animSelect = document.getElementById('align-char-anim-select') as HTMLSelectElement | null;
+    if (animSelect) {
+      animSelect.onchange = () => {
+        this.setCharAction(animSelect.value);
+      };
+    }
+
+    // Character Frame Stepper Input & Buttons
+    const frameInput = document.getElementById('align-char-frame-num') as HTMLInputElement | null;
+    if (frameInput) {
+      frameInput.oninput = () => {
+        const val = parseInt(frameInput.value, 10);
+        if (!isNaN(val)) this.setCharFrame(val);
+      };
+    }
+
+    const prevFrameBtn = document.getElementById('align-prev-frame-btn');
+    const nextFrameBtn = document.getElementById('align-next-frame-btn');
+    if (prevFrameBtn) {
+      prevFrameBtn.onclick = () => {
+        this.setCharFrame((this.activeCharFrame - 1 + 128) % 128);
+      };
+    }
+    if (nextFrameBtn) {
+      nextFrameBtn.onclick = () => {
+        this.setCharFrame((this.activeCharFrame + 1) % 128);
+      };
+    }
+
+    // Play / Pause Animation Loop Button
+    const playAnimBtn = document.getElementById('align-play-anim-btn');
+    if (playAnimBtn) {
+      playAnimBtn.onclick = () => {
+        this.toggleAnimationPlayback();
       };
     }
 
