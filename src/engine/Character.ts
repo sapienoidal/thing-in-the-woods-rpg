@@ -219,16 +219,25 @@ export class Character {
     }
   }
 
-  // Helper: converts movement delta into 8-directional suffix string
+  // Helper: converts isometric movement delta into 8-directional suffix string
   public calculateDirection(dx: number, dy: number): string {
-    if (dx > 0 && dy > 0) return 'se';
-    if (dx < 0 && dy > 0) return 'sw';
-    if (dx < 0 && dy < 0) return 'nw';
-    if (dx > 0 && dy < 0) return 'ne';
-    if (dx === 0 && dy > 0) return 's';
-    if (dx === 0 && dy < 0) return 'n';
-    if (dx > 0 && dy === 0) return 'e';
-    if (dx < 0 && dy === 0) return 'w';
+    // 2:1 Isometric Grid delta to screen compass direction:
+    // (+1, 0)  -> Screen (+32, +16) -> South-East ('se')
+    // (-1, 0)  -> Screen (-32, -16) -> North-West ('nw')
+    // (0, +1)  -> Screen (-32, +16) -> South-West ('sw')
+    // (0, -1)  -> Screen (+32, -16) -> North-East ('ne')
+    // (+1, +1) -> Screen (0, +32)   -> South ('s')
+    // (-1, -1) -> Screen (0, -32)   -> North ('n')
+    // (+1, -1) -> Screen (+64, 0)   -> East ('e')
+    // (-1, +1) -> Screen (-64, 0)   -> West ('w')
+    if (dx > 0 && dy === 0) return 'se';
+    if (dx < 0 && dy === 0) return 'nw';
+    if (dx === 0 && dy > 0) return 'sw';
+    if (dx === 0 && dy < 0) return 'ne';
+    if (dx > 0 && dy > 0) return 's';
+    if (dx < 0 && dy < 0) return 'n';
+    if (dx > 0 && dy < 0) return 'e';
+    if (dx < 0 && dy > 0) return 'w';
     return this.currentDir;
   }
 
