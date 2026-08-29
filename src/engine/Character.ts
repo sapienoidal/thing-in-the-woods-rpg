@@ -215,7 +215,7 @@ export class Character {
   // Update depth so it sorts relative to tiles and other entities
   public updateDepth() {
     if (this.sprite && this.sprite.active) {
-      this.sprite.depth = (this.isoX + this.isoY) * 10 + 5;
+      this.sprite.depth = 1000 + (this.isoX + this.isoY) * 10 + 5;
     }
   }
 

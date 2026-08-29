@@ -511,7 +511,7 @@ export class IsometricMap {
     return this.tileFrameMapping[tileId] ?? 0;
   }
 
-  private getObjectTargetWidth(frameVal: string, tileId?: number): number {
+  public getObjectTargetWidth(frameVal: string, tileId?: number): number {
     if (tileId !== undefined && this.tileTargetWidthMapping[tileId]) {
       return this.tileTargetWidthMapping[tileId];
     }
@@ -561,7 +561,8 @@ export class IsometricMap {
         (groundSprite as any).isoY = y;
         (groundSprite as any).isIso = true;
         (groundSprite as any).tileId = groundId;
-        groundSprite.depth = (x + y) * 10;
+        // Ground terrain is strictly base layer (depth 0..100) so it never covers standing characters or obstacles
+        groundSprite.depth = (x + y);
         this.tileSprites[y][x] = groundSprite;
 
         // 2. Layer 1: Overlay Object / Structure Sprite (if present)
@@ -592,8 +593,8 @@ export class IsometricMap {
           (objSprite as any).isoY = y;
           (objSprite as any).isIso = true;
           (objSprite as any).tileId = objectId;
-          // Multi-tile front-most corner depth sorting
-          objSprite.depth = (x + footprint.width - 1 + y + footprint.height - 1) * 10 + 2;
+          // Multi-tile front-most corner depth sorting in entity/object layer (1000+)
+          objSprite.depth = 1000 + (x + footprint.width - 1 + y + footprint.height - 1) * 10 + 2;
           this.objectSprites[y][x] = objSprite;
         } else {
           this.objectSprites[y][x] = null;
@@ -819,25 +820,27 @@ export class IsometricMap {
     (newGroundSprite as any).isoY = y;
     (newGroundSprite as any).isIso = true;
     (newGroundSprite as any).tileId = groundId;
-    newGroundSprite.depth = (x + y) * 10;
+    newGroundSprite.depth = (x + y);
     this.tileSprites[y][x] = newGroundSprite;
 
     // 2. Re-render Object Sprite (if object exists)
     if (objectId > 0) {
       const objFrameVal = this.tileFrameMapping[objectId] ?? 0;
       const objOrigin = this.getTileOrigin(objectId);
+      const fp = this.getStructureFootprint(objectId);
+      const objWidth = this.getTileTargetWidth(objectId);
+      const anchorPos = this.gridToScreen(x + fp.anchorOffsetX, y + fp.anchorOffsetY);
       let newObjSprite: Phaser.GameObjects.Image;
 
       if (typeof objFrameVal === 'string') {
-        newObjSprite = this.scene.add.image(screenPos.x, screenPos.y, objFrameVal);
+        newObjSprite = this.scene.add.image(anchorPos.x, anchorPos.y, objFrameVal);
         if (objFrameVal.endsWith('_hd')) {
-          const targetWidth = this.getObjectTargetWidth(objFrameVal);
-          newObjSprite.setScale(targetWidth / newObjSprite.width);
+          newObjSprite.setScale(objWidth / newObjSprite.width);
         }
         newObjSprite.setOrigin(objOrigin.x, objOrigin.y);
       } else {
-        newObjSprite = this.scene.add.image(screenPos.x, screenPos.y, 'tileset', objFrameVal);
-        newObjSprite.setScale(64 / 352);
+        newObjSprite = this.scene.add.image(anchorPos.x, anchorPos.y, 'tileset', objFrameVal);
+        newObjSprite.setScale(objWidth / 352);
         newObjSprite.setOrigin(objOrigin.x, objOrigin.y);
         newObjSprite.setCrop(0, 0, 352, 245);
       }
@@ -846,7 +849,7 @@ export class IsometricMap {
       (newObjSprite as any).isoY = y;
       (newObjSprite as any).isIso = true;
       (newObjSprite as any).tileId = objectId;
-      newObjSprite.depth = (x + y) * 10 + 2;
+      newObjSprite.depth = 1000 + (x + fp.width - 1 + y + fp.height - 1) * 10 + 2;
       this.objectSprites[y][x] = newObjSprite;
     }
 

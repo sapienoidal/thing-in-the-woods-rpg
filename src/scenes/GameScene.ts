@@ -110,18 +110,18 @@ export class GameScene extends Phaser.Scene {
     const shrineScreen = this.map.gridToScreen(this.shrinePos.x, this.shrinePos.y);
     this.shrineSprite = this.add.image(shrineScreen.x, shrineScreen.y, 'shrine');
     this.shrineSprite.setOrigin(0.5, 0.75);
-    this.shrineSprite.depth = (this.shrinePos.x + this.shrinePos.y) * 10 + 2;
+    this.shrineSprite.depth = 1000 + (this.shrinePos.x + this.shrinePos.y) * 10 + 2;
 
     // Job Board image at (5, 5)
     const boardScreen = this.map.gridToScreen(this.boardPos.x, this.boardPos.y);
     this.boardSprite = this.add.image(boardScreen.x, boardScreen.y, 'board');
     this.boardSprite.setOrigin(0.5, 0.75);
-    this.boardSprite.depth = (this.boardPos.x + this.boardPos.y) * 10 + 2;
+    this.boardSprite.depth = 1000 + (this.boardPos.x + this.boardPos.y) * 10 + 2;
 
     // 4. Initialize Monsters (Only spawn in dangerous areas outside the safe village)
     this.monsters = [];
     if (this.map.getCurrentRegionId() !== 'village') {
-      const crawler = new Character(this, this.map, 10, 11, "Ruin Crawler", 45, 8, 'monster');
+      const crawler = new Character(this, this.map, 10, 11, "Ruin Crawler", 45, 8, 'monster_stalker_hd');
       this.monsters.push(crawler);
     }
 
@@ -131,10 +131,10 @@ export class GameScene extends Phaser.Scene {
 
     // 6. Setup Target UI Indicator & Action Markers Layer
     this.targetIndicator = this.add.graphics();
-    this.targetIndicator.depth = 500;
+    this.targetIndicator.depth = 2500;
 
     this.actionMarkerGraphics = this.add.graphics();
-    this.actionMarkerGraphics.setDepth(450);
+    this.actionMarkerGraphics.setDepth(2400);
 
     // 7. Bind HTML Action UI Buttons
     this.bindHUDButtons();
