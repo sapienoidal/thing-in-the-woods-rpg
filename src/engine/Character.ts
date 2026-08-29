@@ -11,7 +11,7 @@ export interface CharacterConfig {
 
 export class Character {
   public static readonly DEFAULT_CHARACTER_CONFIGS: Record<string, CharacterConfig> = {
-    'player':       { key: 'player', name: 'Player (Adventurer)', origin: { x: 0.5, y: 0.85 }, targetHeight: 62, isHd: false },
+    'player':       { key: 'player', name: 'Player (Adventurer)', origin: { x: 0.5, y: 0.9167 }, targetHeight: 64, isHd: false },
     'warden_hd':    { key: 'warden_hd', name: 'Warden HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
     'blacksmith_hd':{ key: 'blacksmith_hd', name: 'Blacksmith HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
     'craftsman_hd': { key: 'craftsman_hd', name: 'Craftsman HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },

@@ -108,9 +108,9 @@ export class Preloader extends Phaser.Scene {
       { key: 'walk_ne', start: 16, end: 23 },
       { key: 'walk_se', start: 24, end: 31 },
       { key: 'walk_e', start: 32, end: 39 },
-      { key: 'walk_sw', start: 40, end: 47 },
+      { key: 'walk_w', start: 40, end: 47 },
       { key: 'walk_nw', start: 48, end: 55 },
-      { key: 'walk_w', start: 56, end: 63 }
+      { key: 'walk_sw', start: 56, end: 63 }
     ];
 
     walkAnimations.forEach(anim => {
