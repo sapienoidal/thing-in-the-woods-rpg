@@ -29,6 +29,26 @@ export interface MapData {
   entities: MapEntityData[];
 }
 
+export interface StructureFootprint {
+  width: number;       // Grid width (X spans)
+  height: number;      // Grid height (Y spans)
+  anchorOffsetX: number; // Anchor coordinate offset
+  anchorOffsetY: number;
+}
+
+export const STRUCTURE_FOOTPRINTS: Record<number, StructureFootprint> = {
+  18: { width: 2, height: 2, anchorOffsetX: 0.5, anchorOffsetY: 0.5 }, // timber_cottage (2x2)
+  19: { width: 2, height: 2, anchorOffsetX: 0.5, anchorOffsetY: 0.5 }, // blacksmith_forge (2x2)
+  20: { width: 2, height: 1, anchorOffsetX: 0.5, anchorOffsetY: 0.0 }, // market_stall (2x1)
+  21: { width: 1, height: 1, anchorOffsetX: 0.0, anchorOffsetY: 0.0 }, // village_well (1x1)
+  17: { width: 2, height: 2, anchorOffsetX: 0.5, anchorOffsetY: 0.5 }, // mystic_pool (2x2)
+  10: { width: 2, height: 1, anchorOffsetX: 0.5, anchorOffsetY: 0.0 }, // ruin_arch (2x1)
+  9:  { width: 1, height: 1, anchorOffsetX: 0.0, anchorOffsetY: 0.0 }, // ancient_pillar (1x1)
+  14: { width: 1, height: 1, anchorOffsetX: 0.0, anchorOffsetY: 0.0 }, // gnarled_tree (1x1)
+  7:  { width: 1, height: 1, anchorOffsetX: 0.0, anchorOffsetY: 0.0 }, // stone_wall (1x1)
+  8:  { width: 1, height: 1, anchorOffsetX: 0.0, anchorOffsetY: 0.0 }, // mossy_wall (1x1)
+};
+
 export const TILE_METADATA: Record<number, TileMetadata> = {
   0: { id: 0, name: "grass_flat", walkable: true, occlusion: null, apCost: 1, elevation: 0 },
   1: { id: 1, name: "root_base", walkable: true, occlusion: null, apCost: 1, elevation: 0 },
@@ -417,6 +437,10 @@ export class IsometricMap {
     }
   }
 
+  public getStructureFootprint(tileId: number): StructureFootprint {
+    return STRUCTURE_FOOTPRINTS[tileId] || { width: 1, height: 1, anchorOffsetX: 0, anchorOffsetY: 0 };
+  }
+
   public renderAlignmentGuide(tileId: number | null) {
     this.activeGuideTileId = tileId;
     if (!this.guideGraphics) {
@@ -435,25 +459,49 @@ export class IsometricMap {
         const isMatch = (this.groundGrid[y] && this.groundGrid[y][x] === tileId) ||
           (this.objectGrid[y] && this.objectGrid[y][x] === tileId);
         if (isMatch) {
-          const screenPos = this.gridToScreen(x, y);
+          const isObj = (this.objectGrid[y] && this.objectGrid[y][x] === tileId);
+          const fp = isObj ? this.getStructureFootprint(tileId) : { width: 1, height: 1, anchorOffsetX: 0, anchorOffsetY: 0 };
+          const anchorPos = this.gridToScreen(x + fp.anchorOffsetX, y + fp.anchorOffsetY);
 
-          // Draw neon cyan isometric diamond outline
-          this.guideGraphics.lineStyle(2, 0x00f3ff, 0.9);
-          this.guideGraphics.fillStyle(0x00f3ff, 0.12);
+          // Draw full multi-tile foundation diamond
+          const topPos = this.gridToScreen(x, y);
+          const rightPos = this.gridToScreen(x + fp.width, y);
+          const bottomPos = this.gridToScreen(x + fp.width, y + fp.height);
+          const leftPos = this.gridToScreen(x, y + fp.height);
+
+          this.guideGraphics.lineStyle(2.5, 0x00f3ff, 0.9);
+          this.guideGraphics.fillStyle(0x00f3ff, 0.14);
 
           this.guideGraphics.beginPath();
-          this.guideGraphics.moveTo(screenPos.x, screenPos.y - th / 2);
-          this.guideGraphics.lineTo(screenPos.x + tw / 2, screenPos.y);
-          this.guideGraphics.lineTo(screenPos.x, screenPos.y + th / 2);
-          this.guideGraphics.lineTo(screenPos.x - tw / 2, screenPos.y);
+          this.guideGraphics.moveTo(topPos.x, topPos.y - th / 2);
+          this.guideGraphics.lineTo(rightPos.x + tw / 2, rightPos.y);
+          this.guideGraphics.lineTo(bottomPos.x, bottomPos.y + th / 2);
+          this.guideGraphics.lineTo(leftPos.x - tw / 2, leftPos.y);
           this.guideGraphics.closePath();
           this.guideGraphics.fillPath();
           this.guideGraphics.strokePath();
 
-          // Center crosshair
-          this.guideGraphics.lineStyle(1, 0xff0055, 0.8);
-          this.guideGraphics.strokeLineShape(new Phaser.Geom.Line(screenPos.x - 6, screenPos.y, screenPos.x + 6, screenPos.y));
-          this.guideGraphics.strokeLineShape(new Phaser.Geom.Line(screenPos.x, screenPos.y - 4, screenPos.x, screenPos.y + 4));
+          // Subdivide interior tile grid lines for multi-tile structures
+          if (fp.width > 1 || fp.height > 1) {
+            this.guideGraphics.lineStyle(1, 0x00f3ff, 0.4);
+            for (let subY = 0; subY < fp.height; subY++) {
+              for (let subX = 0; subX < fp.width; subX++) {
+                const subPos = this.gridToScreen(x + subX, y + subY);
+                this.guideGraphics.beginPath();
+                this.guideGraphics.moveTo(subPos.x, subPos.y - th / 2);
+                this.guideGraphics.lineTo(subPos.x + tw / 2, subPos.y);
+                this.guideGraphics.lineTo(subPos.x, subPos.y + th / 2);
+                this.guideGraphics.lineTo(subPos.x - tw / 2, subPos.y);
+                this.guideGraphics.closePath();
+                this.guideGraphics.strokePath();
+              }
+            }
+          }
+
+          // Center crosshair at the anchor coordinate
+          this.guideGraphics.lineStyle(1.5, 0xff0055, 0.9);
+          this.guideGraphics.strokeLineShape(new Phaser.Geom.Line(anchorPos.x - 8, anchorPos.y, anchorPos.x + 8, anchorPos.y));
+          this.guideGraphics.strokeLineShape(new Phaser.Geom.Line(anchorPos.x, anchorPos.y - 6, anchorPos.x, anchorPos.y + 6));
         }
       }
     }
@@ -521,16 +569,20 @@ export class IsometricMap {
           const objFrameVal = this.tileFrameMapping[objectId] ?? 0;
           const objOrigin = this.getTileOrigin(objectId);
           const objWidth = this.getTileTargetWidth(objectId);
+          const footprint = this.getStructureFootprint(objectId);
           let objSprite: Phaser.GameObjects.Image;
 
+          // Anchor visual position based on footprint offset
+          const anchorPos = this.gridToScreen(x + footprint.anchorOffsetX, y + footprint.anchorOffsetY);
+
           if (typeof objFrameVal === 'string') {
-            objSprite = this.scene.add.image(screenPos.x, screenPos.y, objFrameVal);
+            objSprite = this.scene.add.image(anchorPos.x, anchorPos.y, objFrameVal);
             if (objFrameVal.endsWith('_hd')) {
               objSprite.setScale(objWidth / objSprite.width);
             }
             objSprite.setOrigin(objOrigin.x, objOrigin.y);
           } else {
-            objSprite = this.scene.add.image(screenPos.x, screenPos.y, 'tileset', objFrameVal);
+            objSprite = this.scene.add.image(anchorPos.x, anchorPos.y, 'tileset', objFrameVal);
             objSprite.setScale(objWidth / 352);
             objSprite.setOrigin(objOrigin.x, objOrigin.y);
             objSprite.setCrop(0, 0, 352, 245);
@@ -540,7 +592,8 @@ export class IsometricMap {
           (objSprite as any).isoY = y;
           (objSprite as any).isIso = true;
           (objSprite as any).tileId = objectId;
-          objSprite.depth = (x + y) * 10 + 2;
+          // Multi-tile front-most corner depth sorting
+          objSprite.depth = (x + footprint.width - 1 + y + footprint.height - 1) * 10 + 2;
           this.objectSprites[y][x] = objSprite;
         } else {
           this.objectSprites[y][x] = null;
@@ -556,20 +609,13 @@ export class IsometricMap {
     return new Phaser.Math.Vector2(screenX, screenY);
   }
 
-  // Converts screen pixels back to 2D grid coordinates (useful for clicks)
-  public screenToGrid(screenX: number, screenY: number): Phaser.Math.Vector2 {
-    const dx = screenX - this.originX;
-    const dy = screenY - this.originY;
+  // Converts screen pixel coordinates to 2D grid coordinates
+  public screenToGrid(worldX: number, worldY: number): Phaser.Math.Vector2 {
+    const adjX = worldX - this.originX;
+    const adjY = worldY - this.originY;
 
-    const halfW = this.tileWidth / 2;  // 32
-    const halfH = this.tileHeight / 2; // 16
-
-    // Inverse matrix of isometric projection
-    const floatX = (dx / halfW + dy / halfH) / 2;
-    const floatY = (dy / halfH - dx / halfW) / 2;
-
-    const x = Math.floor(floatX + 0.5);
-    const y = Math.floor(floatY + 0.5);
+    const x = Math.floor((adjX / (this.tileWidth / 2) + adjY / (this.tileHeight / 2)) / 2);
+    const y = Math.floor((adjY / (this.tileHeight / 2) - adjX / (this.tileWidth / 2)) / 2);
 
     return new Phaser.Math.Vector2(x, y);
   }
@@ -588,15 +634,24 @@ export class IsometricMap {
 
   public isWalkable(x: number, y: number): boolean {
     if (x < 0 || x >= this.gridWidth || y < 0 || y >= this.gridHeight) return false;
-    const objectId = this.objectGrid[y]?.[x] ?? 0;
-    const groundId = this.groundGrid[y]?.[x] ?? 0;
 
+    // 1. Check direct ground terrain walkability
+    const groundId = this.groundGrid[y]?.[x] ?? 0;
     const groundMeta = TILE_METADATA[groundId];
     if (groundMeta && !groundMeta.walkable) return false;
 
-    if (objectId > 0) {
-      const objMeta = TILE_METADATA[objectId];
-      if (objMeta && !objMeta.walkable) return false;
+    // 2. Check direct object walkability and multi-tile structure footprints
+    for (let sy = 0; sy < this.gridHeight; sy++) {
+      for (let sx = 0; sx < this.gridWidth; sx++) {
+        const objId = this.objectGrid[sy]?.[sx] ?? 0;
+        if (objId > 0) {
+          const fp = this.getStructureFootprint(objId);
+          if (x >= sx && x < sx + fp.width && y >= sy && y < sy + fp.height) {
+            const objMeta = TILE_METADATA[objId];
+            if (objMeta && !objMeta.walkable) return false;
+          }
+        }
+      }
     }
 
     return true;
@@ -614,20 +669,23 @@ export class IsometricMap {
         sprite.clearAlpha();
         sprite.clearTint();
 
+        const objId = this.objectGrid[y]?.[x] ?? 0;
+        const fp = objId > 0 ? this.getStructureFootprint(objId) : { width: 1, height: 1, anchorOffsetX: 0, anchorOffsetY: 0 };
+
+        // Check if player is behind this structure's footprint
+        const isBehind = (playerIsoX <= x + fp.width - 1 && playerIsoY <= y + fp.height - 1 && 
+                         (playerIsoX + playerIsoY >= x + y - 2));
+
         // Apply SILHOUETTE occlusion
-        if (meta.occlusion === 'SILHOUETTE') {
-          if (playerIsoX <= x && playerIsoY <= y && (playerIsoX + playerIsoY >= x + y - 2)) {
-            sprite.setAlpha(0.35);
-            sprite.setTint(0x7dd3fc);
-          }
+        if (meta.occlusion === 'SILHOUETTE' && isBehind) {
+          sprite.setAlpha(0.35);
+          sprite.setTint(0x7dd3fc);
         }
 
         // Apply KNOCKOUT occlusion
-        if (meta.occlusion === 'KNOCKOUT') {
-          if (playerIsoX <= x && playerIsoY <= y && (playerIsoX + playerIsoY >= x + y - 2)) {
-            sprite.setAlpha(0.2);
-            sprite.setTint(0xc084fc);
-          }
+        if (meta.occlusion === 'KNOCKOUT' && isBehind) {
+          sprite.setAlpha(0.2);
+          sprite.setTint(0xc084fc);
         }
       }
     }

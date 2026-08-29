@@ -8,9 +8,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
-  <script type="module" crossorigin src="./assets/index-DhWdBUkE.js"></script>
+  <script type="module" crossorigin src="./assets/index-CEbY5uje.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/phaser-0RJB29YE.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-K4KRNnkk.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-D3wlpnHP.css">
 </head>
 <body>
   <div id="app">
@@ -311,14 +311,18 @@
       <div class="alignment-header">
         <div class="alignment-title-wrap">
           <span class="alignment-icon">📐</span>
-          <h3>Tile Origin & Scale Alignment Tool</h3>
+          <h3>Tile & Character Alignment Tool</h3>
+        </div>
+        <div class="alignment-mode-tabs">
+          <button type="button" id="align-tab-tiles" class="align-mode-tab active" title="Calibrate Floor Tiles, Walls, and Multi-Tile Structures">🧱 Tiles & Structures</button>
+          <button type="button" id="align-tab-chars" class="align-mode-tab" title="Calibrate Player, NPCs, and Monster Sprites">🧙 Characters & NPCs</button>
         </div>
         <button type="button" id="align-close-btn" class="align-close-btn" title="Close Tool (Esc)">&times;</button>
       </div>
 
-      <!-- Tile Selector -->
-      <div class="alignment-selector-row">
-        <label for="align-tile-select">Select Tile:</label>
+      <!-- Tile Selector Row (Visible in Tile Mode) -->
+      <div id="align-tile-select-row" class="alignment-selector-row">
+        <label for="align-tile-select">Select Tile / Structure:</label>
         <div class="align-select-wrap">
           <button type="button" id="align-prev-tile-btn" class="align-nav-arrow-btn" title="Previous Tile ([)">◀</button>
           <select id="align-tile-select" class="alignment-select"></select>
@@ -326,12 +330,33 @@
         </div>
       </div>
 
-      <!-- Active Tile Info Card -->
+      <!-- Character Selector Row (Visible in Character Mode) -->
+      <div id="align-char-select-row" class="alignment-selector-row" style="display: none;">
+        <label for="align-char-select">Select Character Sprite:</label>
+        <div class="align-select-wrap">
+          <button type="button" id="align-prev-char-btn" class="align-nav-arrow-btn" title="Previous Character ([)">◀</button>
+          <select id="align-char-select" class="alignment-select">
+            <option value="player">🎮 Player (Adventurer)</option>
+            <option value="warden_hd">🛡️ Warden HD</option>
+            <option value="blacksmith_hd">⚒️ Blacksmith HD</option>
+            <option value="craftsman_hd">🪵 Craftsman HD</option>
+            <option value="seamstress_hd">🧵 Seamstress HD</option>
+            <option value="bandit_hd">🗡️ Bandit HD</option>
+            <option value="priest_hd">✨ Priest HD</option>
+            <option value="merchant_hd">💰 Merchant HD</option>
+            <option value="monster">👹 Monster Stalker</option>
+          </select>
+          <button type="button" id="align-next-char-btn" class="align-nav-arrow-btn" title="Next Character (])">▶</button>
+        </div>
+      </div>
+
+      <!-- Active Info Card -->
       <div class="alignment-info-card">
-        <div class="info-pill"><span class="info-k">Tile:</span> <strong id="align-info-name" class="info-v">cobblestone_road</strong></div>
-        <div class="info-pill"><span class="info-k">Frame:</span> <span id="align-info-frame" class="info-v">Frame 6</span></div>
+        <div class="info-pill"><span class="info-k" id="align-label-name">Target:</span> <strong id="align-info-name" class="info-v">cobblestone_road</strong></div>
+        <div class="info-pill"><span class="info-k" id="align-label-frame">Frame:</span> <span id="align-info-frame" class="info-v">Frame 6</span></div>
         <div class="info-pill"><span class="info-k">Origin:</span> <span id="align-info-origin" class="info-v">{ x: 0.5000, y: 0.4010 }</span></div>
-        <div class="info-pill"><span class="info-k">Target Width:</span> <span id="align-info-width" class="info-v">64px</span></div>
+        <div class="info-pill"><span class="info-k" id="align-label-size">Size:</span> <span id="align-info-width" class="info-v">64px</span></div>
+        <div class="info-pill" id="align-pill-footprint"><span class="info-k">Footprint:</span> <span id="align-info-footprint" class="info-v">1x1 Tile</span></div>
       </div>
 
       <!-- Live Isometric Alignment Preview Viewport Card -->
@@ -402,10 +427,10 @@
           </div>
         </div>
 
-        <!-- Target Width / Scale -->
+        <!-- Target Width / Height / Scale -->
         <div class="control-group">
           <div class="control-label-row">
-            <label for="align-width">Target Width / Scale:</label>
+            <label for="align-width" id="align-label-control-size">Target Size (Width / Height):</label>
             <div class="input-with-unit">
               <input type="number" id="align-width" step="1" min="16" max="300" class="align-num-input">
               <span class="unit">px</span>

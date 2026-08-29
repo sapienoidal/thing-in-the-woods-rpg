@@ -1,7 +1,104 @@
 import Phaser from 'phaser';
 import { IsometricMap } from './IsometricMap';
 
+export interface CharacterConfig {
+  key: string;
+  name: string;
+  origin: { x: number; y: number };
+  targetHeight: number;
+  isHd: boolean;
+}
+
 export class Character {
+  public static readonly DEFAULT_CHARACTER_CONFIGS: Record<string, CharacterConfig> = {
+    'player':       { key: 'player', name: 'Player (Adventurer)', origin: { x: 0.5, y: 0.85 }, targetHeight: 62, isHd: false },
+    'warden_hd':    { key: 'warden_hd', name: 'Warden HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
+    'blacksmith_hd':{ key: 'blacksmith_hd', name: 'Blacksmith HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
+    'craftsman_hd': { key: 'craftsman_hd', name: 'Craftsman HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
+    'seamstress_hd':{ key: 'seamstress_hd', name: 'Seamstress HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
+    'bandit_hd':    { key: 'bandit_hd', name: 'Bandit HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
+    'priest_hd':    { key: 'priest_hd', name: 'Priest HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
+    'merchant_hd':  { key: 'merchant_hd', name: 'Merchant HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
+    'monster':      { key: 'monster', name: 'Monster Stalker', origin: { x: 0.5, y: 0.85 }, targetHeight: 62, isHd: false }
+  };
+
+  private static characterConfigs: Record<string, CharacterConfig> = { ...Character.DEFAULT_CHARACTER_CONFIGS };
+  private static registeredInstances: Set<Character> = new Set();
+
+  public static loadSavedConfigs() {
+    try {
+      const saved = localStorage.getItem('RPG_CHARACTER_ALIGNMENTS');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        Object.entries(parsed).forEach(([k, v]: [string, any]) => {
+          if (Character.characterConfigs[k] && v) {
+            if (v.origin) Character.characterConfigs[k].origin = { x: v.origin.x, y: v.origin.y };
+            if (typeof v.targetHeight === 'number') Character.characterConfigs[k].targetHeight = v.targetHeight;
+          }
+        });
+      }
+    } catch (e) {
+      console.warn('Failed to load character alignments:', e);
+    }
+  }
+
+  public static getCharacterConfig(key: string): CharacterConfig {
+    if (!Character.characterConfigs[key]) {
+      Character.characterConfigs[key] = {
+        key,
+        name: key,
+        origin: { x: 0.5, y: 0.88 },
+        targetHeight: 56,
+        isHd: key.endsWith('_hd')
+      };
+    }
+    return Character.characterConfigs[key];
+  }
+
+  public static setCharacterConfig(key: string, origin: { x: number; y: number }, targetHeight: number, saveToStorage: boolean = true) {
+    const config = Character.getCharacterConfig(key);
+    config.origin = { x: origin.x, y: origin.y };
+    config.targetHeight = targetHeight;
+
+    // Update all live character instances of this key in the game
+    Character.registeredInstances.forEach(char => {
+      if (char.textureKey === key && char.sprite && char.sprite.active) {
+        char.applyConfig(config);
+      }
+    });
+
+    if (saveToStorage) {
+      try {
+        localStorage.setItem('RPG_CHARACTER_ALIGNMENTS', JSON.stringify(Character.characterConfigs));
+      } catch (e) {
+        console.warn('Failed to save character alignments:', e);
+      }
+    }
+  }
+
+  public static getAllCharacterConfigs(): Record<string, CharacterConfig> {
+    return Character.characterConfigs;
+  }
+
+  public static resetCharacterConfig(key: string) {
+    const def = Character.DEFAULT_CHARACTER_CONFIGS[key];
+    if (def) {
+      Character.setCharacterConfig(key, def.origin, def.targetHeight, true);
+    }
+  }
+
+  public static resetAllCharacterConfigs() {
+    Character.characterConfigs = JSON.parse(JSON.stringify(Character.DEFAULT_CHARACTER_CONFIGS));
+    try {
+      localStorage.setItem('RPG_CHARACTER_ALIGNMENTS', JSON.stringify(Character.characterConfigs));
+    } catch (e) {
+      console.warn(e);
+    }
+    Character.registeredInstances.forEach(char => {
+      char.applyConfig();
+    });
+  }
+
   public name: string;
   public hp: number;
   public maxHp: number;
@@ -50,28 +147,23 @@ export class Character {
     this.isPlayer = isPlayer;
     this.textureKey = textureKey;
 
+    Character.loadSavedConfigs();
+    Character.registeredInstances.add(this);
+
     const screenPos = this.map.gridToScreen(this.isoX, this.isoY);
 
-    // Differentiate textures:
-    // If it's a character key, we resolve it to the character_sprites sheet.
-    // We then apply a color tint to distinguish between Player, Warden, Official, and Monsters.
     if (textureKey.endsWith('_hd')) {
       this.sprite = this.scene.add.sprite(screenPos.x, screenPos.y, textureKey);
-      this.sprite.setScale(56 / this.sprite.height);
-      this.sprite.setOrigin(0.5, 0.88);
     } else if (['player', 'monster', 'warden', 'official'].includes(textureKey)) {
-      // Start with SE idle frame (global frame index 67 -> row 4, column 3)
       let initialFrame = 67; 
       
       if (textureKey === 'monster') {
-        initialFrame = 68; // South idle (global frame index 68 -> row 4, column 4)
+        initialFrame = 68; // South idle
         this.currentDir = 's';
       }
 
       this.sprite = this.scene.add.sprite(screenPos.x, screenPos.y, 'character_sprites', initialFrame);
-      this.sprite.setScale(0.65); // Scale characters to fit tiles nicely
       
-      // Apply distinct color filters
       if (textureKey === 'monster') {
         this.sprite.setTint(0xef4444); // Red Crawler
       } else if (textureKey === 'warden') {
@@ -80,12 +172,32 @@ export class Character {
         this.sprite.setTint(0x38bdf8); // Blue Official
       }
     } else {
-      // Static environmental objects use simple image sprites
       this.sprite = this.scene.add.sprite(screenPos.x, screenPos.y, textureKey);
     }
 
-    this.sprite.setOrigin(0.5, 0.85); // Shift Y origin down to align feet with isometric tiles
+    this.applyConfig();
     this.updateDepth();
+  }
+
+  public applyConfig(config?: CharacterConfig) {
+    const cfg = config || Character.getCharacterConfig(this.textureKey);
+    if (!this.sprite || !this.sprite.active) return;
+
+    if (this.textureKey.endsWith('_hd')) {
+      if (this.sprite.height > 0) {
+        this.sprite.setScale(cfg.targetHeight / this.sprite.height);
+      }
+    } else {
+      // 88x96 standard frame height in spritesheet
+      this.sprite.setScale(cfg.targetHeight / 96);
+    }
+
+    this.sprite.setOrigin(cfg.origin.x, cfg.origin.y);
+  }
+
+  public destroy() {
+    Character.registeredInstances.delete(this);
+    if (this.sprite) this.sprite.destroy();
   }
 
   public setPosition(x: number, y: number) {
