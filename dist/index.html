@@ -8,9 +8,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
-  <script type="module" crossorigin src="./assets/index-CeehI0St.js"></script>
+  <script type="module" crossorigin src="./assets/index-BWGwr661.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/phaser-0RJB29YE.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-CnpVX06M.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-DPN67UX6.css">
 </head>
 <body>
   <div id="app">
@@ -471,6 +471,49 @@
             <span class="nudge-label">Width Adjust:</span>
             <button type="button" id="align-width-minus" class="align-btn-nudge" title="Decrease Width (-2px)">-2px</button>
             <button type="button" id="align-width-plus" class="align-btn-nudge" title="Increase Width (+2px)">+2px</button>
+          </div>
+        </div>
+
+        <!-- Frame Crop & Bounding Box Margins (Visible in Character Mode) -->
+        <div id="align-char-crop-section" class="control-group" style="display: none;">
+          <div class="crop-section-header">
+            <span class="crop-header-title">✂️ Frame Extraction & Crop Margins (Frame <span id="align-crop-frame-label">67</span>):</span>
+            <div class="crop-header-actions">
+              <button type="button" id="align-crop-apply-action-btn" class="align-btn-secondary" title="Apply this crop to all frames in the selected action">Apply to Action</button>
+              <button type="button" id="align-crop-reset-btn" class="align-btn-secondary" title="Reset crop margins for this frame">Reset Frame</button>
+            </div>
+          </div>
+          <div class="crop-grid-controls">
+            <div class="crop-input-box">
+              <label for="align-crop-top">Top Crop:</label>
+              <input type="number" id="align-crop-top" min="0" max="60" value="0" class="align-num-input crop-input">
+              <span class="unit">px</span>
+            </div>
+            <div class="crop-input-box">
+              <label for="align-crop-bottom">Bottom Crop:</label>
+              <input type="number" id="align-crop-bottom" min="0" max="60" value="0" class="align-num-input crop-input">
+              <span class="unit">px</span>
+            </div>
+            <div class="crop-input-box">
+              <label for="align-crop-left">Left Crop:</label>
+              <input type="number" id="align-crop-left" min="0" max="40" value="0" class="align-num-input crop-input">
+              <span class="unit">px</span>
+            </div>
+            <div class="crop-input-box">
+              <label for="align-crop-right">Right Crop:</label>
+              <input type="number" id="align-crop-right" min="0" max="40" value="0" class="align-num-input crop-input">
+              <span class="unit">px</span>
+            </div>
+            <div class="crop-input-box">
+              <label for="align-nudge-px-x">Nudge X:</label>
+              <input type="number" id="align-nudge-px-x" min="-40" max="40" value="0" class="align-num-input crop-input">
+              <span class="unit">px</span>
+            </div>
+            <div class="crop-input-box">
+              <label for="align-nudge-px-y">Nudge Y:</label>
+              <input type="number" id="align-nudge-px-y" min="-40" max="40" value="0" class="align-num-input crop-input">
+              <span class="unit">px</span>
+            </div>
           </div>
         </div>
 

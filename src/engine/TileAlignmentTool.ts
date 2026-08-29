@@ -3,6 +3,15 @@ import { Character } from './Character';
 
 export type AlignmentMode = 'tiles' | 'characters';
 
+export interface FrameCropData {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+  nudgeX: number;
+  nudgeY: number;
+}
+
 export class TileAlignmentTool {
   public static readonly ACTION_FRAMES: Record<string, { name: string; frames: number[] }> = {
     'idle':    { name: 'Idle (8 Dirs)', frames: [64, 65, 66, 67, 68, 69, 70, 71] },
@@ -23,6 +32,7 @@ export class TileAlignmentTool {
   private activeCharKey: string = 'player'; // Default to player
   private activeCharFrame: number = 67; // Default to SE Idle
   private activeCharAction: string = 'idle';
+  private frameCrops: Record<number, FrameCropData> = {};
   private isAnimationPlaying: boolean = false;
   private animIntervalId: any = null;
   private isGuideActive: boolean = true;
@@ -31,8 +41,30 @@ export class TileAlignmentTool {
   private previewEnv: 'grass' | 'cobble' | 'ruin' | 'wall_row' | 'solo' = 'grass';
 
   constructor() {
+    this.loadSavedFrameCrops();
     this.initUI();
     this.bindEvents();
+  }
+
+  private loadSavedFrameCrops() {
+    try {
+      const saved = localStorage.getItem('RPG_FRAME_CROPS');
+      if (saved) {
+        this.frameCrops = JSON.parse(saved);
+      }
+    } catch (e) {
+      console.warn('Failed to load saved frame crops', e);
+    }
+  }
+
+  private saveFrameCrops() {
+    try {
+      localStorage.setItem('RPG_FRAME_CROPS', JSON.stringify(this.frameCrops));
+    } catch (e) {}
+  }
+
+  public getFrameCrop(frameIndex: number): FrameCropData {
+    return this.frameCrops[frameIndex] || { top: 0, bottom: 0, left: 0, right: 0, nudgeX: 0, nudgeY: 0 };
   }
 
   private getActiveMap(): IsometricMap | null {
@@ -100,6 +132,7 @@ export class TileAlignmentTool {
     const tileSelectRow = document.getElementById('align-tile-select-row');
     const charSelectRow = document.getElementById('align-char-select-row');
     const charAnimRow = document.getElementById('align-char-anim-row');
+    const charCropSection = document.getElementById('align-char-crop-section');
     const footprintPill = document.getElementById('align-pill-footprint');
     const labelSize = document.getElementById('align-label-control-size');
 
@@ -110,6 +143,7 @@ export class TileAlignmentTool {
       if (tileSelectRow) tileSelectRow.style.display = 'flex';
       if (charSelectRow) charSelectRow.style.display = 'none';
       if (charAnimRow) charAnimRow.style.display = 'none';
+      if (charCropSection) charCropSection.style.display = 'none';
       if (footprintPill) footprintPill.style.display = 'flex';
       if (labelSize) labelSize.textContent = 'Target Width (Size in px):';
     } else {
@@ -118,12 +152,34 @@ export class TileAlignmentTool {
       if (tileSelectRow) tileSelectRow.style.display = 'none';
       if (charSelectRow) charSelectRow.style.display = 'flex';
       if (charAnimRow) charAnimRow.style.display = 'flex';
+      if (charCropSection) charCropSection.style.display = 'block';
       if (footprintPill) footprintPill.style.display = 'none';
       if (labelSize) labelSize.textContent = 'Character Height (Size in px):';
     }
 
     this.syncFromActiveTarget();
+    this.syncFrameCropUI();
     this.drawLivePreview();
+  }
+
+  public syncFrameCropUI() {
+    const crop = this.getFrameCrop(this.activeCharFrame);
+    const label = document.getElementById('align-crop-frame-label');
+    if (label) label.textContent = this.activeCharFrame.toString();
+
+    const inTop = document.getElementById('align-crop-top') as HTMLInputElement | null;
+    const inBot = document.getElementById('align-crop-bottom') as HTMLInputElement | null;
+    const inLeft = document.getElementById('align-crop-left') as HTMLInputElement | null;
+    const inRight = document.getElementById('align-crop-right') as HTMLInputElement | null;
+    const inNudgeX = document.getElementById('align-nudge-px-x') as HTMLInputElement | null;
+    const inNudgeY = document.getElementById('align-nudge-px-y') as HTMLInputElement | null;
+
+    if (inTop) inTop.value = crop.top.toString();
+    if (inBot) inBot.value = crop.bottom.toString();
+    if (inLeft) inLeft.value = crop.left.toString();
+    if (inRight) inRight.value = crop.right.toString();
+    if (inNudgeX) inNudgeX.value = crop.nudgeX.toString();
+    if (inNudgeY) inNudgeY.value = crop.nudgeY.toString();
   }
 
   public toggleAnimationPlayback() {
@@ -161,6 +217,7 @@ export class TileAlignmentTool {
       const infoFrame = document.getElementById('align-info-frame');
       if (infoFrame) infoFrame.textContent = `Frame ${this.activeCharFrame}`;
 
+      this.syncFrameCropUI();
       this.drawLivePreview();
     }, 125);
   }
@@ -184,6 +241,7 @@ export class TileAlignmentTool {
     const infoFrame = document.getElementById('align-info-frame');
     if (infoFrame) infoFrame.textContent = `Frame ${this.activeCharFrame}`;
 
+    this.syncFrameCropUI();
     this.drawLivePreview();
   }
 
@@ -553,9 +611,15 @@ export class TileAlignmentTool {
           const frameIndex = this.activeCharFrame;
           const frameObj = tex.get(frameIndex);
           if (img && frameObj) {
-            const destW = (frameObj.cutWidth / frameObj.cutHeight) * destH;
-            const drawX = screenPos.x - destW * cfg.origin.x;
-            const drawY = screenPos.y - destH * cfg.origin.y;
+            const crop = this.getFrameCrop(frameIndex);
+            const cutX = frameObj.cutX + crop.left;
+            const cutY = frameObj.cutY + crop.top;
+            const cutW = Math.max(1, frameObj.cutWidth - crop.left - crop.right);
+            const cutH = Math.max(1, frameObj.cutHeight - crop.top - crop.bottom);
+
+            const destW = (cutW / cutH) * destH;
+            const drawX = screenPos.x - destW * cfg.origin.x + crop.nudgeX * this.previewZoom;
+            const drawY = screenPos.y - destH * cfg.origin.y + crop.nudgeY * this.previewZoom;
 
             // Ground shadow ellipse
             ctx.save();
@@ -565,7 +629,7 @@ export class TileAlignmentTool {
             ctx.fill();
             ctx.restore();
 
-            ctx.drawImage(img, frameObj.cutX, frameObj.cutY, frameObj.cutWidth, frameObj.cutHeight, drawX, drawY, destW, destH);
+            ctx.drawImage(img, cutX, cutY, cutW, cutH, drawX, drawY, destW, destH);
           }
         }
       }
@@ -743,6 +807,59 @@ export class TileAlignmentTool {
     if (playAnimBtn) {
       playAnimBtn.onclick = () => {
         this.toggleAnimationPlayback();
+      };
+    }
+
+    // Frame Crop & Bounding Box Inputs
+    const updateActiveCrop = () => {
+      const inTop = document.getElementById('align-crop-top') as HTMLInputElement | null;
+      const inBot = document.getElementById('align-crop-bottom') as HTMLInputElement | null;
+      const inLeft = document.getElementById('align-crop-left') as HTMLInputElement | null;
+      const inRight = document.getElementById('align-crop-right') as HTMLInputElement | null;
+      const inNudgeX = document.getElementById('align-nudge-px-x') as HTMLInputElement | null;
+      const inNudgeY = document.getElementById('align-nudge-px-y') as HTMLInputElement | null;
+
+      this.frameCrops[this.activeCharFrame] = {
+        top: inTop ? parseInt(inTop.value, 10) || 0 : 0,
+        bottom: inBot ? parseInt(inBot.value, 10) || 0 : 0,
+        left: inLeft ? parseInt(inLeft.value, 10) || 0 : 0,
+        right: inRight ? parseInt(inRight.value, 10) || 0 : 0,
+        nudgeX: inNudgeX ? parseInt(inNudgeX.value, 10) || 0 : 0,
+        nudgeY: inNudgeY ? parseInt(inNudgeY.value, 10) || 0 : 0
+      };
+      this.saveFrameCrops();
+      this.drawLivePreview();
+    };
+
+    ['align-crop-top', 'align-crop-bottom', 'align-crop-left', 'align-crop-right', 'align-nudge-px-x', 'align-nudge-px-y'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.oninput = updateActiveCrop;
+      }
+    });
+
+    const applyActionBtn = document.getElementById('align-crop-apply-action-btn');
+    if (applyActionBtn) {
+      applyActionBtn.onclick = () => {
+        const crop = this.getFrameCrop(this.activeCharFrame);
+        const actionInfo = TileAlignmentTool.ACTION_FRAMES[this.activeCharAction] || TileAlignmentTool.ACTION_FRAMES['idle'];
+        actionInfo.frames.forEach(f => {
+          this.frameCrops[f] = { ...crop };
+        });
+        this.saveFrameCrops();
+        this.showToast(`✂️ Applied crop to all ${actionInfo.frames.length} frames of ${actionInfo.name}`);
+        this.drawLivePreview();
+      };
+    }
+
+    const resetCropBtn = document.getElementById('align-crop-reset-btn');
+    if (resetCropBtn) {
+      resetCropBtn.onclick = () => {
+        delete this.frameCrops[this.activeCharFrame];
+        this.saveFrameCrops();
+        this.syncFrameCropUI();
+        this.showToast(`🔄 Reset crop for Frame ${this.activeCharFrame}`);
+        this.drawLivePreview();
       };
     }
 
