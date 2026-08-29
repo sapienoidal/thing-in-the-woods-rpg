@@ -531,10 +531,21 @@ export class GameScene extends Phaser.Scene {
 
     // Safe Village Area: No monsters in village!
     this.monsters = [];
-    if (regionId !== 'village') {
-      const crawler = new Character(this, this.map, 10, 11, "Ruin Crawler", 45, 8, 'monster');
-      this.monsters.push(crawler);
+    if (regionId === 'forest-edge') {
+      const wolf1 = new Character(this, this.map, 5, 8, "Timber Wolf", 35, 6, 'timber_wolf_hd');
+      const wolf2 = new Character(this, this.map, 9, 8, "Feral Wolf", 35, 6, 'timber_wolf_hd');
+      this.monsters.push(wolf1, wolf2);
+    } else if (regionId === 'deep-forest') {
+      const stalker = new Character(this, this.map, 7, 8, "Forest Stalker", 75, 8, 'monster_stalker_hd');
+      const wolf = new Character(this, this.map, 10, 10, "Shadow Wolf", 40, 6, 'timber_wolf_hd');
+      this.monsters.push(stalker, wolf);
+    } else if (regionId === 'forest-temple') {
+      const bossStalker = new Character(this, this.map, 7, 5, "Temple Stalker", 100, 8, 'monster_stalker_hd');
+      const wolf1 = new Character(this, this.map, 4, 8, "Temple Wolf Alpha", 45, 6, 'timber_wolf_hd');
+      const wolf2 = new Character(this, this.map, 10, 8, "Temple Wolf Beta", 45, 6, 'timber_wolf_hd');
+      this.monsters.push(bossStalker, wolf1, wolf2);
     }
+
     if (this.turnManager) {
       this.turnManager = new TurnManager(this.player, this.monsters);
       this.turnManager.registerOnTurnChange((state) => this.handleTurnChange(state));

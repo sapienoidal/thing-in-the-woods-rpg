@@ -18,8 +18,10 @@ export class Character {
     'seamstress_hd':{ key: 'seamstress_hd', name: 'Seamstress HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
     'bandit_hd':    { key: 'bandit_hd', name: 'Bandit HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
     'priest_hd':    { key: 'priest_hd', name: 'Priest HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
-    'merchant_hd':  { key: 'merchant_hd', name: 'Merchant HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
-    'monster':      { key: 'monster', name: 'Monster Stalker', origin: { x: 0.5, y: 0.85 }, targetHeight: 62, isHd: false }
+    'merchant_hd':        { key: 'merchant_hd', name: 'Merchant HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
+    'monster_stalker_hd': { key: 'monster_stalker_hd', name: 'Monster Stalker HD', origin: { x: 0.5, y: 0.90 }, targetHeight: 70, isHd: true },
+    'timber_wolf_hd':     { key: 'timber_wolf_hd', name: 'Timber Wolf HD', origin: { x: 0.5, y: 0.82 }, targetHeight: 52, isHd: true },
+    'monster':            { key: 'monster', name: 'Monster Stalker (Legacy)', origin: { x: 0.5, y: 0.85 }, targetHeight: 62, isHd: false }
   };
 
   private static characterConfigs: Record<string, CharacterConfig> = { ...Character.DEFAULT_CHARACTER_CONFIGS };

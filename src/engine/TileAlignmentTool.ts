@@ -541,8 +541,14 @@ export class TileAlignmentTool {
     // Mode Switcher Tabs
     const tabTiles = document.getElementById('align-tab-tiles');
     const tabChars = document.getElementById('align-tab-chars');
-    if (tabTiles) tabTiles.onclick = () => this.setMode('tiles');
-    if (tabChars) tabChars.onclick = () => this.setMode('characters');
+    if (tabTiles) {
+      tabTiles.onclick = (e) => { e.preventDefault(); this.setMode('tiles'); };
+      tabTiles.addEventListener('click', (e) => { e.preventDefault(); this.setMode('tiles'); });
+    }
+    if (tabChars) {
+      tabChars.onclick = (e) => { e.preventDefault(); this.setMode('characters'); };
+      tabChars.addEventListener('click', (e) => { e.preventDefault(); this.setMode('characters'); });
+    }
 
     // Open/Close triggers
     const navBtn = document.getElementById('nav-btn-alignment');

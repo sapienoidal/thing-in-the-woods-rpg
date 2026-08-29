@@ -78,6 +78,10 @@ export class Preloader extends Phaser.Scene {
     this.load.image('bandit_hd', 'assets/bandit_hd.png');
     this.load.image('priest_hd', 'assets/priest_hd.png');
     this.load.image('merchant_hd', 'assets/merchant_hd.png');
+
+    // Concept Enemy HD Sprites (from IMG_1929)
+    this.load.image('monster_stalker_hd', 'assets/monster_stalker_hd.png');
+    this.load.image('timber_wolf_hd', 'assets/timber_wolf_hd.png');
   }
 
   create() {
