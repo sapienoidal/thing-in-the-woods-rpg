@@ -49,10 +49,11 @@ export class TileAlignmentTool {
   }
 
   private loadSavedFrameCrops() {
+    this.frameCrops = { ...(Character.DEFAULT_FRAME_CROPS as any) };
     try {
       const saved = localStorage.getItem('RPG_FRAME_CROPS');
       if (saved) {
-        this.frameCrops = JSON.parse(saved);
+        this.frameCrops = { ...this.frameCrops, ...JSON.parse(saved) };
       }
     } catch (e) {
       console.warn('Failed to load saved frame crops', e);

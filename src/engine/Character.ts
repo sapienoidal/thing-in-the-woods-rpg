@@ -9,20 +9,34 @@ export interface CharacterConfig {
   isHd: boolean;
 }
 
+export interface FrameCropData {
+  boxShiftX?: number;
+  boxShiftY?: number;
+  top?: number;
+  bottom?: number;
+  left?: number;
+  right?: number;
+  nudgeX?: number;
+  nudgeY?: number;
+}
+
 export class Character {
   public static readonly DEFAULT_CHARACTER_CONFIGS: Record<string, CharacterConfig> = {
-    'player':       { key: 'player', name: 'Player (Adventurer)', origin: { x: 0.5, y: 0.9167 }, targetHeight: 64, isHd: false },
-    'warden_hd':    { key: 'warden_hd', name: 'Warden HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
-    'blacksmith_hd':{ key: 'blacksmith_hd', name: 'Blacksmith HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
-    'craftsman_hd': { key: 'craftsman_hd', name: 'Craftsman HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
-    'seamstress_hd':{ key: 'seamstress_hd', name: 'Seamstress HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
-    'bandit_hd':    { key: 'bandit_hd', name: 'Bandit HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
-    'priest_hd':    { key: 'priest_hd', name: 'Priest HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
+    'player':             { key: 'player', name: 'Player (Adventurer)', origin: { x: 0.5, y: 0.9167 }, targetHeight: 64, isHd: false },
+    'warden_hd':          { key: 'warden_hd', name: 'Warden HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
+    'blacksmith_hd':      { key: 'blacksmith_hd', name: 'Blacksmith HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
+    'craftsman_hd':       { key: 'craftsman_hd', name: 'Craftsman HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
+    'seamstress_hd':      { key: 'seamstress_hd', name: 'Seamstress HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
+    'bandit_hd':          { key: 'bandit_hd', name: 'Bandit HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
+    'priest_hd':          { key: 'priest_hd', name: 'Priest HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
     'merchant_hd':        { key: 'merchant_hd', name: 'Merchant HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
     'monster_stalker_hd': { key: 'monster_stalker_hd', name: 'Monster Stalker HD', origin: { x: 0.5, y: 0.90 }, targetHeight: 70, isHd: true },
     'timber_wolf_hd':     { key: 'timber_wolf_hd', name: 'Timber Wolf HD', origin: { x: 0.5, y: 0.82 }, targetHeight: 52, isHd: true },
     'monster':            { key: 'monster', name: 'Monster Stalker (Legacy)', origin: { x: 0.5, y: 0.85 }, targetHeight: 62, isHd: false }
   };
+
+  // Custom Frame Extraction & Crop Configs:
+  public static readonly DEFAULT_FRAME_CROPS: Record<number, FrameCropData> = {};
 
   private static characterConfigs: Record<string, CharacterConfig> = { ...Character.DEFAULT_CHARACTER_CONFIGS };
   private static registeredInstances: Set<Character> = new Set();
