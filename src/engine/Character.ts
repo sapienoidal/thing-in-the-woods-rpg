@@ -22,21 +22,52 @@ export interface FrameCropData {
 
 export class Character {
   public static readonly DEFAULT_CHARACTER_CONFIGS: Record<string, CharacterConfig> = {
-    'player':             { key: 'player', name: 'Player (Adventurer)', origin: { x: 0.5, y: 0.9167 }, targetHeight: 64, isHd: false },
-    'warden_hd':          { key: 'warden_hd', name: 'Warden HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
-    'blacksmith_hd':      { key: 'blacksmith_hd', name: 'Blacksmith HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
-    'craftsman_hd':       { key: 'craftsman_hd', name: 'Craftsman HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
-    'seamstress_hd':      { key: 'seamstress_hd', name: 'Seamstress HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
-    'bandit_hd':          { key: 'bandit_hd', name: 'Bandit HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
-    'priest_hd':          { key: 'priest_hd', name: 'Priest HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
-    'merchant_hd':        { key: 'merchant_hd', name: 'Merchant HD', origin: { x: 0.5, y: 0.88 }, targetHeight: 56, isHd: true },
-    'monster_stalker_hd': { key: 'monster_stalker_hd', name: 'Monster Stalker HD', origin: { x: 0.5, y: 0.90 }, targetHeight: 70, isHd: true },
-    'timber_wolf_hd':     { key: 'timber_wolf_hd', name: 'Timber Wolf HD', origin: { x: 0.5, y: 0.82 }, targetHeight: 52, isHd: true },
-    'monster':            { key: 'monster', name: 'Monster Stalker (Legacy)', origin: { x: 0.5, y: 0.85 }, targetHeight: 62, isHd: false }
+    'player': { key: 'player', name: 'Player (Adventurer)', origin: { x: 0.5000, y: 0.9285 }, targetHeight: 64, isHd: false },
+    'warden_hd': { key: 'warden_hd', name: 'Warden HD', origin: { x: 0.5000, y: 0.8800 }, targetHeight: 56, isHd: true },
+    'blacksmith_hd': { key: 'blacksmith_hd', name: 'Blacksmith HD', origin: { x: 0.5000, y: 0.8800 }, targetHeight: 56, isHd: true },
+    'craftsman_hd': { key: 'craftsman_hd', name: 'Craftsman HD', origin: { x: 0.5000, y: 0.8800 }, targetHeight: 56, isHd: true },
+    'seamstress_hd': { key: 'seamstress_hd', name: 'Seamstress HD', origin: { x: 0.5000, y: 0.8800 }, targetHeight: 56, isHd: true },
+    'bandit_hd': { key: 'bandit_hd', name: 'Bandit HD', origin: { x: 0.5000, y: 0.8800 }, targetHeight: 56, isHd: true },
+    'priest_hd': { key: 'priest_hd', name: 'Priest HD', origin: { x: 0.5000, y: 0.8800 }, targetHeight: 56, isHd: true },
+    'merchant_hd': { key: 'merchant_hd', name: 'Merchant HD', origin: { x: 0.5000, y: 0.8800 }, targetHeight: 56, isHd: true },
+    'monster_stalker_hd': { key: 'monster_stalker_hd', name: 'Monster Stalker HD', origin: { x: 0.5000, y: 0.9000 }, targetHeight: 70, isHd: true },
+    'timber_wolf_hd': { key: 'timber_wolf_hd', name: 'Timber Wolf HD', origin: { x: 0.5000, y: 0.8200 }, targetHeight: 52, isHd: true },
+    'monster': { key: 'monster', name: 'Monster Stalker (Legacy)', origin: { x: 0.5000, y: 0.8500 }, targetHeight: 62, isHd: false },
   };
 
   // Custom Frame Extraction & Crop Configs:
-  public static readonly DEFAULT_FRAME_CROPS: Record<number, FrameCropData> = {};
+  public static readonly DEFAULT_FRAME_CROPS: Record<number, FrameCropData> = {
+    8: { "boxShiftY": 22, "boxShiftX": 0, "top": 23, "bottom": 0, "left": 16, "right": 5, "nudgeX": 0, "nudgeY": 0 },
+    9: { "boxShiftY": 22, "boxShiftX": -1, "top": 23, "bottom": 0, "left": 16, "right": 6, "nudgeX": 0, "nudgeY": 0 },
+    10: { "boxShiftY": 22, "boxShiftX": -3, "top": 23, "bottom": 0, "left": 16, "right": 5, "nudgeX": 0, "nudgeY": 0 },
+    11: { "boxShiftY": 22, "boxShiftX": -2, "top": 23, "bottom": 0, "left": 16, "right": 5, "nudgeX": 0, "nudgeY": 0 },
+    12: { "boxShiftY": 22, "boxShiftX": -3, "top": 23, "bottom": 0, "left": 16, "right": 5, "nudgeX": 0, "nudgeY": 0 },
+    13: { "boxShiftY": 22, "boxShiftX": -5, "top": 23, "bottom": 0, "left": 16, "right": 5, "nudgeX": 0, "nudgeY": 0 },
+    14: { "boxShiftY": 22, "boxShiftX": -7, "top": 23, "bottom": 0, "left": 16, "right": 5, "nudgeX": 0, "nudgeY": 0 },
+    15: { "boxShiftY": 22, "boxShiftX": -9, "top": 23, "bottom": 0, "left": 16, "right": 5, "nudgeX": 0, "nudgeY": 0 },
+    24: { "boxShiftY": 7, "boxShiftX": 0, "top": 21, "bottom": 0, "left": 0, "right": 0, "nudgeX": 0, "nudgeY": 0 },
+    64: { "boxShiftY": 0, "boxShiftX": 0, "top": 21, "bottom": 2, "left": 13, "right": 0, "nudgeX": -6, "nudgeY": 0 },
+    65: { "boxShiftY": 0, "boxShiftX": 0, "top": 22, "bottom": 2, "left": 2, "right": 0, "nudgeX": -6, "nudgeY": 0 },
+    66: { "boxShiftY": 0, "boxShiftX": 0, "top": 22, "bottom": 2, "left": 0, "right": 0, "nudgeX": -4, "nudgeY": 0 },
+    67: { "boxShiftY": 0, "boxShiftX": 0, "top": 22, "bottom": 2, "left": 8, "right": 5, "nudgeX": -3, "nudgeY": 0 },
+    68: { "boxShiftY": 0, "boxShiftX": 0, "top": 22, "bottom": 2, "left": 0, "right": 6, "nudgeX": -2, "nudgeY": 0 },
+    69: { "boxShiftY": 0, "boxShiftX": 0, "top": 22, "bottom": 2, "left": 6, "right": 8, "nudgeX": 0, "nudgeY": 0 },
+    70: { "boxShiftY": 0, "boxShiftX": 0, "top": 22, "bottom": 2, "left": 0, "right": 0, "nudgeX": 0, "nudgeY": 0 },
+    71: { "boxShiftY": 0, "boxShiftX": 0, "top": 21, "bottom": 2, "left": 12, "right": 6, "nudgeX": -2, "nudgeY": 0 },
+    72: { "boxShiftY": 0, "boxShiftX": 0, "top": 22, "bottom": 2, "left": 0, "right": 0, "nudgeX": 0, "nudgeY": 0 },
+    73: { "boxShiftY": 0, "boxShiftX": 0, "top": 21, "bottom": 2, "left": 4, "right": 13, "nudgeX": 0, "nudgeY": 0 },
+    74: { "boxShiftY": 0, "boxShiftX": -5, "top": 22, "bottom": 2, "left": 10, "right": 6, "nudgeX": 0, "nudgeY": 0 },
+    75: { "boxShiftY": 0, "boxShiftX": -4, "top": 21, "bottom": 2, "left": 7, "right": 9, "nudgeX": 0, "nudgeY": 0 },
+    76: { "boxShiftY": 0, "boxShiftX": 0, "top": 22, "bottom": 2, "left": 4, "right": 8, "nudgeX": 0, "nudgeY": 0 },
+    77: { "boxShiftY": 0, "boxShiftX": -3, "top": 22, "bottom": 2, "left": 7, "right": 7, "nudgeX": 0, "nudgeY": 0 },
+    78: { "boxShiftY": 0, "boxShiftX": -5, "top": 22, "bottom": 2, "left": 5, "right": 0, "nudgeX": 0, "nudgeY": 0 },
+    79: { "boxShiftY": 0, "boxShiftX": 0, "top": 22, "bottom": 2, "left": 0, "right": 0, "nudgeX": 3, "nudgeY": 0 },
+    80: { "boxShiftY": -14, "boxShiftX": 6, "top": 17, "bottom": 0, "left": 0, "right": 0, "nudgeX": 0, "nudgeY": 0 },
+    81: { "boxShiftY": -14, "boxShiftX": 6, "top": 17, "bottom": 0, "left": 0, "right": 0, "nudgeX": 0, "nudgeY": 0 },
+    82: { "boxShiftY": -14, "boxShiftX": 6, "top": 17, "bottom": 0, "left": 0, "right": 0, "nudgeX": 0, "nudgeY": 0 },
+    83: { "boxShiftY": -14, "boxShiftX": 6, "top": 17, "bottom": 0, "left": 0, "right": 0, "nudgeX": 0, "nudgeY": 0 },
+    84: { "boxShiftY": -14, "boxShiftX": 6, "top": 17, "bottom": 0, "left": 0, "right": 0, "nudgeX": 0, "nudgeY": 0 },
+  };
 
   private static characterConfigs: Record<string, CharacterConfig> = { ...Character.DEFAULT_CHARACTER_CONFIGS };
   private static registeredInstances: Set<Character> = new Set();
@@ -130,7 +161,7 @@ export class Character {
   public textureKey: string;
   public drawTension: number = 0; // 0 to 100
   public aimTarget: Character | null = null;
-  
+
   // Direction state (defaults to Southeast 'se' as per GDD)
   public currentDir: string = 'se';
 
@@ -171,15 +202,15 @@ export class Character {
     if (textureKey.endsWith('_hd')) {
       this.sprite = this.scene.add.sprite(screenPos.x, screenPos.y, textureKey);
     } else if (['player', 'monster', 'warden', 'official'].includes(textureKey)) {
-      let initialFrame = 67; 
-      
+      let initialFrame = 67;
+
       if (textureKey === 'monster') {
         initialFrame = 68; // South idle
         this.currentDir = 's';
       }
 
       this.sprite = this.scene.add.sprite(screenPos.x, screenPos.y, 'character_sprites', initialFrame);
-      
+
       if (textureKey === 'monster') {
         this.sprite.setTint(0xef4444); // Red Crawler
       } else if (textureKey === 'warden') {
@@ -272,7 +303,7 @@ export class Character {
         try {
           this.sprite.anims.stop();
           this.sprite.setFrame(64 + idx);
-        } catch (e) {}
+        } catch (e) { }
       }
     }
   }
@@ -306,7 +337,7 @@ export class Character {
     if (this.sprite && this.sprite.active && this.sprite.anims) {
       try {
         this.sprite.play(`walk_${dir}`, true);
-      } catch (e) {}
+      } catch (e) { }
     }
 
     // Slide sprite smoothly to target screen position
@@ -319,7 +350,7 @@ export class Character {
       onUpdate: () => this.updateDepth(),
       onComplete: () => {
         this.updateDepth();
-        
+
         // Return to stand still frame
         if (this.sprite && this.sprite.active && this.sprite.anims) {
           const idx = this.directions.indexOf(this.currentDir);
@@ -327,7 +358,7 @@ export class Character {
             try {
               this.sprite.anims.stop();
               this.sprite.setFrame(64 + idx);
-            } catch (e) {}
+            } catch (e) { }
           }
         }
 
@@ -354,7 +385,7 @@ export class Character {
     this.ap -= apCost;
     this.isAiming = true;
     this.aimTarget = target;
-    
+
     // Turn to face target
     this.faceTowards(target.isoX, target.isoY);
 
@@ -476,7 +507,7 @@ export class Character {
 
   public takeDamage(amount: number) {
     this.hp = Math.max(0, this.hp - amount);
-    
+
     // Log hit details and exact remaining HP
     if (this.hp > 0) {
       window.GameAPI.logAction(`💥 ${this.name} takes ${amount} damage! [Remaining HP: ${this.hp}/${this.maxHp}]`, 'combat');
@@ -507,7 +538,7 @@ export class Character {
   // Floating damage text popup (-25 HP) and remaining HP overlay badge
   private showDamagePopup(amount: number) {
     const screenPos = this.map.gridToScreen(this.isoX, this.isoY);
-    
+
     const popup = this.scene.add.container(screenPos.x, screenPos.y - 45);
     popup.depth = 9999;
 
