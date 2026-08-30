@@ -1156,6 +1156,15 @@ export class TileAlignmentTool {
       });
       code += `  };\n`;
 
+      if (Object.keys(this.frameCrops).length > 0) {
+        code += `\n  // Custom Frame Extraction & Crop Configs:\n`;
+        code += `  public static readonly DEFAULT_FRAME_CROPS: Record<number, FrameCropData> = {\n`;
+        Object.entries(this.frameCrops).forEach(([fStr, crop]) => {
+          code += `    ${fStr.padStart(3, ' ')}: ${JSON.stringify(crop)},\n`;
+        });
+        code += `  };\n`;
+      }
+
       navigator.clipboard.writeText(code).then(() => {
         this.showToast('📋 Calibrated Character TypeScript config copied to clipboard!');
       }).catch(() => {
