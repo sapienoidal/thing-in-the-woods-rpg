@@ -68,110 +68,133 @@ Ensure the game board seamlessly scrolls centered on the player in real-time, el
 
 ---
 
-## Priority 2: Declarative 2-Character Board Segment Authoring & Semantic Tile Engine
+## Priority 2: Declarative 3-Character Board Segment Authoring & Semantic Tile Engine
 
 ### 1. Objective
-Provide a clean, human-readable text-file format for designing composable **Board Segments** using space-delimited **2-character semantic tile codes**.
-- Tile codes represent **abstract gameplay properties** (passability, AP traversal cost, elemental interactions).
+Provide a clean, human-readable text-file format for designing composable **Board Segments** using space-delimited **3-character semantic tile codes**.
+- Tile codes represent **abstract gameplay properties** (passability, AP traversal cost, elemental interactions, occlusion behaviors).
 - The active **Biome** translates semantic tile codes into concrete tileset artwork (e.g., `~1` water in a *Mystical Forest* vs. *Desert Oasis*).
+- Supports dynamic building interiors with **interior/back walls (`|`)** that stay visible and **exterior front facades (`#`)** that fade out when the player enters.
 - Board Segments can be stitched together into larger scenes/areas.
-- Random passable (`..`) and impassable (`XX`) codes automatically query the biome's procedural generator.
 
 ---
 
-### 2. In-File 2-Character Code Specification
+### 2. The 3-Character Grammar Architecture
 
-#### Space-Delimited Segment Grid:
-```
-XX XX .. ~1 ~2 ~1 ^2 -2 ^1 ^2 XX XX
-.. XX .. .. ~1 ~1 ^1 -1 -1 ^1 ^2 XX XX
-.. .. .. .. ~1 ~2 ^1 -1 -2 ^1 ^1 ^2 XX
-XX .. .. ~1 ~2 ~1 ^2 ^1 -1 -2 ^2 ^2 XX
-XX XX .. ~1 ~2 ~1 ~1 ^2 -2 -1 ^2 XX XX
-```
+Each 3-character code follows an orthogonal, self-documenting syntax:
 
-#### Core Semantic Code Taxonomy:
+$$\mathbf{[Slot\ 1:\ Domain / Layer]} + \mathbf{[Slot\ 2:\ Family / Subject]} + \mathbf{[Slot\ 3:\ Role / Variant]}$$
 
-##### A. Inspecific / Procedural Biome Tile Codes
-These delegate to the active Biome's procedural generator or variety palette without requiring hardcoded tile IDs:
+#### Slot 1: Domain / Layer (Structural & Environmental Function)
+- `|` : **Interior / back wall** (remains 100% visible inside for cutaway room view).
+- `#` : **Exterior front facade / roof** (automatically hides/fades when overlapping or entering).
+- `_` : **Indoor / internal floor** (revealed upon entry).
+- `+` : **Doorway / entrance threshold** (walkable transition tile that triggers interior visibility).
+- `-` : **Outdoor path / road surface** (paved, gravel, or dirt trail).
+- `.` : **Natural ground** (grass, moss, dirt).
+- `~` : **Water / liquid body** (shallow, deep, or hazardous).
+- `^` : **Vegetation / foliage** (light trees, ferns, ancient timber).
+- `*` : **Props & interactives** (campfires, shrines, wells, chests).
+- `@` / `E` / `N` : **Entities** (`@` Player, `E` Enemy, `N` NPC).
+- `X` / `x` : **Impassable biome barriers** (`X` large, `x` small).
 
-| Code | Classification | Passable | AP Cost | Traversal / Elemental Semantics | Biome Asset Pool |
+#### Slot 2: Family / Material
+- `h` : Residential house / timber cottage
+- `b` : Blacksmith forge / workshop
+- `t` : Temple / shrine ruins
+- `m` : Market stall / civic vendor
+- `s` : Stone / masonry
+- `w` : Wood / timber
+- `d` : Dirt / earth
+
+#### Slot 3: Variant / Component Role
+- `1`, `2`, `3` : Style or tier variant (e.g., `_h1` = House Style 1 interior floor, `_h2` = House Style 2).
+- Triplicated characters for generic/inspecific procedural biome sampling (`...`, `---`, `~~~`, `XXX`, `xxx`).
+
+---
+
+### 3. Core Semantic Code Taxonomy
+
+#### A. Inspecific / Procedural Biome Tile Codes
+These delegate to the active Biome's procedural generator without hardcoded tile IDs:
+
+| Code | Classification | Passable | AP Cost | Occlusion / Mechanics | Biome Asset Pool |
 | :---: | :--- | :---: | :---: | :--- | :--- |
-| `XX` | Large Impassable | ❌ No | — | Massive physical barrier; blocks line-of-sight & projectiles (`KNOCKOUT` occlusion). | Giant ancient trees, cliff faces, monoliths |
-| `xx` | Small Impassable | ❌ No | — | Ground-level obstacle; blocks movement but may allow high-angle arrows (`SILHOUETTE`). | Boulders, dense bramble, tree stumps |
-| `..` | Natural Passable | ✅ Yes | 1 | Standard footing; no speed penalty or elemental status. | Ambient grass variants, moss, dirt, wild clover |
-| `--` | Path Passable | ✅ Yes | 1 | Trodden ground; optimal movement / clear route. | Rough nature trail, beaten earth, packed dirt |
-| `~~` | Water Passable | ✅ Yes | 2 | Shallow water/puddles; inflicts `wet` element, slows wading movement. | Shallows, fordable streams, marsh pools |
-| `~x` | Water Depth Impassable | ❌ No | — | Deep water body; impassable without swim/skiff; drowning hazard. | Deep river, lake center, submerged trench |
-| `~X` | Water Obstacle Impassable | ❌ No | — | Large physical obstacle embedded in water; blocks line-of-sight. | River boulders, emergent crags, sunken wreckage |
+| `XXX` | Large Impassable | ❌ No | — | `KNOCKOUT` occlusion; blocks line-of-sight & archery. | Giant ancient trees, cliff faces, monoliths |
+| `xxx` | Small Impassable | ❌ No | — | `SILHOUETTE` occlusion; low cover; allows arrow trajectory. | Boulders, dense bramble, tree stumps |
+| `...` | Natural Passable | ✅ Yes | 1 | Standard footing; no speed penalty. | Ambient grass variants, moss, wild clover |
+| `---` | Path Passable | ✅ Yes | 1 | Beaten earth; clear navigation. | Rough nature trail, packed dirt |
+| `~~~` | Water Passable | ✅ Yes | 2 | Slows wading movement; inflicts `wet`. | Shallows, fordable streams, marsh pools |
+| `~xx` | Deep Water | ❌ No | — | Impassable deep water body; drowning hazard. | Deep river, lake center, submerged trench |
+| `~XX` | Water Obstacle | ❌ No | — | Physical obstacle in water; blocks line-of-sight. | River boulders, emergent crags |
 
-##### B. Specific / Authored Variant Codes
-Used when an author requires a specific tier, material, or encounter feature:
-- **`~1`, `~2`**: Explicit water types (e.g., `~1` calm spring, `~2` toxic run-off / boiling geyser).
-- **`-1`, `-2`**: Explicit road surfaces (e.g., `-1` gravel path, `-2` paved stone highway).
-- **`^1`, `^2`**: Explicit tree/vegetation tiers (e.g., `^1` light birch/fern, `^2` dense ironwood).
-- **`#1`, `#2`**: Structural walls / architecture (e.g., `#1` ruined stone, `#2` timber fortification).
-- **`@1`**: Player start location & initial facing.
-- **`E1`, `E2`**: Enemy / Monster spawn anchors tied to encounter tables.
-- **`S1`, `S2`**: Sacred / Interactive objects (shrines, altars, deity conduits).
+#### B. Enterable Structure Codes (The `|`, `#`, `_`, `+` Lifecycle)
+| Code | Component | Walkable | Behavior & Cutaway Rendering |
+| :---: | :--- | :---: | :--- |
+| `|h1` | Interior / Back Wall | ❌ No | North/West back wall. Stays **100% visible** when inside. |
+| `#h1` | Exterior Facade / Roof | ❌ No | South/East front wall & roof. **Fades to 0% alpha** when player enters. |
+| `_h1` | Interior Floor | ✅ Yes | Walkable indoor space. Hidden until player steps on `+h1` or `_h1`. |
+| `+h1` | Doorway Threshold | ✅ Yes | Entrance transition tile. Stepping here triggers interior visibility. |
 
 ---
 
-### 3. Semantic Tile Definition Schema
+### 4. Flat Grid vs. Isometric Viewport Projection
 
-Each 2-character code maps to gameplay mechanics, while visuals are resolved through the active Biome:
+Because the isometric camera is rotated $45^\circ$, an exterior wall that faces forward in the isometric view appears diagonal in a flat 2D array.
 
-```typescript
-export interface SemanticTileDefinition {
-  code: string;              // e.g. "~1", "-2", "^1"
-  name: string;              // e.g. "shallow_water", "paved_road"
-  walkable: boolean;         // Passability
-  apCost: number;            // Traversal resistance (AP move cost: 1 = normal, 2 = rough, 3 = sluggish)
-  elementalImpact?: {
-    element: 'wet' | 'flammable' | 'poison' | 'sacred' | 'muddy' | null;
-    statusDurationTurns?: number;
-    statModifiers?: { tensionDrain?: number; movementPenalty?: number };
-  };
-  occlusionMode?: 'SILHOUETTE' | 'KNOCKOUT' | null;
-}
+#### Flat 2D In-File Segment (`.segment.txt`):
+```
+... --- --- --- --- --- --- --- ...
+... --- ... ... ... ... ... --- ...
+... --- ... XXX |h1 #h1 ... --- ...
+... --- ... |h1 _h1 #h1 ... --- ...
+... --- ... |h1 +h1 ... ... --- ...
+... --- ... #h1 --- ... ... --- ...
+... --- ... ... --- ... ... --- ...
+... --- --- --- --- --- --- --- ...
+```
+
+#### Rendered Isometric Projection (Screen Space):
+When projected into screen space, the South-East wall with the doorway aligns straight and flat across the player's view:
+```
+> ... ... ... --- ... ... ... ...
+... ... ... --- --- ... ... ...
+> ... ... --- ... --- ... ... ...
+... ... --- ... ... --- ... ...
+> ... --- ... XXX ... --- ... ...
+... --- ... |h1 |h1 ... --- ...
+> --- ... |h1 _h1 #h1 ... --- ...
+--- ... #h1 +h1 #h1 ... --- ...
+> --- ... --- ... ... --- ... ...
+... --- --- ... ... --- ... ...
+> ... --- ... ... --- ... ... ...
+... ... --- ... --- ... ... ...
+> ... ... --- --- ... ... ... ...
+... ... ... --- ... ... ... ... 
 ```
 
 ---
 
-### 4. Biome Skinning & Resolution Architecture
+### 5. Developer Tool: Text-Based Viewport Visualizer (CLI / Dev Tool)
 
-```mermaid
-flowchart LR
-    Code[2-Char Code: '~1'] --> SemanticDef[Tile Registry: Passable, apCost=2, Element='wet']
-    Code --> BiomeResolver{Active Area Biome}
-    BiomeResolver -->|Temperate Forest| TileA[Sprite: Clear Forest Stream Frame #12]
-    BiomeResolver -->|Mystical Grove| TileB[Sprite: Bioluminescent Pond Frame #44]
-    BiomeResolver -->|Barren Heath| TileC[Sprite: Brackish Mud Puddle Frame #08]
-    TileA --> Compositor[Assembled Cell for Viewport Renderer]
-    TileB --> Compositor
-    TileC --> Compositor
-    SemanticDef --> Compositor
-```
+To prevent authoring errors and immediately preview how flat grids project into isometric space, a lightweight developer visualizer tool is planned.
 
----
+#### Coordinate Transformation Math:
+For each cell at $(x, y)$:
+- Horizontal screen position: $u = x - y$
+- Vertical isometric depth row: $v = x + y$
 
-### 5. Multi-Segment Composition (Board Assembly)
-
-Board Segments can be composed into larger areas using an **Area Assembly Manifest** (`.area.json` or YAML):
-
-```yaml
-id: ancient_forest_pass
-biome: mystical_grove
-origin: { x: 0, y: 0 }
-segments:
-  - file: "segments/forest_entrance.segment.txt"
-    offset: { x: 0, y: 0 }
-  - file: "segments/river_crossing.segment.txt"
-    offset: { x: 12, y: 0 }
-  - file: "segments/shrine_clearing.segment.txt"
-    offset: { x: 24, y: 0 }
-# Everything outside the placed segments automatically generates infinite 'XX' non-navigable backdrop
-```
+#### Visualizer Features:
+1. **Staggered Monospace Output:** Prints alternating rows indented with `>` or spaces to represent the isometric diamond layout directly in the terminal or dev server.
+2. **Cutaway Preview Toggle:** Toggle `#` facade visibility on/off (`--cutaway`) to preview interior rooms (`_h1`) and back walls (`|h1`).
+3. **Color-Coded ANSI Tokens:**
+   - Blue/Cyan: Interior back walls (`|`)
+   - White/Bright: Exterior facades (`#`)
+   - Gold/Yellow: Interior floors (`_`)
+   - Green: Doorways (`+`)
+   - Gray: Roads/paths (`-`)
+   - Muted Green: Biome ground (`.`)
+4. **Implementation:** A standalone Node/TypeScript CLI script (`npm run preview:segment <file>`) that parses and prints any `.segment.txt`.
 
 ---
 
@@ -179,7 +202,9 @@ segments:
 
 | Step | Milestone | Key Deliverables | Dependencies |
 | :--- | :--- | :--- | :--- |
-| **Phase 1** | **Semantic Code & Biome Registry** | Define `SemanticTileRegistry` (passability, AP cost, elemental tags) and `Biome` texture resolver for 2-character codes. | None |
-| **Phase 2** | **Board Segment Text Parser** | Implement `BoardSegmentParser.ts` to read space-delimited 2-char grids and construct structured cell matrices. | Phase 1 |
-| **Phase 3** | **Area Compositor** | Allow assembling multiple Board Segments into a unified world grid with `..` and `XX` procedural biome expansion. | Phase 2 |
-| **Phase 4** | **Infinite Viewport Streamer** | Implement sliding frustum culling and sprite pooling in `IsometricMap.ts`, anchoring the viewport to the player. | Phase 1, 2 & 3 |
+| **Phase 1** | **3-Char Semantic Registry & Biomes** | Define `SemanticTileRegistry` with `|`, `#`, `_`, `+` rules and per-biome texture maps. | None |
+| **Phase 2** | **Text Segment Parser & CLI Visualizer** | Implement `BoardSegmentParser.ts` and the CLI text isometric visualizer tool. | Phase 1 |
+| **Phase 3** | **Dynamic Building Cutaway Controller** | Implement `BuildingManager` to handle facade fade (`#`) and interior reveal (`_`) when entering `+`. | Phase 2 |
+| **Phase 4** | **Multi-Segment Assembly** | Compose multiple Board Segments into world boards surrounded by procedural `XXX` / `...` wilderness. | Phase 2 & 3 |
+| **Phase 5** | **Infinite Viewport Streamer** | Implement sliding frustum culling and sprite pooling in `IsometricMap.ts`, anchoring the viewport to the player. | Phase 1–4 |
+
