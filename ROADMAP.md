@@ -200,11 +200,11 @@ For each cell at $(x, y)$:
 
 ## Implementation Sequence
 
-| Step | Milestone | Key Deliverables | Dependencies |
-| :--- | :--- | :--- | :--- |
-| **Phase 1** | **3-Char Semantic Registry & Biomes** | Define `SemanticTileRegistry` with `|`, `#`, `_`, `+` rules and per-biome texture maps. | None |
-| **Phase 2** | **Text Segment Parser & CLI Visualizer** | Implement `BoardSegmentParser.ts` and the CLI text isometric visualizer tool. | Phase 1 |
-| **Phase 3** | **Dynamic Building Cutaway Controller** | Implement `BuildingManager` to handle facade fade (`#`) and interior reveal (`_`) when entering `+`. | Phase 2 |
-| **Phase 4** | **Multi-Segment Assembly** | Compose multiple Board Segments into world boards surrounded by procedural `XXX` / `...` wilderness. | Phase 2 & 3 |
-| **Phase 5** | **Infinite Viewport Streamer** | Implement sliding frustum culling and sprite pooling in `IsometricMap.ts`, anchoring the viewport to the player. | Phase 1–4 |
+| Step | Milestone | Key Deliverables | Status |
+| :--- | :--- | :--- | :---: |
+| **Phase 1** | **3-Char Semantic Registry & Biomes** | Define `SemanticTileRegistry` with `|`, `#`, `_`, `+` rules and per-biome texture maps. | ✅ Completed |
+| **Phase 2** | **Text Segment Parser & CLI Visualizer** | Implement `BoardSegmentParser.ts` and the CLI text isometric visualizer tool (`npm run preview:map`). | ✅ Completed |
+| **Phase 3** | **Dynamic Building Cutaway Controller** | Implement 4-connected building clustering, facade fade (`#`), and interior floor reveal (`_`) when entering `+`. | ✅ Completed |
+| **Phase 4** | **Infinite Viewport Streamer & Biome Fill** | Implement sliding frustum culling, zero-GC sprite pooling, player camera follow, and deterministic biome wilderness fill. | ✅ Completed |
+| **Phase 5** | **Multi-Segment World Stitching** | Compose and stitch multiple discrete Board Segments into continuous world boards. | ⏳ Next Up |
 
