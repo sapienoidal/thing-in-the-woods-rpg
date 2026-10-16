@@ -354,6 +354,9 @@ export class Character {
       this.sprite.setPosition(screenPos.x, screenPos.y);
       this.updateDepth();
     }
+    if (this.isPlayer) {
+      this.map.checkBuildingCutaway(this.isoX, this.isoY);
+    }
   }
 
   // Update depth so it sorts relative to tiles and other entities
@@ -463,6 +466,7 @@ export class Character {
 
         if (this.isPlayer) {
           window.GameAPI.logAction(`Moved to [${this.isoX}, ${this.isoY}]. Remaining AP: ${this.ap}`, 'action');
+          this.map.checkBuildingCutaway(this.isoX, this.isoY);
         }
 
         if (onComplete) {

@@ -128,7 +128,7 @@ const grid = [];
 for (const line of lines) {
   const trimmed = line.trim();
   // Skip comments and empty lines
-  if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith('//')) {
+  if (!trimmed || trimmed.startsWith('# ') || trimmed.startsWith('##') || trimmed.startsWith('//')) {
     continue;
   }
   const tokens = trimmed.split(/\s+/);

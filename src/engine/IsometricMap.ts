@@ -1,5 +1,10 @@
 import Phaser from 'phaser';
-
+import villageSegmentRaw from '../data/segments/village.segment.txt?raw';
+import forestEdgeSegmentRaw from '../data/segments/forest_edge.segment.txt?raw';
+import deepForestSegmentRaw from '../data/segments/deep_forest.segment.txt?raw';
+import forestTempleSegmentRaw from '../data/segments/forest_temple.segment.txt?raw';
+import { BoardSegmentParser, BuildingInstance, ParsedSegment } from './BoardSegmentParser';
+import { BiomeManager } from './BiomeManager';
 export interface TileMetadata {
   id: number;
   name: string;
@@ -92,6 +97,12 @@ export class IsometricMap {
   private customMetadataMap: Record<number, TileMetadata> = JSON.parse(JSON.stringify(TILE_METADATA));
   private entities: MapEntityData[] = [];
 
+  // 3-Character Board & Building Cutaway State
+  private activeBuildings: BuildingInstance[] = [];
+  private buildingSprites: Map<string, Phaser.GameObjects.Image> = new Map();
+  private cellObjectFrames: Map<string, string | number> = new Map();
+  private parsedSegment?: ParsedSegment;
+
   private currentRegionId: 'village' | 'forest-edge' | 'deep-forest' | 'forest-temple' = 'village';
   private originX: number;
   private originY: number;
@@ -118,7 +129,7 @@ export class IsometricMap {
   }
 
   // Deterministic coordinate-seeded pseudo-random generator
-  private pseudoRandom(x: number, y: number): number {
+  public pseudoRandom(x: number, y: number): number {
     const dot = x * 12.9898 + y * 78.233;
     const sinVal = Math.sin(dot) * 43758.5453123;
     return sinVal - Math.floor(sinVal);
@@ -134,104 +145,56 @@ export class IsometricMap {
     this.entities = [];
 
     // Clear existing sprites if initialized
-    for (let y = 0; y < this.gridHeight; y++) {
-      if (this.tileSprites[y]) {
+    this.destroySprites();
+
+    const segmentMap: Record<string, string> = {
+      'village': villageSegmentRaw,
+      'forest-edge': forestEdgeSegmentRaw,
+      'deep-forest': deepForestSegmentRaw,
+      'forest-temple': forestTempleSegmentRaw,
+    };
+
+    const rawText = segmentMap[regionId];
+    if (rawText) {
+      const parsed = BoardSegmentParser.parse(rawText, regionId);
+      this.parsedSegment = parsed;
+      this.gridWidth = parsed.width;
+      this.gridHeight = parsed.height;
+      this.activeBuildings = parsed.buildings;
+      this.entities = parsed.entities;
+
+      this.groundGrid = [];
+      this.objectGrid = [];
+      this.mapGrid = [];
+
+      for (let y = 0; y < this.gridHeight; y++) {
+        this.groundGrid[y] = [];
+        this.objectGrid[y] = [];
+        this.mapGrid[y] = [];
         for (let x = 0; x < this.gridWidth; x++) {
-          if (this.tileSprites[y][x]) this.tileSprites[y][x].destroy();
-          if (this.objectSprites[y] && this.objectSprites[y][x]) this.objectSprites[y][x]!.destroy();
-        }
-      }
-    }
+          const g = parsed.groundGrid[y]?.[x] ?? 0;
+          const o = parsed.objectGrid[y]?.[x] ?? 0;
 
-    for (let y = 0; y < this.gridHeight; y++) {
-      this.groundGrid[y] = [];
-      this.objectGrid[y] = [];
-      this.mapGrid[y] = [];
-      for (let x = 0; x < this.gridWidth; x++) {
-        let groundId = 0; // Default grass_flat
-        let objectId = 0; // Default none
-
-        if (regionId === 'village') {
-          // 🏰 Medieval Village Square
-          if ((x >= 2 && x <= 12 && y >= 2 && y <= 12) || (x === 7 && y <= 14) || (y === 7 && x <= 14)) {
-            groundId = 5; // Cobblestone road
-          }
-          if (x === 3 && y === 3) objectId = 19; // Blacksmith Forge
-          else if (x === 10 && y === 3) objectId = 18; // Timber Cottage
-          else if (x === 3 && y === 10) objectId = 20; // Market Stall
-          else if (x === 10 && y === 10) objectId = 21; // Village Well
-          else if (x === 7 && y === 4) objectId = 15; // Central Campfire
-
-          // Gate boundary leading to Forest Edge
-          if (y === 14 && (x < 6 || x > 8)) objectId = 7;
-          if (y === 14 && x === 7) objectId = 10; // Rune Arch Gate to Forest Edge
-        }
-        else if (regionId === 'forest-edge') {
-          // 🌲 Forest Edge Boundary
-          if (x === 7) groundId = 4; // Stone path connecting gates
-
-          if (y === 0 && x === 7) objectId = 10; // Arch Gate to Village
-          if (y === 14 && x === 7) objectId = 10; // Arch Gate to Deep Forest
-
-          if (x >= 2 && x <= 4 && y >= 4 && y <= 6) groundId = 6; // Muddy Swamp pool
-          if (x === 11 && y === 5) objectId = 15; // Campfire Rest Spot
-          if (x === 11 && y === 10) objectId = 17; // Small Mystic Spring
-
-          const rand = this.pseudoRandom(x, y);
-          if (rand < 0.12 && objectId === 0 && groundId === 0) objectId = 2; // Ferns
-          else if (rand < 0.20 && objectId === 0 && groundId === 0) objectId = 14; // Young Trees
-        }
-        else if (regionId === 'deep-forest') {
-          // 🍄 Deep Mystic Forest
-          if (x === 7 || y === 7) groundId = 4; // Winding path
-
-          if (y === 0 && x === 7) objectId = 10; // Gate to Forest Edge
-          if (y === 14 && x === 7) objectId = 10; // Gate to Forest Temple
-
-          const rand = this.pseudoRandom(x * 3, y * 3);
-          if (rand < 0.18 && objectId === 0) objectId = 13; // Bioluminescent Glowing Mushrooms
-          else if (rand < 0.32 && objectId === 0) objectId = 14; // Gnarled Ancient Trees
-          else if (rand < 0.42 && objectId === 0) objectId = 1; // Tree Root Bases
-          else if (rand < 0.50 && objectId === 0) objectId = 2; // Fern Clusters
-        }
-        else if (regionId === 'forest-temple') {
-          // 🏛️ Ancient Forest Temple Ruins
-          if (y === 0 && x === 7) objectId = 10; // Arch Entrance from Deep Forest
-
-          if (x >= 4 && x <= 11 && y >= 4 && y <= 11) {
-            groundId = 11; // Ruin Floor stone pavement
-
-            if ((x === 4 || x === 11) && (y === 4 || y === 11)) objectId = 9; // Corner Pillars
-            if (x === 7 && y === 7) objectId = 17; // Mystic Pool Centerpiece
-            if ((x === 5 || x === 10) && (y === 7)) objectId = 16; // Ancient Totems
+          let groundId = 0;
+          if (typeof g === 'number') {
+            groundId = g;
+          } else if (typeof g === 'string') {
+            this.cellObjectFrames.set(`g_${x}_${y}`, g);
           }
 
-          // Temple outer ruined walls
-          if ((y === 3 || y === 12) && (x >= 4 && x <= 11 && x !== 7)) objectId = 8; // Mossy Wall
-          if ((x === 3 || x === 12) && (y >= 4 && y <= 11)) objectId = 8; // Mossy Wall
+          let objectId = 0;
+          if (typeof o === 'number') {
+            objectId = o;
+          } else if (typeof o === 'string') {
+            this.cellObjectFrames.set(`o_${x}_${y}`, o);
+            objectId = 999;
+          }
+
+          this.groundGrid[y][x] = groundId;
+          this.objectGrid[y][x] = objectId;
+          this.mapGrid[y][x] = objectId > 0 ? objectId : groundId;
         }
-
-        this.groundGrid[y][x] = groundId;
-        this.objectGrid[y][x] = objectId;
-        this.mapGrid[y][x] = objectId > 0 ? objectId : groundId;
       }
-    }
-
-    // Set region entities
-    if (regionId === 'village') {
-      this.entities.push({ id: 'player_spawn_1', type: 'PLAYER_SPAWN', x: 7, y: 7, name: 'Village Square' });
-      this.entities.push({ id: 'shrine_1', type: 'SHRINE', x: 7, y: 3, name: 'Village Shrine' });
-    } else if (regionId === 'forest-edge') {
-      this.entities.push({ id: 'player_spawn_1', type: 'PLAYER_SPAWN', x: 7, y: 1, name: 'Forest Border' });
-      this.entities.push({ id: 'monster_spawn_1', type: 'MONSTER_SPAWN', x: 10, y: 10, name: 'Forest Stalker' });
-    } else if (regionId === 'deep-forest') {
-      this.entities.push({ id: 'player_spawn_1', type: 'PLAYER_SPAWN', x: 7, y: 1, name: 'Deep Woods' });
-      this.entities.push({ id: 'monster_spawn_1', type: 'MONSTER_SPAWN', x: 5, y: 8, name: 'Woodland Beast' });
-      this.entities.push({ id: 'monster_spawn_2', type: 'MONSTER_SPAWN', x: 11, y: 6, name: 'Night Crawler' });
-    } else if (regionId === 'forest-temple') {
-      this.entities.push({ id: 'player_spawn_1', type: 'PLAYER_SPAWN', x: 7, y: 1, name: 'Temple Gates' });
-      this.entities.push({ id: 'shrine_1', type: 'SHRINE', x: 7, y: 7, name: 'Mystic Temple Altar' });
-      this.entities.push({ id: 'monster_spawn_1', type: 'MONSTER_SPAWN', x: 7, y: 10, name: 'Temple Guardian' });
     }
 
     this.renderMap();
@@ -539,7 +502,8 @@ export class IsometricMap {
         const screenPos = this.gridToScreen(x, y);
 
         // 1. Layer 0: Ground Terrain Sprite
-        const groundFrameVal = this.tileFrameMapping[groundId] ?? 0;
+        const customGround = this.cellObjectFrames.get(`g_${x}_${y}`);
+        const groundFrameVal = customGround || (this.tileFrameMapping[groundId] ?? 0);
         const groundOrigin = this.getTileOrigin(groundId);
         const groundWidth = this.getTileTargetWidth(groundId);
         let groundSprite: Phaser.GameObjects.Image;
@@ -567,7 +531,8 @@ export class IsometricMap {
 
         // 2. Layer 1: Overlay Object / Structure Sprite (if present)
         if (objectId > 0) {
-          const objFrameVal = this.tileFrameMapping[objectId] ?? 0;
+          const customObj = this.cellObjectFrames.get(`o_${x}_${y}`);
+          const objFrameVal = customObj || (this.tileFrameMapping[objectId] ?? 0);
           const objOrigin = this.getTileOrigin(objectId);
           const objWidth = this.getTileTargetWidth(objectId);
           const footprint = this.getStructureFootprint(objectId);
@@ -598,6 +563,59 @@ export class IsometricMap {
           this.objectSprites[y][x] = objSprite;
         } else {
           this.objectSprites[y][x] = null;
+        }
+      }
+    }
+
+    // 3. Render Building Composite Facades
+    this.renderBuildingFacades();
+  }
+
+  /**
+   * Renders composite building facades and anchors them to the building clusters.
+   */
+  private renderBuildingFacades() {
+    const biome = BiomeManager.getBiome(this.currentRegionId);
+    for (const b of this.activeBuildings) {
+      const config = biome.buildingVisuals[b.family];
+      if (config && config.renderMode === 'composite' && config.compositeAssetKey) {
+        // Anchor to center of building bounds
+        const anchorGridX = b.bounds.minX + (b.bounds.width - 1) / 2;
+        const anchorGridY = b.bounds.minY + (b.bounds.height - 1) / 2;
+        const screenPos = this.gridToScreen(anchorGridX, anchorGridY);
+
+        const sprite = this.scene.add.image(screenPos.x, screenPos.y, config.compositeAssetKey);
+        if (config.compositeWidth) {
+          sprite.setScale(config.compositeWidth / sprite.width);
+        }
+        if (config.compositeOrigin) {
+          sprite.setOrigin(config.compositeOrigin.x, config.compositeOrigin.y);
+        } else {
+          sprite.setOrigin(0.5, 0.85);
+        }
+        // Front-most depth for the building cluster
+        sprite.depth = 1000 + (b.bounds.maxX + b.bounds.maxY) * 10 + 2;
+        this.buildingSprites.set(b.id, sprite);
+      }
+    }
+  }
+
+  /**
+   * Checks if player position triggers dynamic interior cutaway on any building.
+   */
+  public checkBuildingCutaway(playerX: number, playerY: number) {
+    for (const b of this.activeBuildings) {
+      const isInside = b.interiorPositions.some(p => p.x === playerX && p.y === playerY);
+      if (isInside !== b.isCutawayActive) {
+        b.isCutawayActive = isInside;
+        const sprite = this.buildingSprites.get(b.id);
+        if (sprite && sprite.active) {
+          this.scene.tweens.add({
+            targets: sprite,
+            alpha: isInside ? 0.15 : 1.0,
+            duration: 220,
+            ease: 'Power2'
+          });
         }
       }
     }
@@ -633,10 +651,23 @@ export class IsometricMap {
     return TILE_METADATA[activeTileId] || null;
   }
 
+  public getTileApCost(x: number, y: number): number {
+    if (this.parsedSegment && this.parsedSegment.traversalGrid[y]?.[x]) {
+      return this.parsedSegment.traversalGrid[y][x].apCost;
+    }
+    const tile = this.getTile(x, y);
+    return tile?.apCost ?? 1;
+  }
+
   public isWalkable(x: number, y: number): boolean {
     if (x < 0 || x >= this.gridWidth || y < 0 || y >= this.gridHeight) return false;
 
-    // 1. Check direct ground terrain walkability
+    // 1. Prefer parsed segment traversal grid if available
+    if (this.parsedSegment && this.parsedSegment.traversalGrid[y]?.[x]) {
+      return this.parsedSegment.traversalGrid[y][x].walkable;
+    }
+
+    // 2. Legacy check: direct ground terrain walkability
     const groundId = this.groundGrid[y]?.[x] ?? 0;
     const groundMeta = TILE_METADATA[groundId];
     if (groundMeta && !groundMeta.walkable) return false;
@@ -910,8 +941,23 @@ export class IsometricMap {
           }
         }
       }
+      if (this.objectSprites && this.objectSprites[y]) {
+        for (let x = 0; x < this.gridWidth; x++) {
+          if (this.objectSprites[y][x]) {
+            this.objectSprites[y][x]!.destroy();
+          }
+        }
+      }
     }
     this.tileSprites = [];
+    this.objectSprites = [];
+
+    // Clean up building composite sprites
+    this.buildingSprites.forEach(sprite => {
+      if (sprite && sprite.active) sprite.destroy();
+    });
+    this.buildingSprites.clear();
+    this.cellObjectFrames.clear();
   }
 
   public exportMapData(name: string = "dark_woods_custom_map"): MapData {
