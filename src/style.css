@@ -95,14 +95,21 @@ body {
   overflow: hidden;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.05);
   position: relative;
+  min-height: 550px;
 }
 
 .canvas-frame {
   width: 100%;
   height: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+
+.canvas-frame canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
 }
 
 /* Dashboard Sidebar */

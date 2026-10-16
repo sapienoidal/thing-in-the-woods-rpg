@@ -79,6 +79,14 @@ export const TILE_METADATA: Record<number, TileMetadata> = {
   21: { id: 21, name: "village_well", walkable: false, occlusion: null, apCost: 0, elevation: 1 }
 };
 
+export interface ActiveTileCell {
+  gx: number;
+  gy: number;
+  groundSprite: Phaser.GameObjects.Image;
+  objectSprite: Phaser.GameObjects.Image | null;
+  isBackdrop: boolean;
+}
+
 export class IsometricMap {
   private scene: Phaser.Scene;
   private gridWidth: number;
@@ -102,6 +110,16 @@ export class IsometricMap {
   private buildingSprites: Map<string, Phaser.GameObjects.Image> = new Map();
   private cellObjectFrames: Map<string, string | number> = new Map();
   private parsedSegment?: ParsedSegment;
+
+  // Frustum Streaming & Sprite Pooling State
+  private isStreamingEnabled: boolean = false;
+  private activeTiles: Map<string, ActiveTileCell> = new Map();
+  private groundPool: Phaser.GameObjects.Image[] = [];
+  private objectPool: Phaser.GameObjects.Image[] = [];
+  private lastCamScrollX: number = -999999;
+  private lastCamScrollY: number = -999999;
+  private frustumMarginX: number = 220;
+  private frustumMarginY: number = 260;
 
   private currentRegionId: 'village' | 'forest-edge' | 'deep-forest' | 'forest-temple' = 'village';
   private originX: number;
@@ -491,7 +509,270 @@ export class IsometricMap {
     }
   }
 
+  public enableStreaming(enabled: boolean = true) {
+    this.isStreamingEnabled = enabled;
+  }
+
+  public isStreaming(): boolean {
+    return this.isStreamingEnabled;
+  }
+
+  private acquireSprite(
+    pool: Phaser.GameObjects.Image[],
+    textureKey: string,
+    frame?: string | number
+  ): Phaser.GameObjects.Image {
+    let sprite = pool.pop();
+    if (!sprite || !sprite.scene) {
+      if (typeof frame === 'number') {
+        sprite = this.scene.add.image(0, 0, textureKey, frame);
+      } else if (typeof frame === 'string') {
+        sprite = this.scene.add.image(0, 0, frame);
+      } else {
+        sprite = this.scene.add.image(0, 0, textureKey);
+      }
+    } else {
+      if (typeof frame === 'number') {
+        sprite.setTexture(textureKey, frame);
+      } else if (typeof frame === 'string') {
+        sprite.setTexture(frame);
+      } else {
+        sprite.setTexture(textureKey);
+      }
+      sprite.clearTint();
+      sprite.clearAlpha();
+      sprite.setAlpha(1);
+      sprite.setVisible(true);
+    }
+    return sprite;
+  }
+
+  private configureTileSprite(
+    sprite: Phaser.GameObjects.Image,
+    frameVal: string | number,
+    screenPos: Phaser.Math.Vector2,
+    origin: { x: number; y: number },
+    targetWidth: number,
+    depth: number
+  ) {
+    sprite.setPosition(screenPos.x, screenPos.y);
+    sprite.setOrigin(origin.x, origin.y);
+    sprite.depth = depth;
+
+    if (typeof frameVal === 'string') {
+      sprite.setCrop(); // Reset any crop
+      const w = sprite.width > 0 ? sprite.width : 64;
+      if (frameVal.endsWith('_hd')) {
+        sprite.setScale(targetWidth / w);
+      } else {
+        sprite.setScale(1);
+      }
+    } else {
+      sprite.setScale(targetWidth / 352);
+      sprite.setCrop(0, 0, 352, 245);
+    }
+  }
+
+  public getCellVisualData(gx: number, gy: number): {
+    groundFrame: string | number;
+    groundOrigin: { x: number; y: number };
+    groundWidth: number;
+    hasObject: boolean;
+    objectFrame?: string | number;
+    objectOrigin?: { x: number; y: number };
+    objectWidth?: number;
+    objectFootprint?: { width: number; height: number; anchorOffsetX: number; anchorOffsetY: number };
+    isBackdrop: boolean;
+  } {
+    const isInsideBoard = gx >= 0 && gx < this.gridWidth && gy >= 0 && gy < this.gridHeight;
+    const biome = BiomeManager.getBiome(this.currentRegionId);
+
+    if (isInsideBoard) {
+      const groundId = this.groundGrid[gy]?.[gx] ?? 0;
+      const objectId = this.objectGrid[gy]?.[gx] ?? 0;
+
+      const customGround = this.cellObjectFrames.get(`g_${gx}_${gy}`);
+      const groundFrame = customGround ?? (this.tileFrameMapping[groundId] ?? 0);
+      const groundOrigin = this.getTileOrigin(groundId);
+      const groundWidth = this.getTileTargetWidth(groundId);
+
+      let hasObject = false;
+      let objectFrame: string | number | undefined;
+      let objectOrigin: { x: number; y: number } | undefined;
+      let objectWidth: number | undefined;
+      let objectFootprint: { width: number; height: number; anchorOffsetX: number; anchorOffsetY: number } | undefined;
+
+      if (objectId > 0) {
+        hasObject = true;
+        const customObj = this.cellObjectFrames.get(`o_${gx}_${gy}`);
+        objectFrame = customObj ?? (this.tileFrameMapping[objectId] ?? 0);
+        objectOrigin = this.getTileOrigin(objectId);
+        objectWidth = this.getTileTargetWidth(objectId);
+        objectFootprint = this.getStructureFootprint(objectId);
+      }
+
+      return {
+        groundFrame,
+        groundOrigin,
+        groundWidth,
+        hasObject,
+        objectFrame,
+        objectOrigin,
+        objectWidth,
+        objectFootprint,
+        isBackdrop: false
+      };
+    } else {
+      const backdrop = BiomeManager.getBackdropCell(gx, gy, this.gridWidth, this.gridHeight, biome);
+      return {
+        groundFrame: backdrop.groundFrame,
+        groundOrigin: backdrop.groundVisual.origin ?? { x: 0.6165, y: 0.6420 },
+        groundWidth: backdrop.groundVisual.targetWidth ?? 70,
+        hasObject: backdrop.hasBarrier,
+        objectFrame: backdrop.barrierFrame,
+        objectOrigin: backdrop.barrierVisual?.origin ?? { x: 0.5360, y: 0.8585 },
+        objectWidth: backdrop.barrierVisual?.targetWidth ?? 70,
+        objectFootprint: { width: 1, height: 1, anchorOffsetX: 0, anchorOffsetY: 0 },
+        isBackdrop: true
+      };
+    }
+  }
+
+  public updateFrustum(
+    camera: Phaser.Cameras.Scene2D.Camera,
+    _playerIsoX?: number,
+    _playerIsoY?: number,
+    force: boolean = false
+  ) {
+    if (!this.isStreamingEnabled) return;
+
+    const camX = camera.scrollX;
+    const camY = camera.scrollY;
+    if (!force && Math.hypot(camX - this.lastCamScrollX, camY - this.lastCamScrollY) < 6) {
+      return;
+    }
+    this.lastCamScrollX = camX;
+    this.lastCamScrollY = camY;
+
+    // Viewport bounds in world space computed directly from camera scroll and dimensions
+    const viewW = (camera.width || 800) / (camera.zoom || 1);
+    const viewH = (camera.height || 550) / (camera.zoom || 1);
+    const minScreenX = camera.scrollX - this.frustumMarginX;
+    const maxScreenX = camera.scrollX + viewW + this.frustumMarginX;
+    const minScreenY = camera.scrollY - this.frustumMarginY;
+    const maxScreenY = camera.scrollY + viewH + this.frustumMarginY;
+
+    // Inverse isometric projection to find candidate grid bounding box
+    const uMin = (minScreenX - this.originX) / (this.tileWidth / 2);
+    const uMax = (maxScreenX - this.originX) / (this.tileWidth / 2);
+    const vMin = (minScreenY - this.originY) / (this.tileHeight / 2);
+    const vMax = (maxScreenY - this.originY) / (this.tileHeight / 2);
+
+    const minGx = Math.floor((uMin + vMin) / 2) - 1;
+    const maxGx = Math.ceil((uMax + vMax) / 2) + 1;
+    const minGy = Math.floor((vMin - uMax) / 2) - 1;
+    const maxGy = Math.ceil((vMax - uMin) / 2) + 1;
+
+    const visibleKeys = new Set<string>();
+
+    for (let gy = minGy; gy <= maxGy; gy++) {
+      for (let gx = minGx; gx <= maxGx; gx++) {
+        const screenPos = this.gridToScreen(gx, gy);
+        if (screenPos.x >= minScreenX && screenPos.x <= maxScreenX &&
+            screenPos.y >= minScreenY && screenPos.y <= maxScreenY) {
+          const key = `${gx},${gy}`;
+          visibleKeys.add(key);
+
+          if (!this.activeTiles.has(key)) {
+            const data = this.getCellVisualData(gx, gy);
+
+            // 1. Ground Sprite
+            const groundSprite = this.acquireSprite(
+              this.groundPool,
+              typeof data.groundFrame === 'number' ? 'tileset' : data.groundFrame,
+              data.groundFrame
+            );
+            (groundSprite as any).isoX = gx;
+            (groundSprite as any).isoY = gy;
+            (groundSprite as any).isIso = true;
+            this.configureTileSprite(
+              groundSprite,
+              data.groundFrame,
+              screenPos,
+              data.groundOrigin,
+              data.groundWidth,
+              gx + gy
+            );
+
+            // 2. Object / Barrier Sprite
+            let objSprite: Phaser.GameObjects.Image | null = null;
+            if (data.hasObject && data.objectFrame !== undefined) {
+              const fp = data.objectFootprint ?? { width: 1, height: 1, anchorOffsetX: 0, anchorOffsetY: 0 };
+              const anchorPos = this.gridToScreen(gx + fp.anchorOffsetX, gy + fp.anchorOffsetY);
+              objSprite = this.acquireSprite(
+                this.objectPool,
+                typeof data.objectFrame === 'number' ? 'tileset' : data.objectFrame,
+                data.objectFrame
+              );
+              (objSprite as any).isoX = gx;
+              (objSprite as any).isoY = gy;
+              (objSprite as any).isIso = true;
+              const objDepth = 1000 + (gx + fp.width - 1 + gy + fp.height - 1) * 10 + 2;
+              this.configureTileSprite(
+                objSprite,
+                data.objectFrame,
+                anchorPos,
+                data.objectOrigin ?? { x: 0.5, y: 0.8 },
+                data.objectWidth ?? 70,
+                objDepth
+              );
+            }
+
+            this.activeTiles.set(key, {
+              gx,
+              gy,
+              groundSprite,
+              objectSprite: objSprite,
+              isBackdrop: data.isBackdrop
+            });
+          }
+        }
+      }
+    }
+
+    // Despawn and recycle any tiles that left the frustum
+    for (const [key, cell] of this.activeTiles.entries()) {
+      if (!visibleKeys.has(key)) {
+        this.recycleTileCell(cell);
+        this.activeTiles.delete(key);
+      }
+    }
+  }
+
+  private recycleTileCell(cell: ActiveTileCell) {
+    if (cell.groundSprite) {
+      cell.groundSprite.setVisible(false);
+      this.groundPool.push(cell.groundSprite);
+    }
+    if (cell.objectSprite) {
+      cell.objectSprite.setVisible(false);
+      cell.objectSprite.clearTint();
+      cell.objectSprite.clearAlpha();
+      this.objectPool.push(cell.objectSprite);
+    }
+  }
+
   public renderMap() {
+    this.destroySprites();
+
+    if (this.isStreamingEnabled) {
+      this.renderBuildingFacades();
+      if (this.scene && this.scene.cameras && this.scene.cameras.main) {
+        this.updateFrustum(this.scene.cameras.main, undefined, undefined, true);
+      }
+      return;
+    }
+
     for (let y = 0; y < this.gridHeight; y++) {
       this.tileSprites[y] = [];
       this.objectSprites[y] = [];
@@ -644,7 +925,16 @@ export class IsometricMap {
   }
 
   public getTile(x: number, y: number): TileMetadata | null {
-    if (x < 0 || x >= this.gridWidth || y < 0 || y >= this.gridHeight) return null;
+    if (x < 0 || x >= this.gridWidth || y < 0 || y >= this.gridHeight) {
+      return {
+        id: 9999,
+        name: "Wilderness",
+        walkable: false,
+        occlusion: "SILHOUETTE",
+        apCost: 99,
+        elevation: 0
+      };
+    }
     const objectId = this.objectGrid[y]?.[x] ?? 0;
     const groundId = this.groundGrid[y]?.[x] ?? 0;
     const activeTileId = objectId > 0 ? objectId : groundId;
@@ -691,6 +981,38 @@ export class IsometricMap {
 
   // Update dynamic depth and apply stencil/silhouette occlusion effects
   public updateOcclusions(playerIsoX: number, playerIsoY: number) {
+    if (this.isStreamingEnabled) {
+      for (const cell of this.activeTiles.values()) {
+        const sprite = cell.objectSprite;
+        if (!sprite || !sprite.active) continue;
+
+        sprite.clearAlpha();
+        sprite.clearTint();
+
+        const x = cell.gx;
+        const y = cell.gy;
+
+        // Only structures within 3 tiles can occlude
+        if (Math.abs(playerIsoX - x) > 3 || Math.abs(playerIsoY - y) > 3) continue;
+
+        const meta = this.getTile(x, y);
+        const occlusionType = meta?.occlusion ?? (cell.isBackdrop ? 'SILHOUETTE' : null);
+        if (!occlusionType) continue;
+
+        const isBehind = (playerIsoX <= x && playerIsoY <= y && (playerIsoX + playerIsoY >= x + y - 2));
+        if (isBehind) {
+          if (occlusionType === 'SILHOUETTE') {
+            sprite.setAlpha(0.35);
+            sprite.setTint(0x7dd3fc);
+          } else if (occlusionType === 'KNOCKOUT') {
+            sprite.setAlpha(0.2);
+            sprite.setTint(0xc084fc);
+          }
+        }
+      }
+      return;
+    }
+
     for (let y = 0; y < this.gridHeight; y++) {
       for (let x = 0; x < this.gridWidth; x++) {
         const sprite = this.objectSprites[y]?.[x] || this.tileSprites[y]?.[x];
@@ -933,8 +1255,26 @@ export class IsometricMap {
   }
 
   public destroySprites() {
+    // 1. Clean up active streaming tiles
+    for (const cell of this.activeTiles.values()) {
+      if (cell.groundSprite && cell.groundSprite.active) cell.groundSprite.destroy();
+      if (cell.objectSprite && cell.objectSprite.active) cell.objectSprite.destroy();
+    }
+    this.activeTiles.clear();
+
+    // 2. Clean up pooled sprites
+    for (const s of this.groundPool) {
+      if (s && s.active) s.destroy();
+    }
+    this.groundPool = [];
+    for (const s of this.objectPool) {
+      if (s && s.active) s.destroy();
+    }
+    this.objectPool = [];
+
+    // 3. Clean up legacy fixed-grid tileSprites & objectSprites
     for (let y = 0; y < this.gridHeight; y++) {
-      if (this.tileSprites[y]) {
+      if (this.tileSprites && this.tileSprites[y]) {
         for (let x = 0; x < this.gridWidth; x++) {
           if (this.tileSprites[y][x]) {
             this.tileSprites[y][x].destroy();
@@ -952,12 +1292,15 @@ export class IsometricMap {
     this.tileSprites = [];
     this.objectSprites = [];
 
-    // Clean up building composite sprites
+    // 4. Clean up building composite sprites
     this.buildingSprites.forEach(sprite => {
       if (sprite && sprite.active) sprite.destroy();
     });
     this.buildingSprites.clear();
     this.cellObjectFrames.clear();
+
+    this.lastCamScrollX = -999999;
+    this.lastCamScrollY = -999999;
   }
 
   public exportMapData(name: string = "dark_woods_custom_map"): MapData {

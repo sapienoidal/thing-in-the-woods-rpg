@@ -54,6 +54,7 @@ export class GameScene extends Phaser.Scene {
   private customMapData?: any;
 
   private villageNPCs: Character[] = [];
+  private cameraFollowOffset = { x: 0, y: 20 };
 
   constructor() {
     super('GameScene');
@@ -70,8 +71,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   create() {
-    // 1. Initialize Map (15x15 grid)
+    // 1. Initialize Map (15x15 grid) with infinite streaming enabled
     this.map = new IsometricMap(this, 15, 15);
+    this.map.enableStreaming(true);
     if (this.customMapData) {
       this.map.loadMapData(this.customMapData);
       
@@ -163,9 +165,10 @@ export class GameScene extends Phaser.Scene {
       this.updateHoverHighlight(pointer);
     });
 
-    // Initial camera placement
-    this.cameras.main.scrollX = 100;
-    this.cameras.main.scrollY = 0;
+    // Camera follow player with smooth lerping & lookahead offset
+    this.cameras.main.startFollow(this.player.sprite, true, 0.08, 0.08);
+    this.cameras.main.setFollowOffset(this.cameraFollowOffset.x, this.cameraFollowOffset.y);
+    this.map.updateFrustum(this.cameras.main, this.player.isoX, this.player.isoY, true);
 
     window.GameAPI.logAction("Agent deployed. Village is a safe sanctuary. Objective: Explore the forest.", "deity");
     this.renderActionMarkers();
@@ -173,21 +176,30 @@ export class GameScene extends Phaser.Scene {
   }
 
   update() {
-    // 1. Camera Panning Controls (Keyboard)
-    const speed = 6;
+    // 1. Camera Lookahead Controls (Keyboard offset)
+    let targetOffsetX = 0;
+    let targetOffsetY = 20;
+
     if (this.cursors.left.isDown || this.wasd.A.isDown) {
-      this.cameras.main.scrollX -= speed;
+      targetOffsetX = 180;
     } else if (this.cursors.right.isDown || this.wasd.D.isDown) {
-      this.cameras.main.scrollX += speed;
+      targetOffsetX = -180;
     }
 
     if (this.cursors.up.isDown || this.wasd.W.isDown) {
-      this.cameras.main.scrollY -= speed;
+      targetOffsetY = 140;
     } else if (this.cursors.down.isDown || this.wasd.S.isDown) {
-      this.cameras.main.scrollY += speed;
+      targetOffsetY = -100;
     }
 
-    // 2. Depth sort and update occlusion shaders
+    this.cameraFollowOffset.x = Phaser.Math.Linear(this.cameraFollowOffset.x, targetOffsetX, 0.08);
+    this.cameraFollowOffset.y = Phaser.Math.Linear(this.cameraFollowOffset.y, targetOffsetY, 0.08);
+    this.cameras.main.setFollowOffset(this.cameraFollowOffset.x, this.cameraFollowOffset.y);
+
+    // 2. Stream visible frustum & backdrop
+    this.map.updateFrustum(this.cameras.main, this.player.isoX, this.player.isoY);
+
+    // 3. Depth sort and update occlusion shaders
     this.map.updateOcclusions(
       this.player.isoX, 
       this.player.isoY
@@ -524,12 +536,32 @@ export class GameScene extends Phaser.Scene {
 
   public switchRegion(regionId: 'village' | 'forest-edge' | 'deep-forest' | 'forest-temple', spawnX: number = 7, spawnY: number = 7) {
     window.GameAPI.logAction(`🏞️ Entering area: ${regionId.toUpperCase()}...`, 'system');
+    window.GameAPI.clearDialogue();
     this.pathQueue = [];
     this.isWalkingPath = false;
     this.map.loadRegion(regionId);
     this.player.setPosition(spawnX, spawnY);
 
-    // Safe Village Area: No monsters in village!
+    // Toggle village NPCs & props visibility
+    const isVillage = (regionId === 'village');
+    if (this.warden?.sprite?.active) this.warden.sprite.setVisible(isVillage);
+    if (this.official?.sprite?.active) this.official.sprite.setVisible(isVillage);
+    this.villageNPCs.forEach(npc => {
+      if (npc?.sprite?.active) npc.sprite.setVisible(isVillage);
+    });
+    if (this.shrineSprite?.active) this.shrineSprite.setVisible(isVillage);
+    if (this.boardSprite?.active) this.boardSprite.setVisible(isVillage);
+
+    // Center camera and update streaming frustum immediately
+    this.cameras.main.centerOn(this.player.sprite.x, this.player.sprite.y);
+    this.map.updateFrustum(this.cameras.main, spawnX, spawnY, true);
+
+    // Clean up previous monsters' sprites
+    this.monsters.forEach(m => {
+      if (m.sprite && m.sprite.active) {
+        m.sprite.destroy();
+      }
+    });
     this.monsters = [];
     if (regionId === 'forest-edge') {
       const wolf1 = new Character(this, this.map, 5, 8, "Timber Wolf", 35, 6, 'timber_wolf_hd');

@@ -179,4 +179,98 @@ export class BiomeManager {
   public static getBiome(id: string): BiomeDefinition {
     return this.biomes.get(id) || this.biomes.get('village')!;
   }
+
+  public static pseudoRandom(x: number, y: number, seed: number = 0): number {
+    const dot = x * 12.9898 + y * 78.233 + seed * 37.719;
+    const sinVal = Math.sin(dot) * 43758.5453123;
+    return sinVal - Math.floor(sinVal);
+  }
+
+  public static getTileVisualConfig(biomeId: string, codeOrFrame: string | number): TileVisualConfig {
+    const biome = BiomeManager.getBiome(biomeId);
+    if (biome.tileVisuals[codeOrFrame]) {
+      return biome.tileVisuals[codeOrFrame];
+    }
+    for (const val of Object.values(biome.tileVisuals)) {
+      if (val.frame === codeOrFrame) return val;
+    }
+    return {
+      frame: codeOrFrame,
+      origin: { x: 0.5, y: 0.75 },
+      targetWidth: 70
+    };
+  }
+
+  public static getBackdropCell(
+    gx: number,
+    gy: number,
+    boardWidth: number,
+    boardHeight: number,
+    biome: BiomeDefinition
+  ): {
+    groundFrame: string | number;
+    groundVisual: TileVisualConfig;
+    hasBarrier: boolean;
+    barrierFrame?: string | number;
+    barrierVisual?: TileVisualConfig;
+  } {
+    const dx = gx < 0 ? -gx : (gx >= boardWidth ? gx - (boardWidth - 1) : 0);
+    const dy = gy < 0 ? -gy : (gy >= boardHeight ? gy - (boardHeight - 1) : 0);
+    const dist = Math.max(dx, dy);
+
+    // 1. Natural Road Extension for Central Gate Column (x = 7)
+    const isPathExtension = (gx === 7 && dist <= 3);
+
+    // 2. Select Ground Frame
+    let groundFrame: string | number = biome.proceduralFill.passableGround[0]?.frame ?? 0;
+    if (isPathExtension) {
+      groundFrame = biome.id === 'village' ? 6 : 5; // Cobblestone road or stone path
+    } else if (biome.proceduralFill.passableGround.length > 1) {
+      const gRand = BiomeManager.pseudoRandom(gx, gy, 101);
+      let accum = 0;
+      const totalWeight = biome.proceduralFill.passableGround.reduce((acc, g) => acc + g.weight, 0);
+      for (const g of biome.proceduralFill.passableGround) {
+        accum += g.weight / totalWeight;
+        if (gRand <= accum) {
+          groundFrame = g.frame;
+          break;
+        }
+      }
+    }
+    const groundVisual = BiomeManager.getTileVisualConfig(biome.id, groundFrame);
+
+    // 3. Select Barrier
+    let hasBarrier = false;
+    let barrierFrame: string | number | undefined;
+    let barrierVisual: TileVisualConfig | undefined;
+
+    if (!isPathExtension && biome.proceduralFill.barriers.length > 0) {
+      const barrierDensity = dist === 1 ? 0.65 : 0.85;
+      const bRand = BiomeManager.pseudoRandom(gx, gy, 202);
+      if (bRand < barrierDensity) {
+        hasBarrier = true;
+        const pickRand = BiomeManager.pseudoRandom(gx, gy, 303);
+        let accum = 0;
+        const totalWeight = biome.proceduralFill.barriers.reduce((acc, b) => acc + b.weight, 0);
+        for (const b of biome.proceduralFill.barriers) {
+          accum += b.weight / totalWeight;
+          if (pickRand <= accum) {
+            barrierFrame = b.frame;
+            break;
+          }
+        }
+        if (!barrierFrame) barrierFrame = biome.proceduralFill.barriers[0].frame;
+        barrierVisual = BiomeManager.getTileVisualConfig(biome.id, barrierFrame);
+      }
+    }
+
+    return {
+      groundFrame,
+      groundVisual,
+      hasBarrier,
+      barrierFrame,
+      barrierVisual
+    };
+  }
 }
+
