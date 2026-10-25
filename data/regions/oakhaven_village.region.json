@@ -1,0 +1,26 @@
+{
+  "id": "oakhaven_village",
+  "name": "Oakhaven Village Shire",
+  "biome": "village",
+  "defaultGround": "...",
+  "defaultBarrier": "XXX",
+  "segments": [
+    {
+      "id": "village_square",
+      "file": "village.segment.txt",
+      "x": 0,
+      "y": 0,
+      "biome": "village"
+    },
+    {
+      "id": "west_cottage",
+      "file": "sample_house.segment.txt",
+      "x": -9,
+      "y": 4,
+      "biome": "village"
+    }
+  ],
+  "connectors": [
+    { "from": { "x": -1, "y": 7 }, "to": { "x": 0, "y": 7 }, "tile": "-2-" }
+  ]
+}

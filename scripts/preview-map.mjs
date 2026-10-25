@@ -127,8 +127,8 @@ const lines = rawContent.split(/\r?\n/);
 const grid = [];
 for (const line of lines) {
   const trimmed = line.trim();
-  // Skip comments and empty lines
-  if (!trimmed || trimmed.startsWith('# ') || trimmed.startsWith('##') || trimmed.startsWith('//')) {
+  // Skip comments, empty lines, and header directives
+  if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith('//') || /^(?:BIOME|DEFAULT)/i.test(trimmed)) {
     continue;
   }
   const tokens = trimmed.split(/\s+/);

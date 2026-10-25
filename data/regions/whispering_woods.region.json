@@ -1,0 +1,30 @@
+{
+  "id": "whispering_woods",
+  "name": "Whispering Woods & Temple Sanctum",
+  "biome": "forest-edge",
+  "defaultGround": "...",
+  "defaultBarrier": "XXX",
+  "segments": [
+    {
+      "id": "forest_edge",
+      "file": "forest_edge.segment.txt",
+      "x": 0,
+      "y": 0,
+      "biome": "forest-edge"
+    },
+    {
+      "id": "deep_forest",
+      "file": "deep_forest.segment.txt",
+      "x": 0,
+      "y": 15,
+      "biome": "deep-forest"
+    },
+    {
+      "id": "forest_temple",
+      "file": "forest_temple.segment.txt",
+      "x": 0,
+      "y": 30,
+      "biome": "forest-temple"
+    }
+  ]
+}

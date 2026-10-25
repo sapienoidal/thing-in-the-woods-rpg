@@ -1,0 +1,24 @@
+{
+  "id": "fae-wilds",
+  "name": "The Fae Wilds",
+  "defaultBiome": "deep-forest",
+  "defaultTile": "...",
+  "portals": [
+    {
+      "id": "fae_return_portal",
+      "position": { "x": 7, "y": 7 },
+      "targetRealm": "mortal-realm",
+      "targetPosition": { "x": 17, "y": 56 },
+      "name": "Portal to the Mortal Realm"
+    }
+  ],
+  "regions": [
+    {
+      "id": "fae_sanctum",
+      "file": "data/regions/whispering_woods.region.json",
+      "origin": { "x": 0, "y": 0 },
+      "precedence": 10,
+      "condition": "true"
+    }
+  ]
+}

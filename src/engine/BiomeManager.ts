@@ -170,6 +170,27 @@ export class BiomeManager {
         barriers: [{ frame: 'mossy_wall_hd', weight: 0.8 }, { frame: 'ancient_pillar_hd', weight: 0.2 }]
       }
     });
+
+    // -------------------------------------------------------------
+    // 5. Deep Ocean Realm Backdrop Biome
+    // -------------------------------------------------------------
+    BiomeManager.register({
+      id: 'deep-ocean',
+      name: 'Impassable Deep Ocean',
+      tileVisuals: {
+        '...': { frame: 'muddy_swamp_hd', origin: { x: 0.5230, y: 0.5100 }, targetWidth: 70 },
+        '---': { frame: 'muddy_swamp_hd', origin: { x: 0.5230, y: 0.5100 }, targetWidth: 70 },
+        '~~~': { frame: 'muddy_swamp_hd', origin: { x: 0.5230, y: 0.5100 }, targetWidth: 70 },
+        '~xx': { frame: 'muddy_swamp_hd', origin: { x: 0.5230, y: 0.5100 }, targetWidth: 70 },
+        'XXX': { frame: 'muddy_swamp_hd', origin: { x: 0.5230, y: 0.5100 }, targetWidth: 70 },
+        'xxx': { frame: 'muddy_swamp_hd', origin: { x: 0.5230, y: 0.5100 }, targetWidth: 70 }
+      },
+      buildingVisuals: {},
+      proceduralFill: {
+        passableGround: [{ frame: 'muddy_swamp_hd', weight: 1.0 }],
+        barriers: [{ frame: 'muddy_swamp_hd', weight: 1.0 }]
+      }
+    });
   }
 
   public static register(biome: BiomeDefinition) {

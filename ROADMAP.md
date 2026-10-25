@@ -10,11 +10,12 @@ To eliminate ambiguity between the camera, authoring units, and world compositio
 
 | Term | Scope | Description |
 | :--- | :--- | :--- |
+| **Realm** | Global World Level | The highest spatial container (e.g. *Mortal Realm*, *Fae Wilds*) with an infinite backdrop biome. Traveled via portals; only one Realm renders at a time. |
 | **Viewport** | Render Window | The dynamic, visible on-screen camera frame centered on the player. Managed via frustum culling. |
 | **Cell / Tile** | Coordinate $(x, y)$ | The fundamental isometric grid node ($64\times 64$px) storing ground, object, depth, and traversal data. |
-| **Board Segment** (or *Board Chunk*) | Authored Module | A discrete, rectangular text-defined section of tiles (e.g., $10\times 10$, $20\times 20$). Composable and reusable. |
-| **Board** (or *World Board*) | Active Grid Space | The assembled spatial matrix of one or more Board Segments placed into world space. |
-| **Area / Region** | Macro Environment | A high-level game location (e.g., *Whispering Woods*, *Oakhaven Village*) with an assigned Biome, ambient audio, encounters, and dialogue triggers. |
+| **Board Segment** (or *Board Chunk*) | Authored Module | A discrete, rectangular text-defined section of tiles (e.g., $10\times 10$, $20\times 20$). Composable and reusable with cascading defaults. |
+| **Board** (or *World Board*) | Active Grid Space | The assembled spatial matrix of one or more Board Segments laced into world space with precedence tie-breaking. |
+| **Area / Region** | Macro Zone | A conditionally active zone within a Realm (e.g., *Whispering Woods*, *Oakhaven Village*) carving out habitable areas with an assigned Biome and precedence rank. |
 | **Biome** | Visual & Traversal Theme | A stylesheet/palette mapping semantic tile codes (`~1`, `^2`) to concrete tileset textures, barrier objects, and PRNG distributions. |
 
 ---
@@ -206,5 +207,5 @@ For each cell at $(x, y)$:
 | **Phase 2** | **Text Segment Parser & CLI Visualizer** | Implement `BoardSegmentParser.ts` and the CLI text isometric visualizer tool (`npm run preview:map`). | ✅ Completed |
 | **Phase 3** | **Dynamic Building Cutaway Controller** | Implement 4-connected building clustering, facade fade (`#`), and interior floor reveal (`_`) when entering `+`. | ✅ Completed |
 | **Phase 4** | **Infinite Viewport Streamer & Biome Fill** | Implement sliding frustum culling, zero-GC sprite pooling, player camera follow, and deterministic biome wilderness fill. | ✅ Completed |
-| **Phase 5** | **Multi-Segment World Stitching** | Compose and stitch multiple discrete Board Segments into continuous world boards. | ⏳ Next Up |
+| **Phase 5** | **Realm & Multi-Segment World Hierarchy** | Implement `RealmManager`, cascading segment defaults, conditional story variations, precedence tie-breaking, and inter-realm portals. | ✅ Completed |
 

@@ -3,6 +3,7 @@ import { IsometricMap } from '../engine/IsometricMap';
 import { Character } from '../engine/Character';
 import { TurnManager } from '../engine/TurnManager';
 import { DialogueSystem } from '../engine/DialogueSystem';
+import { RealmPortal } from '../engine/RealmManager';
 
 export class GameScene extends Phaser.Scene {
   private map!: IsometricMap;
@@ -95,26 +96,33 @@ export class GameScene extends Phaser.Scene {
     this.dialogueSystem = new DialogueSystem();
 
     // 3. Initialize Characters with HD Concept Sprites
-    // Player starts at (7, 7) in the Village Square
-    this.player = new Character(this, this.map, 7, 7, "Agent", 100, 10, 'player', true);
+    const isRealmMode = Boolean(this.map.getCurrentRealmId());
+    const villageOffset = isRealmMode ? { x: 10, y: 0 } : { x: 0, y: 0 };
+    const playerStartX = villageOffset.x + 7;
+    const playerStartY = villageOffset.y + 7;
+
+    // Player starts in the Village Square
+    this.player = new Character(this, this.map, playerStartX, playerStartY, "Agent", 100, 10, 'player', true);
     
     // Village NPC Characters from Concept Art (IMG_1940 - IMG_1943)
-    this.warden = new Character(this, this.map, 6, 4, "Warden Captain", 80, 6, 'warden_hd');
-    this.official = new Character(this, this.map, 8, 6, "Factor Merchant", 60, 6, 'merchant_hd');
+    this.warden = new Character(this, this.map, villageOffset.x + 6, villageOffset.y + 4, "Warden Captain", 80, 6, 'warden_hd');
+    this.official = new Character(this, this.map, villageOffset.x + 8, villageOffset.y + 6, "Factor Merchant", 60, 6, 'merchant_hd');
 
     // Additional Village Specialists
-    this.villageNPCs.push(new Character(this, this.map, 2, 3, "Blacksmith Master", 90, 6, 'blacksmith_hd'));
-    this.villageNPCs.push(new Character(this, this.map, 10, 4, "Artisan Craftsman", 70, 6, 'craftsman_hd'));
-    this.villageNPCs.push(new Character(this, this.map, 4, 10, "Village Seamstress", 60, 6, 'seamstress_hd'));
-    this.villageNPCs.push(new Character(this, this.map, 7, 2, "Deity Priest", 75, 6, 'priest_hd'));
+    this.villageNPCs.push(new Character(this, this.map, villageOffset.x + 2, villageOffset.y + 3, "Blacksmith Master", 90, 6, 'blacksmith_hd'));
+    this.villageNPCs.push(new Character(this, this.map, villageOffset.x + 10, villageOffset.y + 4, "Artisan Craftsman", 70, 6, 'craftsman_hd'));
+    this.villageNPCs.push(new Character(this, this.map, villageOffset.x + 4, villageOffset.y + 10, "Village Seamstress", 60, 6, 'seamstress_hd'));
+    this.villageNPCs.push(new Character(this, this.map, villageOffset.x + 7, villageOffset.y + 2, "Deity Priest", 75, 6, 'priest_hd'));
 
-    // Shrine structure image at (1, 4)
+    // Shrine structure image
+    this.shrinePos = { x: villageOffset.x + 1, y: villageOffset.y + 4 };
     const shrineScreen = this.map.gridToScreen(this.shrinePos.x, this.shrinePos.y);
     this.shrineSprite = this.add.image(shrineScreen.x, shrineScreen.y, 'shrine');
     this.shrineSprite.setOrigin(0.5, 0.75);
     this.shrineSprite.depth = 1000 + (this.shrinePos.x + this.shrinePos.y) * 10 + 2;
 
-    // Job Board image at (5, 5)
+    // Job Board image
+    this.boardPos = { x: villageOffset.x + 5, y: villageOffset.y + 5 };
     const boardScreen = this.map.gridToScreen(this.boardPos.x, this.boardPos.y);
     this.boardSprite = this.add.image(boardScreen.x, boardScreen.y, 'board');
     this.boardSprite.setOrigin(0.5, 0.75);
@@ -418,6 +426,13 @@ export class GameScene extends Phaser.Scene {
       this.isWalkingPath = false;
       this.updateHUDState();
 
+      // Trigger Inter-Realm Portal transition if we arrived at a Portal
+      const portal = this.map.getPortalAt(this.player.isoX, this.player.isoY);
+      if (portal) {
+        this.travelThroughPortal(portal);
+        return;
+      }
+
       // Trigger area transition if we arrived at a travel gate
       if (this.pendingTravelGate) {
         const dir = (this.pendingTravelGate as any).direction || 'south';
@@ -534,11 +549,78 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  public travelThroughPortal(portal: RealmPortal) {
+    window.GameAPI.logAction(`🌀 Stepping into portal: ${portal.name || portal.targetRealm}...`, 'system');
+    this.pathQueue = [];
+    this.isWalkingPath = false;
+
+    this.cameras.main.fadeOut(250, 0, 0, 0);
+    this.cameras.main.once('camerafadeoutcomplete', () => {
+      this.map.loadRealm(portal.targetRealm);
+      this.player.setPosition(portal.targetPosition.x, portal.targetPosition.y);
+      this.cameras.main.centerOn(this.player.sprite.x, this.player.sprite.y);
+      this.map.updateFrustum(this.cameras.main, portal.targetPosition.x, portal.targetPosition.y, true);
+      this.cameras.main.fadeIn(250, 0, 0, 0);
+      window.GameAPI.logAction(`✨ Arrived in Realm: ${portal.targetRealm.toUpperCase()}`, 'system');
+    });
+  }
+
   public switchRegion(regionId: 'village' | 'forest-edge' | 'deep-forest' | 'forest-temple', spawnX: number = 7, spawnY: number = 7) {
     window.GameAPI.logAction(`🏞️ Entering area: ${regionId.toUpperCase()}...`, 'system');
     window.GameAPI.clearDialogue();
     this.pathQueue = [];
     this.isWalkingPath = false;
+
+    // In Mortal Realm mode, region areas are contiguous on the same world map!
+    if (this.map.getCurrentRealmId() === 'mortal-realm') {
+      const regionCoords: Record<string, { x: number; y: number }> = {
+        'village': { x: 17, y: 7 },
+        'forest-edge': { x: 17, y: 22 },
+        'deep-forest': { x: 17, y: 37 },
+        'forest-temple': { x: 17, y: 52 }
+      };
+      const coords = regionCoords[regionId] || { x: 17, y: 7 };
+      spawnX = coords.x;
+      spawnY = coords.y;
+
+      this.player.setPosition(spawnX, spawnY);
+      this.cameras.main.centerOn(this.player.sprite.x, this.player.sprite.y);
+      this.map.updateFrustum(this.cameras.main, spawnX, spawnY, true);
+
+      // Clean up previous monsters' sprites
+      this.monsters.forEach(m => {
+        if (m.sprite && m.sprite.active) m.sprite.destroy();
+      });
+      this.monsters = [];
+      if (regionId === 'forest-edge') {
+        const wolf1 = new Character(this, this.map, 15, 23, "Timber Wolf", 35, 6, 'timber_wolf_hd');
+        const wolf2 = new Character(this, this.map, 19, 23, "Feral Wolf", 35, 6, 'timber_wolf_hd');
+        this.monsters.push(wolf1, wolf2);
+      } else if (regionId === 'deep-forest') {
+        const stalker = new Character(this, this.map, 17, 38, "Forest Stalker", 75, 8, 'monster_stalker_hd');
+        const wolf = new Character(this, this.map, 20, 40, "Shadow Wolf", 40, 6, 'timber_wolf_hd');
+        this.monsters.push(stalker, wolf);
+      } else if (regionId === 'forest-temple') {
+        const bossStalker = new Character(this, this.map, 17, 50, "Temple Stalker", 100, 8, 'monster_stalker_hd');
+        const wolf1 = new Character(this, this.map, 14, 53, "Temple Wolf Alpha", 45, 6, 'timber_wolf_hd');
+        const wolf2 = new Character(this, this.map, 20, 53, "Temple Wolf Beta", 45, 6, 'timber_wolf_hd');
+        this.monsters.push(bossStalker, wolf1, wolf2);
+      }
+
+      if (this.turnManager) {
+        this.turnManager = new TurnManager(this.player, this.monsters);
+        this.turnManager.registerOnTurnChange((state) => this.handleTurnChange(state));
+      }
+
+      // Update active region UI buttons
+      document.querySelectorAll('.region-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-region') === regionId);
+      });
+
+      this.renderActionMarkers();
+      return;
+    }
+
     this.map.loadRegion(regionId);
     this.player.setPosition(spawnX, spawnY);
 

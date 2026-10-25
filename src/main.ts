@@ -12,6 +12,9 @@ export interface DashboardAPI {
   logAction: (message: string, type?: 'system' | 'combat' | 'deity' | 'action') => void;
   setDialogue: (speaker: string, speakerClass: string, text: string, choices?: Array<{ text: string, callback: () => void }>) => void;
   clearDialogue: () => void;
+  setStoryFlag?: (flag: string, value: any) => void;
+  getStoryFlag?: (flag: string) => any;
+  loadRealm?: (realmId: string) => void;
 }
 
 export interface EditorAPI {
@@ -86,6 +89,31 @@ const createDashboardAPI = (): DashboardAPI => {
       if (!dialogueBox || !dialogueChoices) return;
       dialogueBox.innerHTML = '<p class="dialogue-placeholder">Approach the shrine or speak to village folk to begin...</p>';
       dialogueChoices.innerHTML = '';
+    },
+
+    setStoryFlag: (flag: string, value: any) => {
+      const scene = window.game?.scene.getScene('GameScene') as GameScene;
+      if (scene && scene.getMap()) {
+        scene.getMap().getRealmManager().setStoryFlag(flag, value);
+        scene.getMap().renderMap();
+        scene.getMap().updateFrustum(scene.cameras.main, undefined, undefined, true);
+        window.GameAPI.logAction(`📜 Story Flag Updated: '${flag}' = ${value}`, 'system');
+      }
+    },
+
+    getStoryFlag: (flag: string) => {
+      const scene = window.game?.scene.getScene('GameScene') as GameScene;
+      return scene?.getMap()?.getRealmManager().getStoryFlag(flag);
+    },
+
+    loadRealm: (realmId: string) => {
+      const scene = window.game?.scene.getScene('GameScene') as GameScene;
+      if (scene && scene.getMap()) {
+        scene.getMap().loadRealm(realmId);
+        scene.cameras.main.centerOn(scene.cameras.main.midPoint.x, scene.cameras.main.midPoint.y);
+        scene.getMap().updateFrustum(scene.cameras.main, undefined, undefined, true);
+        window.GameAPI.logAction(`🌍 Realm loaded: ${realmId.toUpperCase()}`, 'system');
+      }
     }
   };
 };

@@ -5,6 +5,7 @@ import deepForestSegmentRaw from '../data/segments/deep_forest.segment.txt?raw';
 import forestTempleSegmentRaw from '../data/segments/forest_temple.segment.txt?raw';
 import { BoardSegmentParser, BuildingInstance, ParsedSegment } from './BoardSegmentParser';
 import { BiomeManager } from './BiomeManager';
+import { RealmManager, RealmPortal } from './RealmManager';
 export interface TileMetadata {
   id: number;
   name: string;
@@ -112,7 +113,7 @@ export class IsometricMap {
   private parsedSegment?: ParsedSegment;
 
   // Frustum Streaming & Sprite Pooling State
-  private isStreamingEnabled: boolean = false;
+  private isStreamingEnabled: boolean = true;
   private activeTiles: Map<string, ActiveTileCell> = new Map();
   private groundPool: Phaser.GameObjects.Image[] = [];
   private objectPool: Phaser.GameObjects.Image[] = [];
@@ -122,6 +123,8 @@ export class IsometricMap {
   private frustumMarginY: number = 260;
 
   private currentRegionId: 'village' | 'forest-edge' | 'deep-forest' | 'forest-temple' = 'village';
+  private currentRealmId: string | null = null;
+  private realmManager: RealmManager = new RealmManager();
   private originX: number;
   private originY: number;
 
@@ -138,7 +141,7 @@ export class IsometricMap {
     this.tileSprites = [];
     this.objectSprites = [];
     this.loadSavedAlignments();
-    this.loadRegion('village');
+    this.loadRealm('mortal-realm');
   }
 
   // Helper: check if a tile ID is an overlay object/structure
@@ -157,8 +160,40 @@ export class IsometricMap {
     return this.currentRegionId;
   }
 
+  public getCurrentRealmId(): string | null {
+    return this.currentRealmId;
+  }
+
+  public getRealmManager(): RealmManager {
+    return this.realmManager;
+  }
+
+  public getPortalAt(gx: number, gy: number): RealmPortal | undefined {
+    return this.realmManager.getPortalAt(gx, gy);
+  }
+
+  /**
+   * Loads a parent Realm containing laced regions, conditional story variations,
+   * precedence tie-breaking, and infinite realm backdrop biomes.
+   */
+  public loadRealm(realmId: string = 'mortal-realm') {
+    this.currentRealmId = realmId;
+    this.entities = [];
+    this.destroySprites();
+
+    this.realmManager.loadRealm(realmId);
+    const bounds = this.realmManager.getWorldBounds();
+    this.gridWidth = Math.max(bounds.maxX + 1, 35);
+    this.gridHeight = Math.max(bounds.maxY + 1, 60);
+    this.activeBuildings = this.realmManager.getAllBuildings();
+    this.entities = this.realmManager.getAllEntities();
+
+    this.renderMap();
+  }
+
   // Loads a specific world region preset (village -> forest-edge -> deep-forest -> forest-temple)
   public loadRegion(regionId: 'village' | 'forest-edge' | 'deep-forest' | 'forest-temple') {
+    this.currentRealmId = null;
     this.currentRegionId = regionId;
     this.entities = [];
 
@@ -584,6 +619,22 @@ export class IsometricMap {
     objectFootprint?: { width: number; height: number; anchorOffsetX: number; anchorOffsetY: number };
     isBackdrop: boolean;
   } {
+    // 1. Delegate to active Realm if in Realm mode
+    if (this.currentRealmId && this.realmManager.getActiveRealm()) {
+      const cell = this.realmManager.resolveCellAt(gx, gy);
+      return {
+        groundFrame: cell.groundFrame,
+        groundOrigin: cell.groundVisual.origin ?? { x: 0.6165, y: 0.6420 },
+        groundWidth: cell.groundVisual.targetWidth ?? 70,
+        hasObject: cell.hasObject,
+        objectFrame: cell.objectFrame,
+        objectOrigin: cell.objectVisual?.origin ?? { x: 0.5360, y: 0.8585 },
+        objectWidth: cell.objectVisual?.targetWidth ?? 70,
+        objectFootprint: cell.objectFootprint ?? { width: 1, height: 1, anchorOffsetX: 0, anchorOffsetY: 0 },
+        isBackdrop: cell.isBackdrop
+      };
+    }
+
     const isInsideBoard = gx >= 0 && gx < this.gridWidth && gy >= 0 && gy < this.gridHeight;
     const biome = BiomeManager.getBiome(this.currentRegionId);
 
@@ -765,7 +816,7 @@ export class IsometricMap {
   public renderMap() {
     this.destroySprites();
 
-    if (this.isStreamingEnabled) {
+    if (this.isStreamingEnabled || this.currentRealmId) {
       this.renderBuildingFacades();
       if (this.scene && this.scene.cameras && this.scene.cameras.main) {
         this.updateFrustum(this.scene.cameras.main, undefined, undefined, true);
@@ -778,8 +829,8 @@ export class IsometricMap {
       this.objectSprites[y] = [];
 
       for (let x = 0; x < this.gridWidth; x++) {
-        const groundId = this.groundGrid[y][x] ?? 0;
-        const objectId = this.objectGrid[y][x] ?? 0;
+        const groundId = this.groundGrid[y]?.[x] ?? 0;
+        const objectId = this.objectGrid[y]?.[x] ?? 0;
         const screenPos = this.gridToScreen(x, y);
 
         // 1. Layer 0: Ground Terrain Sprite
@@ -856,9 +907,10 @@ export class IsometricMap {
    * Renders composite building facades and anchors them to the building clusters.
    */
   private renderBuildingFacades() {
+    const villageBiome = BiomeManager.getBiome('village');
     const biome = BiomeManager.getBiome(this.currentRegionId);
     for (const b of this.activeBuildings) {
-      const config = biome.buildingVisuals[b.family];
+      const config = villageBiome.buildingVisuals[b.family] || biome.buildingVisuals[b.family];
       if (config && config.renderMode === 'composite' && config.compositeAssetKey) {
         // Anchor to center of building bounds
         const anchorGridX = b.bounds.minX + (b.bounds.width - 1) / 2;
@@ -942,6 +994,10 @@ export class IsometricMap {
   }
 
   public getTileApCost(x: number, y: number): number {
+    if (this.currentRealmId && this.realmManager.getActiveRealm()) {
+      const cell = this.realmManager.resolveCellAt(x, y);
+      return cell.apCost;
+    }
     if (this.parsedSegment && this.parsedSegment.traversalGrid[y]?.[x]) {
       return this.parsedSegment.traversalGrid[y][x].apCost;
     }
@@ -950,6 +1006,10 @@ export class IsometricMap {
   }
 
   public isWalkable(x: number, y: number): boolean {
+    if (this.currentRealmId && this.realmManager.getActiveRealm()) {
+      const cell = this.realmManager.resolveCellAt(x, y);
+      return cell.walkable;
+    }
     if (x < 0 || x >= this.gridWidth || y < 0 || y >= this.gridHeight) return false;
 
     // 1. Prefer parsed segment traversal grid if available

@@ -7,7 +7,7 @@
  */
 
 import { SemanticTileRegistry, SemanticTileDefinition } from './SemanticTileRegistry';
-import { BiomeManager, BiomeDefinition } from './BiomeManager';
+import { BiomeManager, BiomeDefinition, TileVisualConfig } from './BiomeManager';
 import { MapEntityData } from './IsometricMap';
 
 export interface BuildingInstance {
@@ -30,30 +30,67 @@ export interface ParsedSegment {
   entities: MapEntityData[];
   biomeId: string;
   traversalGrid: { walkable: boolean; apCost: number }[][];
+  segmentOverrides?: Record<string, TileVisualConfig>;
+  declaredBiome?: string;
 }
 
 export class BoardSegmentParser {
   /**
-   * Parse a raw segment text file string and resolve it against the specified biome.
+   * Parse a raw segment text file string and resolve it against cascading biomes and tile defaults.
    */
-  public static parse(rawText: string, biomeId: string = 'village'): ParsedSegment {
-    const biome = BiomeManager.getBiome(biomeId);
+  public static parse(
+    rawText: string,
+    defaultBiomeId: string = 'village',
+    externalOverrides?: Record<string, TileVisualConfig>
+  ): ParsedSegment {
     const lines = rawText.split(/\r?\n/);
     const rawGrid: string[][] = [];
+    const segmentOverrides: Record<string, TileVisualConfig> = { ...externalOverrides };
+    let declaredBiome: string | undefined;
 
     for (const line of lines) {
       const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith('# ') || trimmed.startsWith('##') || trimmed.startsWith('//')) {
+      if (!trimmed) continue;
+
+      // 1. Check for Biome directive: e.g. "BIOME: village" or "# Biome: village"
+      const biomeMatch = trimmed.match(/^(?:#\s*)?BIOME:\s*([a-zA-Z0-9_-]+)/i);
+      if (biomeMatch) {
+        declaredBiome = biomeMatch[1].trim();
         continue;
       }
+
+      // 2. Check for Default Tile directive: e.g. "DEFAULT ...: 0" or "DEFAULT XXX: gnarled_tree_hd"
+      const defaultMatch = trimmed.match(/^(?:#\s*)?DEFAULT\s*([^\s:=]+)\s*[:=]\s*(.+)$/i);
+      if (defaultMatch) {
+        const token = defaultMatch[1].trim();
+        let valStr = defaultMatch[2].trim();
+        // Strip inline comments if present (e.g. "DEFAULT ...: 0 # grass")
+        valStr = valStr.split('#')[0].split('//')[0].trim();
+        const parsedNum = Number(valStr);
+        const frameVal = (!isNaN(parsedNum) && valStr !== '') ? parsedNum : valStr;
+
+        segmentOverrides[token] = {
+          frame: frameVal
+        };
+        continue;
+      }
+
+      // Ignore pure comments
+      if (trimmed.startsWith('#') || trimmed.startsWith('//')) {
+        continue;
+      }
+
       const tokens = trimmed.split(/\s+/);
       if (tokens.length > 0) {
         rawGrid.push(tokens);
       }
     }
 
+    const resolvedBiomeId = declaredBiome || defaultBiomeId;
+    const biome = BiomeManager.getBiome(resolvedBiomeId);
+
     if (rawGrid.length === 0) {
-      throw new Error(`BoardSegmentParser: Empty grid in segment text for biome ${biomeId}`);
+      throw new Error(`BoardSegmentParser: Empty grid in segment text for biome ${resolvedBiomeId}`);
     }
 
     const height = rawGrid.length;
@@ -125,8 +162,8 @@ export class BoardSegmentParser {
           });
         }
 
-        // Visual Resolution
-        const resolved = this.resolveCellVisuals(token, semantic, biome, x, y);
+        // Visual Resolution with cascading segment overrides
+        const resolved = this.resolveCellVisuals(token, semantic, biome, segmentOverrides, x, y);
         groundGrid[y][x] = resolved.ground;
         objectGrid[y][x] = resolved.object;
       }
@@ -140,8 +177,10 @@ export class BoardSegmentParser {
       objectGrid,
       buildings,
       entities,
-      biomeId,
-      traversalGrid
+      biomeId: resolvedBiomeId,
+      traversalGrid,
+      segmentOverrides,
+      declaredBiome
     };
   }
 
@@ -227,18 +266,28 @@ export class BoardSegmentParser {
   }
 
   /**
-   * Resolves ground and object visuals for a cell using the active Biome.
+   * Resolves ground and object visuals for a cell using cascading segment overrides,
+   * active Biome defaults, and global layer fallbacks.
    */
   private static resolveCellVisuals(
     token: string,
     semantic: SemanticTileDefinition,
     biome: BiomeDefinition,
-    _x: number,
-    _y: number
+    segmentOverrides?: Record<string, TileVisualConfig>,
+    _x?: number,
+    _y?: number
   ): { ground: string | number; object: string | number | null } {
-    const visual = biome.tileVisuals[token];
+    // 1. Check segment-level cascading overrides first
+    const override = segmentOverrides?.[token];
+    if (override) {
+      if (semantic.layer === 'ground') {
+        return { ground: override.frame, object: null };
+      } else {
+        return { ground: 0, object: override.frame };
+      }
+    }
 
-    // Building components
+    // 2. Building components
     if (semantic.isBuildingComponent) {
       const buildingConfig = biome.buildingVisuals[semantic.buildingFamily || ''];
       const floorFrame = buildingConfig?.floorFrame ?? 0;
@@ -257,7 +306,8 @@ export class BoardSegmentParser {
       }
     }
 
-    // Direct biome visual entry
+    // 3. Direct biome visual entry
+    const visual = biome.tileVisuals[token];
     if (visual) {
       if (semantic.layer === 'ground') {
         return { ground: visual.frame, object: null };
@@ -266,7 +316,7 @@ export class BoardSegmentParser {
       }
     }
 
-    // Default layer fallbacks
+    // 4. Default layer fallbacks
     if (semantic.layer === 'ground') {
       return { ground: 0, object: null };
     } else {

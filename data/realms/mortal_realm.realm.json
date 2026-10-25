@@ -1,0 +1,31 @@
+{
+  "id": "mortal-realm",
+  "name": "The Mortal Realm",
+  "defaultBiome": "deep-ocean",
+  "defaultTile": "~xx",
+  "portals": [
+    {
+      "id": "temple_portal_fae",
+      "position": { "x": 17, "y": 57 },
+      "targetRealm": "fae-wilds",
+      "targetPosition": { "x": 7, "y": 7 },
+      "name": "Portal to the Fae Wilds"
+    }
+  ],
+  "regions": [
+    {
+      "id": "oakhaven_peaceful",
+      "file": "data/regions/oakhaven_village.region.json",
+      "origin": { "x": 10, "y": 0 },
+      "precedence": 10,
+      "condition": "!story.oakhaven_invaded"
+    },
+    {
+      "id": "whispering_woods_main",
+      "file": "data/regions/whispering_woods.region.json",
+      "origin": { "x": 10, "y": 15 },
+      "precedence": 10,
+      "condition": "true"
+    }
+  ]
+}
