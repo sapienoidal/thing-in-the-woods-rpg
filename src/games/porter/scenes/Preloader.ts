@@ -1,0 +1,319 @@
+import Phaser from 'phaser';
+import { registerSharedPropTextures } from '../../../shared/assets';
+
+/**
+ * Generates cozy, crisp 48x48 2D top-down neighborhood textures for Porter.
+ */
+export class PorterPreloader extends Phaser.Scene {
+  constructor() {
+    super('PorterPreloader');
+  }
+
+  create() {
+    const s = 48;
+
+    // Register shared portals/stairwells/chests in 2D orthographic style
+    registerSharedPropTextures(this, 'orthographic');
+
+    // 1. Park Lawn & Sidewalk
+    this.makeTile('pt_lawn', s, s, g => {
+      g.fillStyle(0x2f5d3a, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0x3a7046, 0.8);
+      g.fillRect(6, 10, 5, 3);
+      g.fillRect(28, 22, 6, 3);
+      g.fillRect(14, 36, 4, 3);
+    });
+
+    this.makeTile('pt_sidewalk', s, s, g => {
+      g.fillStyle(0xb8b5ad, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0xc6c3ba, 1);
+      g.fillRect(2, 2, 20, 20);
+      g.fillRect(25, 2, 21, 20);
+      g.fillRect(2, 25, 20, 21);
+      g.fillRect(25, 25, 21, 21);
+      g.lineStyle(1, 0x949188, 0.7);
+      g.strokeRect(0.5, 0.5, s - 1, s - 1);
+    });
+
+    // 2. Asphalt Roads & Crosswalks
+    this.makeTile('pt_asphalt', s, s, g => {
+      g.fillStyle(0x272c36, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0x313744, 0.55);
+      g.fillRect(8, 12, 3, 3);
+      g.fillRect(34, 28, 3, 3);
+      g.fillRect(18, 38, 2, 2);
+    });
+
+    this.makeTile('pt_intersection', s, s, g => {
+      g.fillStyle(0x232831, 1);
+      g.fillRect(0, 0, s, s);
+      g.lineStyle(1, 0x333a47, 0.35);
+      g.strokeRect(0.5, 0.5, s - 1, s - 1);
+    });
+
+    // North-South pedestrian crosswalk across E-W streets (horizontal zebra stripes)
+    this.makeTile('pt_crosswalk_ns', s, s, g => {
+      g.fillStyle(0x272c36, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0xe2e8f0, 0.88);
+      for (let x = 5; x < s - 6; x += 11) {
+        g.fillRoundedRect(x, 4, 6, s - 8, 1);
+      }
+    });
+
+    // East-West pedestrian crosswalk across Maple Ave (vertical-stacked horizontal stripes)
+    this.makeTile('pt_crosswalk_ew', s, s, g => {
+      g.fillStyle(0x272c36, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0xe2e8f0, 0.88);
+      for (let y = 5; y < s - 6; y += 11) {
+        g.fillRoundedRect(4, y, s - 8, 6, 1);
+      }
+    });
+
+    // Pedestrian delivery-zone limit road stripe (vehicles pass over cleanly; blocks player from walking off-map)
+    this.makeTile('pt_zone_asphalt', s, s, g => {
+      g.fillStyle(0x272c36, 1);
+      g.fillRect(0, 0, s, s);
+      g.lineStyle(2, 0xf59e0b, 0.45);
+      g.strokeRect(4, 4, s - 8, s - 8);
+      g.fillStyle(0xf59e0b, 0.14);
+      g.fillRect(4, 4, s - 8, s - 8);
+    });
+
+    // 3. Trees, Benches, Flowers, Signals, Cones
+    this.makeTile('pt_tree', s, s, g => {
+      g.fillStyle(0x000000, 0.25);
+      g.fillCircle(26, 29, 18);
+      g.fillStyle(0x1f6f3c, 1);
+      g.fillCircle(24, 24, 18);
+      g.fillStyle(0x2e8b4e, 1);
+      g.fillCircle(21, 20, 13);
+      g.fillStyle(0x4ade80, 0.65);
+      g.fillCircle(19, 17, 7);
+    });
+
+    this.makeTile('pt_bench', s, s, g => {
+      g.fillStyle(0x000000, 0.25);
+      g.fillRoundedRect(9, 19, 30, 14, 3);
+      g.fillStyle(0x78350f, 1);
+      g.fillRoundedRect(9, 16, 30, 12, 3);
+      g.fillStyle(0x92400e, 1);
+      g.fillRect(11, 18, 26, 3);
+      g.fillRect(11, 23, 26, 3);
+      g.fillStyle(0x334155, 1);
+      g.fillRect(12, 16, 3, 12);
+      g.fillRect(33, 16, 3, 12);
+    });
+
+    this.makeTile('pt_flowers', s, s, g => {
+      g.fillStyle(0x1e4620, 1);
+      g.fillRoundedRect(6, 10, 36, 28, 8);
+      const colors = [0xf43f5e, 0xfbbf24, 0xfb923c, 0xe879f9, 0x38bdf8];
+      const pts = [
+        [14, 18], [24, 16], [34, 20],
+        [16, 28], [26, 30], [34, 30], [22, 23]
+      ];
+      pts.forEach(([x, y], i) => {
+        g.fillStyle(colors[i % colors.length], 1);
+        g.fillCircle(x, y, 3.5);
+        g.fillStyle(0xfef08a, 1);
+        g.fillCircle(x, y, 1.3);
+      });
+    });
+
+    this.makeTile('pt_signal_post', s, s, g => {
+      g.fillStyle(0x334155, 1);
+      g.fillCircle(24, 24, 8);
+      g.fillStyle(0x94a3b8, 1);
+      g.fillCircle(24, 24, 4);
+    });
+
+    // Sidewalk barricade sawhorse & traffic cones
+    this.makeTile('pt_cone', s, s, g => {
+      g.fillStyle(0x000000, 0.28);
+      g.fillRoundedRect(6, 26, 36, 10, 3);
+      // Wooden/metal sawhorse legs
+      g.fillStyle(0x475569, 1);
+      g.fillRect(9, 16, 4, 18);
+      g.fillRect(35, 16, 4, 18);
+      // Orange & white striped barricade rail
+      g.fillStyle(0xf97316, 1);
+      g.fillRoundedRect(5, 14, 38, 11, 2);
+      g.fillStyle(0xf8fafc, 0.95);
+      g.fillRect(11, 14, 6, 11);
+      g.fillRect(23, 14, 6, 11);
+      g.fillRect(35, 14, 5, 11);
+      g.lineStyle(1.5, 0x9a3412, 0.9);
+      g.strokeRoundedRect(5, 14, 38, 11, 2);
+    });
+
+    // 4. Buildings (Floors, Walls, Doors, Roofs)
+    this.makeTile('pt_lobby_floor', s, s, g => {
+      g.fillStyle(0xd6c7b2, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0xc8b79f, 0.65);
+      g.fillRect(0, 0, 24, 24);
+      g.fillRect(24, 24, 24, 24);
+      g.lineStyle(1, 0xa89882, 0.4);
+      g.strokeRect(0.5, 0.5, s - 1, s - 1);
+    });
+
+    this.makeTile('pt_studio_floor', s, s, g => {
+      g.fillStyle(0xcbd5e1, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0x94a3b8, 0.35);
+      g.fillRect(0, 0, 24, 24);
+      g.fillRect(24, 24, 24, 24);
+      g.lineStyle(1, 0x64748b, 0.35);
+      g.strokeRect(0.5, 0.5, s - 1, s - 1);
+    });
+
+    this.makeTile('pt_wall_footing', s, s, g => {
+      g.fillStyle(0x2c2623, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0x3f3733, 1);
+      g.fillRect(3, 3, s - 6, s - 6);
+      g.lineStyle(1, 0x1a1614, 0.9);
+      g.strokeRect(0.5, 0.5, s - 1, s - 1);
+    });
+
+    this.makeTile('pt_brick_wall', s, s, g => {
+      g.fillStyle(0x5c2b22, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0x7c3a2d, 1);
+      g.fillRect(2, 2, s - 4, s - 8);
+      g.lineStyle(1, 0x3b1a14, 0.85);
+      g.lineBetween(2, 16, s - 2, 16);
+      g.lineBetween(2, 28, s - 2, 28);
+      g.lineBetween(24, 2, 24, 16);
+      g.lineBetween(12, 16, 12, 28);
+      g.lineBetween(36, 16, 36, 28);
+    });
+
+    this.makeTile('pt_slate_wall', s, s, g => {
+      g.fillStyle(0x1e3a4c, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0x2c536b, 1);
+      g.fillRect(2, 2, s - 4, s - 8);
+      g.lineStyle(1, 0x102330, 0.85);
+      g.strokeRect(2, 2, s - 4, s - 8);
+    });
+
+    this.makeTile('pt_glass_door', s, s, g => {
+      g.fillStyle(0x38bdf8, 0.4);
+      g.fillRoundedRect(6, 10, 36, 28, 4);
+      g.lineStyle(2.5, 0xf8fafc, 0.9);
+      g.strokeRoundedRect(6, 10, 36, 28, 4);
+      g.lineStyle(2, 0xfbbf24, 0.95);
+      g.lineBetween(24, 10, 24, 38);
+    });
+
+    // Roofs (interior roof vs darker exterior facade edge)
+    this.makeRoof('pt_roof_terracotta', 0xb45309, 0xc2610c, 0x78350f);
+    this.makeRoof('pt_roof_terracotta_edge', 0x7c2d12, 0x9a3412, 0x431407);
+    this.makeRoof('pt_roof_slate', 0x0f766e, 0x14b8a6, 0x134e4a);
+    this.makeRoof('pt_roof_slate_edge', 0x115e59, 0x0d9488, 0x042f2e);
+    this.makeRoof('pt_roof_brownstone', 0x57534e, 0x6b655f, 0x292524);
+    this.makeRoof('pt_roof_brownstone_edge', 0x3b3733, 0x4a4540, 0x1c1917);
+
+    // 5. Slow-Moving Neighborhood Cars (drawn facing East, 44x26)
+    this.makeCar('pt_car_blue', 0x2563eb, 0x60a5fa);
+    this.makeCar('pt_car_cream', 0xd6d3d1, 0xf5f5f4);
+    this.makeCar('pt_car_sage', 0x15803d, 0x4ade80);
+    this.makeCar('pt_car_coral', 0xe11d48, 0xfb7185);
+
+    // 6. Courier, Lobby NPCs, Pedestrians & Dogs
+    this.makePerson('pt_courier', 0xf59e0b, 0xfef3c7, true);
+    this.makePerson('pt_npc_mina', 0xec4899, 0xfce7f3, false);
+    this.makePerson('pt_npc_arthur', 0x0ea5e9, 0xe0f2fe, false);
+    this.makePerson('pt_ped_1', 0x8b5cf6, 0xede9fe, false);
+    this.makePerson('pt_ped_2', 0x10b981, 0xd1fae5, false);
+
+    this.makeDog('pt_dog_gold', 0xd97706);
+    this.makeDog('pt_dog_brown', 0x78350f);
+    this.makeDog('pt_dog_white', 0xe2e8f0);
+
+    this.scene.start('PorterGameScene');
+  }
+
+  private makeTile(key: string, w: number, h: number, draw: (g: Phaser.GameObjects.Graphics) => void) {
+    if (this.textures.exists(key)) return;
+    const g = this.add.graphics();
+    draw(g);
+    g.generateTexture(key, w, h);
+    g.destroy();
+  }
+
+  private makeRoof(key: string, base: number, stripe: number, border: number) {
+    const s = 48;
+    this.makeTile(key, s, s, g => {
+      g.fillStyle(base, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(stripe, 0.55);
+      for (let y = 2; y < s; y += 12) {
+        g.fillRect(2, y, s - 4, 6);
+      }
+      g.lineStyle(1, border, 0.9);
+      g.strokeRect(0.5, 0.5, s - 1, s - 1);
+    });
+  }
+
+  private makeCar(key: string, bodyColor: number, roofColor: number) {
+    this.makeTile(key, 44, 26, g => {
+      // Shadow
+      g.fillStyle(0x000000, 0.35);
+      g.fillRoundedRect(2, 3, 40, 22, 6);
+      // Body
+      g.fillStyle(bodyColor, 1);
+      g.fillRoundedRect(2, 2, 38, 20, 6);
+      // Windshield (front = right side)
+      g.fillStyle(0x0f172a, 0.85);
+      g.fillRoundedRect(24, 5, 8, 14, 2);
+      g.fillRoundedRect(8, 5, 5, 14, 2);
+      // Roof
+      g.fillStyle(roofColor, 1);
+      g.fillRoundedRect(13, 5, 12, 14, 3);
+      // Headlights & Taillights
+      g.fillStyle(0xfef08a, 1);
+      g.fillRect(38, 4, 2, 4);
+      g.fillRect(38, 16, 2, 4);
+      g.fillStyle(0xef4444, 1);
+      g.fillRect(2, 4, 2, 4);
+      g.fillRect(2, 16, 2, 4);
+    });
+  }
+
+  private makePerson(key: string, coatColor: number, headColor: number, isCourier: boolean) {
+    this.makeTile(key, 32, 32, g => {
+      g.fillStyle(0x000000, 0.35);
+      g.fillCircle(16, 19, 10);
+      g.fillStyle(coatColor, 1);
+      g.fillCircle(16, 16, 10);
+      g.lineStyle(2, 0xffffff, isCourier ? 0.95 : 0.7);
+      g.strokeCircle(16, 16, 10);
+      g.fillStyle(headColor, 1);
+      g.fillCircle(16, 14, 5);
+      if (isCourier) {
+        // Courier cap / satchel accent
+        g.fillStyle(0x0f172a, 1);
+        g.fillRect(11, 8, 10, 4);
+      }
+    });
+  }
+
+  private makeDog(key: string, furColor: number) {
+    this.makeTile(key, 18, 18, g => {
+      g.fillStyle(0x000000, 0.25);
+      g.fillEllipse(9, 11, 12, 8);
+      g.fillStyle(furColor, 1);
+      g.fillRoundedRect(4, 5, 10, 8, 3);
+      g.fillCircle(13, 8, 3.5);
+      g.fillStyle(0x1f2937, 1);
+      g.fillCircle(15, 7, 1);
+    });
+  }
+}

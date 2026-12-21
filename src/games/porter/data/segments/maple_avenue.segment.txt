@@ -1,0 +1,67 @@
+# ==============================================================================
+# Segment: Porter POC — Maple Avenue Morning Run (26x44 Orthographic 2D Grid)
+# ==============================================================================
+# Extended neighborhood buffer (6 tiles W/E, 4 tiles N/S) + perimeter barricades
+# ('#cn' on sidewalks, '=bz' pedestrian road zone limits) keep all vehicle
+# spawn/termination points completely out of player sight.
+#
+#   Cols 0..5   : West scenic buffer & continuing cross-streets
+#   Cols 6..10  : West blocks (Shaded Side) — Shady Pines Studio (rows 5..9)
+#   Col  11     : West Sidewalk (SHADED)
+#   Cols 12..13 : Maple Avenue (Col 12 = Southbound, Col 13 = Northbound)
+#   Col  14     : East Sidewalk (SUNNY)
+#   Cols 15..19 : East blocks (Sunny Side) — Maple Dispatch Lobby (rows 33..37)
+#   Cols 20..25 : East scenic buffer & continuing cross-streets
+#
+#   3 East-West Cross-Streets:
+#     - Elm St   (rows 11..12)
+#     - Birch St (rows 20..21)
+#     - Cedar St (rows 29..30)
+# ==============================================================================
+PROJECTION: orthographic
+BIOME: maple-avenue
+
+^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 --- =rd =rd --- ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1
+... ^t1 ... *fl ... ^t1 ... ^t1 ... *fl ... --- =rd =rd --- ... *fl ... ^t1 ... ^t1 ... *fl ... ^t1 ...
+^t1 ... |h1 |h1 |h1 #h1 ... ... ^t1 ... ^t1 --- =rd =rd --- ^t1 ... ^t1 ... ... |h1 |h1 |h1 #h1 ... ^t1
+... ^t1 #h1 #h1 #h1 #h1 ... *b1 ... ^t1 ... --- =rd =rd --- ... ^t1 ... *b1 ... #h1 #h1 #h1 #h1 ^t1 ...
+^t1 ... ^t1 ... ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 #cn =bz =bz #cn ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ... ^t1 ... ^t1 ...
+... ^t1 ... *fl ... ^t1 |o1 |o1 |o1 |o1 #o1 --- =rd =rd --- ^t1 *fl ... ^t1 ... ... ^t1 ... *fl ... ^t1
+^t1 ... |h1 |h1 #h1 ... |o1 _o1 _o1 _o1 #o1 --- =rd =rd --- |h1 |h1 |h1 |h1 #h1 ... |h1 |h1 #h1 ... ^t1
+... ^t1 |h1 _h1 #h1 ... |o1 _o1 _o1 _o1 +o1 --- =rd =rd --- |h1 _h1 _h1 _h1 #h1 ... |h1 _h1 #h1 ^t1 ...
+^t1 ... #h1 #h1 #h1 ... |o1 _o1 _o1 _o1 #o1 --- =rd =rd --- #h1 #h1 #h1 #h1 #h1 ... #h1 #h1 #h1 ... ^t1
+... ^t1 ... ^t1 ... ^t1 #o1 #o1 #o1 #o1 #o1 --- =rd =rd --- ... *b1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ...
+--- --- --- --- --- --- --- --- --- #cn --- --- =ce =ce --- --- #cn --- --- --- --- --- --- --- --- ---
+=rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =cw =cw =in =in =cw =cw =bz =rd =rd =rd =rd =rd =rd =rd =rd =rd
+=rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =cw =cw =in =in =cw =cw =bz =rd =rd =rd =rd =rd =rd =rd =rd =rd
+--- --- --- --- --- --- --- --- --- #cn --- --- =ce =ce --- --- #cn --- --- --- --- --- --- --- --- ---
+^t1 ... ^t1 ... *fl ^t1 ^t1 ... *fl ^t1 ... --- =rd =rd --- ... ^t1 *fl ... ^t1 ^t1 *fl ... ^t1 ... ^t1
+... ^t1 |h1 |h1 #h1 ... |h1 |h1 |h1 |h1 #h1 --- =rd =rd --- |h1 |h1 |h1 |h1 #h1 ... |h1 |h1 #h1 ^t1 ...
+^t1 ... |h1 _h1 #h1 ... |h1 _h1 _h1 _h1 #h1 --- =rd =rd --- |h1 _h1 _h1 _h1 #h1 ... |h1 _h1 #h1 ... ^t1
+... ^t1 #h1 #h1 #h1 ... #h1 #h1 #h1 #h1 #h1 --- =rd =rd --- #h1 #h1 #h1 #h1 #h1 ... #h1 #h1 #h1 ^t1 ...
+^t1 ... ... ^t1 ... ^t1 ... *b1 ... ^t1 ... --- =rd =rd --- ... ^t1 ... *b1 ... ^t1 ... ^t1 ... ... ^t1
+--- --- --- --- --- --- --- --- --- #cn --- --- =ce =ce --- --- #cn --- --- --- --- --- --- --- --- ---
+=rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =cw =cw =in =in =cw =cw =bz =rd =rd =rd =rd =rd =rd =rd =rd =rd
+=rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =cw =cw =in =in =cw =cw =bz =rd =rd =rd =rd =rd =rd =rd =rd =rd
+--- --- --- --- --- --- --- --- --- #cn --- --- =ce =ce --- --- #cn --- --- --- --- --- --- --- --- ---
+^t1 ... *fl ^t1 ... ^t1 ^t1 *fl ... ^t1 ... --- =rd =rd --- ^t1 ... *fl ... ^t1 ^t1 ... ^t1 *fl ... ^t1
+... ^t1 |h1 |h1 #h1 ... |h1 |h1 |h1 |h1 #h1 --- =rd =rd --- |h1 |h1 |h1 |h1 #h1 ... |h1 |h1 #h1 ^t1 ...
+^t1 ... |h1 _h1 #h1 ... |h1 _h1 _h1 _h1 #h1 --- =rd =rd --- |h1 _h1 _h1 _h1 #h1 ... |h1 _h1 #h1 ... ^t1
+... ^t1 #h1 #h1 #h1 ... #h1 #h1 #h1 #h1 #h1 --- =rd =rd --- #h1 #h1 #h1 #h1 #h1 ... #h1 #h1 #h1 ^t1 ...
+^t1 ... ^t1 ... *b1 ^t1 ... ^t1 *b1 ... ... --- =rd =rd --- ... *b1 ^t1 ... ... ^t1 *b1 ... ^t1 ... ^t1
+--- --- --- --- --- --- --- --- --- #cn --- --- =ce =ce --- --- #cn --- --- --- --- --- --- --- --- ---
+=rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =cw =cw =in =in =cw =cw =bz =rd =rd =rd =rd =rd =rd =rd =rd =rd
+=rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =cw =cw =in =in =cw =cw =bz =rd =rd =rd =rd =rd =rd =rd =rd =rd
+--- --- --- --- --- --- --- --- --- #cn --- --- =ce =ce --- --- #cn --- --- --- --- --- --- --- --- ---
+^t1 ... ^t1 *fl ... ^t1 ^t1 ... *fl ... ^t1 --- =rd =rd --- ... ^t1 *fl ... ^t1 ^t1 ... *fl ^t1 ... ^t1
+... ^t1 ... ^t1 ... ^t1 ... ^t1 ... *b1 ... --- =rd =rd --- |d1 |d1 |d1 |d1 #d1 ... ^t1 ... ^t1 ^t1 ...
+^t1 ... *fl ... ^t1 ... ... ... *fl ... ^t1 --- =rd =rd --- |d1 _d1 _d1 _d1 #d1 ... |h1 |h1 #h1 ... ^t1
+... ^t1 ... ^t1 ... ^t1 ^t1 ... ... ^t1 ... --- =rd =rd --- +d1 _d1 _d1 _d1 #d1 ... |h1 _h1 #h1 ^t1 ...
+^t1 ... ^t1 ... *b1 ... ... *b1 ^t1 ... ... --- =rd =rd --- |d1 _d1 _d1 _d1 #d1 ... #h1 #h1 #h1 ... ^t1
+... ^t1 ... *fl ... ^t1 ^t1 ... ... *fl ^t1 --- =rd =rd --- #d1 #d1 #d1 #d1 #d1 ... ^t1 ... *fl ^t1 ...
+^t1 ... ^t1 ... ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 #cn =bz =bz #cn ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ... ^t1 ... ^t1 ...
+... ^t1 ... *fl ... ^t1 ... ^t1 ... ... ... --- =rd =rd --- ... ^t1 ... ^t1 ... ^t1 ... *fl ... ^t1 ...
+^t1 ... |h1 |h1 #h1 ... ^t1 ... ^t1 ... ^t1 --- =rd =rd --- ^t1 ... ^t1 ... ^t1 ... |h1 |h1 #h1 ... ^t1
+... ^t1 #h1 #h1 #h1 ... ... ^t1 ... *b1 ... --- =rd =rd --- ... *b1 ... ^t1 ... ... #h1 #h1 #h1 ^t1 ...
+^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 --- =rd =rd --- ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1
+... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... --- =rd =rd --- ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ...

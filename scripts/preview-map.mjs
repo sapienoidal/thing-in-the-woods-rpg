@@ -5,16 +5,25 @@ import path from 'node:path';
 // Parse command line arguments
 const args = process.argv.slice(2);
 let filePath = null;
+let gameId = null;
 let isCutaway = false;
-let isFlat = false;
+let forcedProjection = null; // 'flat' | 'iso' | null (auto-detect from file)
+let listSegments = false;
 let useColor = process.stdout.isTTY;
 
-for (const arg of args) {
+for (let i = 0; i < args.length; i++) {
+  const arg = args[i];
   if (arg === '--cutaway') isCutaway = true;
-  else if (arg === '--flat') isFlat = true;
+  else if (arg === '--flat' || arg === '--2d' || arg === '--ortho') forcedProjection = 'flat';
+  else if (arg === '--iso' || arg === '--isometric') forcedProjection = 'iso';
   else if (arg === '--no-color') useColor = false;
   else if (arg === '--color') useColor = true;
-  else if (arg === '--help' || arg === '-h') {
+  else if (arg === '--list') listSegments = true;
+  else if (arg === '--game' && args[i + 1]) {
+    gameId = args[++i];
+  } else if (arg.startsWith('--game=')) {
+    gameId = arg.slice('--game='.length);
+  } else if (arg === '--help' || arg === '-h') {
     printHelp();
     process.exit(0);
   } else if (!arg.startsWith('-') && !filePath) {
@@ -22,36 +31,77 @@ for (const arg of args) {
   }
 }
 
+function discoverAllSegments() {
+  const gamesRoot = path.join(process.cwd(), 'src', 'games');
+  const results = [];
+  if (!fs.existsSync(gamesRoot)) return results;
+
+  for (const gameDir of fs.readdirSync(gamesRoot)) {
+    const segDir = path.join(gamesRoot, gameDir, 'data', 'segments');
+    if (!fs.existsSync(segDir) || !fs.statSync(segDir).isDirectory()) continue;
+    for (const file of fs.readdirSync(segDir)) {
+      if (file.endsWith('.segment.txt')) {
+        results.push({
+          game: gameDir,
+          name: file,
+          fullPath: path.join(segDir, file)
+        });
+      }
+    }
+  }
+  return results;
+}
+
+if (listSegments) {
+  const found = discoverAllSegments();
+  console.log('\nAvailable Hosted Game Segments:\n');
+  for (const seg of found) {
+    const rel = path.relative(process.cwd(), seg.fullPath);
+    console.log(`  [${seg.game}] ${rel}`);
+  }
+  console.log('');
+  process.exit(0);
+}
+
 if (!filePath) {
-  // Default to sample segment if present
-  const defaultPath = path.join(process.cwd(), 'data', 'segments', 'sample_house.segment.txt');
-  if (fs.existsSync(defaultPath)) {
-    filePath = defaultPath;
+  const all = discoverAllSegments();
+  const filtered = gameId ? all.filter(s => s.game === gameId) : all;
+  if (filtered.length > 0) {
+    const preferred = filtered.find(s => s.name.includes('sample_house')) || filtered[0];
+    filePath = preferred.fullPath;
   } else {
     printHelp();
     process.exit(1);
+  }
+} else if (!fs.existsSync(path.resolve(filePath)) && gameId) {
+  const candidate = path.join(process.cwd(), 'src', 'games', gameId, 'data', 'segments', filePath);
+  if (fs.existsSync(candidate)) {
+    filePath = candidate;
   }
 }
 
 function printHelp() {
   console.log(`
-Text-Based Isometric Map Visualizer
+Multi-Game Text-Based Map Visualizer (Isometric & 2D Orthographic)
 
 Usage:
   npm run preview:map [-- <options>] [<path/to/segment.txt>]
   node scripts/preview-map.mjs [<options>] [<path/to/segment.txt>]
 
 Options:
-  --cutaway     Toggle facade cutaway mode (hides '#' exterior walls to reveal '_' interior)
-  --flat        Display as flat 2D array instead of isometric projection
-  --no-color    Disable ANSI color output
-  --color       Force ANSI color output
-  -h, --help    Show this help message
+  --list           List all segment files across hosted games
+  --game <id>      Filter or resolve segment filename inside src/games/<id>/data/segments/
+  --cutaway        Toggle facade cutaway mode (hides '#' exterior walls/roofs to reveal '_' interior)
+  --2d, --flat     Force flat 2D orthographic grid rendering
+  --iso            Force diamond isometric projection
+  --no-color       Disable ANSI color output
+  --color          Force ANSI color output
+  -h, --help       Show this help message
 
 Examples:
-  npm run preview:map data/segments/sample_house.segment.txt
-  npm run preview:map -- --cutaway data/segments/sample_house.segment.txt
-  npm run preview:map -- --flat
+  npm run preview:map -- --list
+  npm run preview:map src/games/thing-in-the-woods/data/segments/sample_house.segment.txt
+  npm run preview:map -- --cutaway src/games/sunken-keep/data/segments/keep_courtyard.segment.txt
 `);
 }
 
@@ -69,52 +119,38 @@ const ANSI = {
   white: '\x1b[37m',
   brightWhite: '\x1b[97m',
   gray: '\x1b[90m',
-  bgRed: '\x1b[41m',
+  bgRed: '\x1b[41m'
 };
 
-function colorToken(token) {
-  if (!useColor) return token;
+function colorToken(token, padWidth = 0) {
+  const display = padWidth > 0 ? token.padEnd(padWidth, ' ') : token;
+  if (!useColor) return display;
   const prefix = token[0];
 
-  // Cutaway ghosting
   if (isCutaway && prefix === '#') {
-    return `${ANSI.dim} · ${ANSI.reset}`;
+    const ghost = ' · '.padEnd(Math.max(3, padWidth), ' ');
+    return `${ANSI.dim}${ghost}${ANSI.reset}`;
   }
 
   switch (prefix) {
-    case '|': // Interior back wall
-      return `${ANSI.cyan}${ANSI.bold}${token}${ANSI.reset}`;
-    case '#': // Exterior front facade
-      return `${ANSI.brightWhite}${ANSI.bold}${token}${ANSI.reset}`;
-    case '_': // Interior floor
-      return `${ANSI.yellow}${token}${ANSI.reset}`;
-    case '+': // Doorway
-      return `${ANSI.green}${ANSI.bold}${token}${ANSI.reset}`;
-    case '-': // Outdoor path / road
-      return `${ANSI.gray}${token}${ANSI.reset}`;
-    case '~': // Water
-      return `${ANSI.blue}${token}${ANSI.reset}`;
-    case '.': // Natural ground
-      return `${ANSI.dim}${ANSI.green}${token}${ANSI.reset}`;
-    case '^': // Tree / foliage
-      return `${ANSI.green}${token}${ANSI.reset}`;
-    case 'X': // Large impassable
-    case 'x': // Small impassable
-      return `${ANSI.red}${token}${ANSI.reset}`;
-    case '*': // Interactive prop
-      return `${ANSI.magenta}${ANSI.bold}${token}${ANSI.reset}`;
-    case '@': // Player spawn
-      return `${ANSI.brightWhite}${ANSI.bgRed}${token}${ANSI.reset}`;
-    case 'E': // Enemy spawn
-      return `${ANSI.red}${ANSI.bold}${token}${ANSI.reset}`;
-    case 'N': // NPC spawn
-      return `${ANSI.cyan}${token}${ANSI.reset}`;
-    default:
-      return token;
+    case '|': return `${ANSI.cyan}${ANSI.bold}${display}${ANSI.reset}`;
+    case '#': return `${ANSI.brightWhite}${ANSI.bold}${display}${ANSI.reset}`;
+    case '_': return `${ANSI.yellow}${display}${ANSI.reset}`;
+    case '+': return `${ANSI.green}${ANSI.bold}${display}${ANSI.reset}`;
+    case '-': return `${ANSI.gray}${display}${ANSI.reset}`;
+    case '~': return `${ANSI.blue}${display}${ANSI.reset}`;
+    case '.': return `${ANSI.dim}${ANSI.green}${display}${ANSI.reset}`;
+    case '^': return `${ANSI.green}${display}${ANSI.reset}`;
+    case 'X':
+    case 'x': return `${ANSI.red}${display}${ANSI.reset}`;
+    case '*': return `${ANSI.magenta}${ANSI.bold}${display}${ANSI.reset}`;
+    case '@': return `${ANSI.brightWhite}${ANSI.bgRed}${display}${ANSI.reset}`;
+    case 'E': return `${ANSI.red}${ANSI.bold}${display}${ANSI.reset}`;
+    case 'N': return `${ANSI.cyan}${display}${ANSI.reset}`;
+    default: return display;
   }
 }
 
-// Read and parse file
 const resolvedPath = path.resolve(filePath);
 if (!fs.existsSync(resolvedPath)) {
   console.error(`Error: File not found: ${resolvedPath}`);
@@ -124,13 +160,38 @@ if (!fs.existsSync(resolvedPath)) {
 const rawContent = fs.readFileSync(resolvedPath, 'utf8');
 const lines = rawContent.split(/\r?\n/);
 
+let declaredProjection = 'iso';
+let declaredBiome = null;
 const grid = [];
+
 for (const line of lines) {
   const trimmed = line.trim();
-  // Skip comments, empty lines, and header directives
-  if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith('//') || /^(?:BIOME|DEFAULT)/i.test(trimmed)) {
+  if (!trimmed) continue;
+
+  const projMatch = trimmed.match(/^(?:#\s*)?PROJECTION:\s*(isometric|orthographic|2d|flat)/i);
+  if (projMatch) {
+    declaredProjection = projMatch[1].toLowerCase() === 'isometric' ? 'iso' : 'flat';
     continue;
   }
+
+  const biomeMatch = trimmed.match(/^(?:#\s*)?BIOME:\s*([a-zA-Z0-9_-]+)/i);
+  if (biomeMatch) {
+    declaredBiome = biomeMatch[1].trim();
+    continue;
+  }
+
+  if (trimmed.startsWith('//') || /^DEFAULT/i.test(trimmed)) {
+    continue;
+  }
+
+  if (trimmed.startsWith('#')) {
+    const firstToken = trimmed.split(/\s+/)[0];
+    const isSemanticToken = /^#[a-zA-Z0-9]{1,2}$/.test(firstToken);
+    if (!isSemanticToken) {
+      continue;
+    }
+  }
+
   const tokens = trimmed.split(/\s+/);
   if (tokens.length > 0) {
     grid.push(tokens);
@@ -142,58 +203,54 @@ if (grid.length === 0) {
   process.exit(1);
 }
 
+const isFlat = forcedProjection ? forcedProjection === 'flat' : declaredProjection === 'flat';
 const height = grid.length;
 const width = Math.max(...grid.map(row => row.length));
 
-// Pad rows to uniform width
 for (let y = 0; y < height; y++) {
   while (grid[y].length < width) {
     grid[y].push('...');
   }
 }
 
-// Gather stats
-const stats = {
-  buildings: new Set(),
-  doors: 0,
-  spawns: 0,
-};
-
+const stats = { buildings: new Set(), doors: 0, spawns: 0 };
+const familyRoles = new Map();
 for (let y = 0; y < height; y++) {
   for (let x = 0; x < width; x++) {
     const t = grid[y][x];
     if (['|', '#', '_', '+'].includes(t[0])) {
-      stats.buildings.add(t.slice(1));
+      const fam = t.slice(1);
+      if (!familyRoles.has(fam)) familyRoles.set(fam, new Set());
+      familyRoles.get(fam).add(t[0]);
     }
     if (t[0] === '+') stats.doors++;
     if (['@', 'E', 'N'].includes(t[0])) stats.spawns++;
   }
 }
+for (const [fam, roles] of familyRoles.entries()) {
+  if (roles.has('|') || roles.has('_') || roles.has('+')) {
+    stats.buildings.add(fam);
+  }
+}
 
-console.log(`\n${ANSI.bold}=== Isometric Board Visualizer ===${ANSI.reset}`);
-console.log(`File: ${path.basename(resolvedPath)} (${width}x${height} grid)`);
-if (isCutaway) console.log(`${ANSI.yellow}[Mode: CUTAWAY (--cutaway active)]${ANSI.reset}`);
-if (isFlat) console.log(`${ANSI.cyan}[Mode: FLAT 2D ARRAY (--flat active)]${ANSI.reset}`);
+console.log(`\n${ANSI.bold}=== Multi-Game Board Visualizer ===${ANSI.reset}`);
+console.log(`File: ${path.relative(process.cwd(), resolvedPath)} (${width}x${height} grid)${declaredBiome ? ` | Biome: ${declaredBiome}` : ''}`);
+console.log(`Projection: ${isFlat ? 'Orthographic 2D Grid' : 'Isometric 2:1 Diamond'}${isCutaway ? ' | CUTAWAY ACTIVE' : ''}`);
 console.log('');
 
 if (isFlat) {
-  // Render flat 2D array
+  const cellWidth = Math.max(3, ...grid.flat().map(t => t.length));
   for (let y = 0; y < height; y++) {
-    const line = grid[y].map(colorToken).join(' ');
+    const line = grid[y].map(t => colorToken(t, cellWidth)).join(' ');
     console.log(`[${String(y).padStart(2, '0')}] ${line}`);
   }
 } else {
-  // Render Isometric Diamond Projection
-  // Math: depth row v = x + y, screen column = baseIndent + (x - y) * 2
-  // Even rows have '>' at col 0, odd rows have ' ' at col 0
   const baseIndent = 2 * height;
-
   for (let v = 0; v <= width + height - 2; v++) {
     const isEven = v % 2 === 0;
     let line = isEven ? `${useColor ? ANSI.gray : ''}>${useColor ? ANSI.reset : ''}` : ' ';
     let curCol = 1;
 
-    // Gather and sort cells on row v
     const cells = [];
     for (let x = 0; x < width; x++) {
       const y = v - x;
@@ -215,7 +272,7 @@ if (isFlat) {
   }
 }
 
-console.log(`\n${ANSI.dim}Legend: | back wall (#cyan) | # facade (#white) | _ floor (#yellow) | + door (#green) | - path (#gray) | . ground | X barrier${ANSI.reset}`);
+console.log(`\n${ANSI.dim}Legend: | back wall | # facade/roof | _ floor | + door | - path | . ground | ~ water | * interactive | X barrier${ANSI.reset}`);
 if (stats.buildings.size > 0) {
   console.log(`${ANSI.dim}Buildings detected: ${Array.from(stats.buildings).join(', ')} | Doors: ${stats.doors} | Entities: ${stats.spawns}${ANSI.reset}\n`);
 }

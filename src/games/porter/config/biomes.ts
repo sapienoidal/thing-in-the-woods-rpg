@@ -1,0 +1,84 @@
+import { BiomeRegistry } from '../../../shared/engine';
+import {
+  SHARED_PORTAL_2D,
+  SHARED_STAIRS_DOWN_2D,
+  SHARED_STAIRS_UP_2D
+} from '../../../shared/assets';
+
+export function createPorterBiomes(): BiomeRegistry {
+  const registry = new BiomeRegistry({
+    defaultOrigin: { x: 0.5, y: 0.5 },
+    defaultTargetWidth: 48
+  });
+
+  registry.register({
+    id: 'maple-avenue',
+    name: 'Maple Avenue Neighborhood',
+    tileVisuals: {
+      '...': { frame: 'pt_lawn', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '---': { frame: 'pt_sidewalk', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '=rd': { frame: 'pt_asphalt', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '=in': { frame: 'pt_intersection', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '=cw': { frame: 'pt_crosswalk_ns', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '=ce': { frame: 'pt_crosswalk_ew', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '=bz': { frame: 'pt_zone_asphalt', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '^1':  { frame: 'pt_tree', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '^t1': { frame: 'pt_tree', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*b1': { frame: 'pt_bench', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*fl': { frame: 'pt_flowers', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*tl': { frame: 'pt_signal_post', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*tb': { frame: 'pt_signal_post', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '#cn': { frame: 'pt_cone', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*p1': { frame: SHARED_PORTAL_2D, origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*pu': { frame: SHARED_STAIRS_UP_2D, origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*pd': { frame: SHARED_STAIRS_DOWN_2D, origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      'XXX': { frame: 'pt_tree', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 }
+    },
+    buildingVisuals: {
+      // Origination Building: Sunlit Maple Dispatch Lobby (warm terracotta roof)
+      d1: {
+        family: 'd1',
+        renderMode: 'modular',
+        floorFrame: 'pt_lobby_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_brick_wall',
+        roofFrame: 'pt_roof_terracotta',
+        facadeFrame: 'pt_roof_terracotta_edge',
+        doorFrame: 'pt_glass_door'
+      },
+      // Destination Building: Shady Pines Studio (cool slate-teal roof)
+      o1: {
+        family: 'o1',
+        renderMode: 'modular',
+        floorFrame: 'pt_studio_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_slate_wall',
+        roofFrame: 'pt_roof_slate',
+        facadeFrame: 'pt_roof_slate_edge',
+        doorFrame: 'pt_glass_door'
+      },
+      // Neighboring Brownstones / Shops
+      h1: {
+        family: 'h1',
+        renderMode: 'modular',
+        floorFrame: 'pt_lobby_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_brick_wall',
+        roofFrame: 'pt_roof_brownstone',
+        facadeFrame: 'pt_roof_brownstone_edge',
+        doorFrame: 'pt_glass_door'
+      }
+    },
+    proceduralFill: {
+      passableGround: [{ frame: 'pt_lawn', weight: 1.0 }],
+      barriers: [{ frame: 'pt_tree', weight: 0.7 }]
+    },
+    backdropOptions: {
+      nearBarrierDensity: 0.35,
+      farBarrierDensity: 0.65
+    }
+  });
+
+  registry.setFallbackBiome('maple-avenue');
+  return registry;
+}
