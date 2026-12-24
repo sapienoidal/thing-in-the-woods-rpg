@@ -141,9 +141,9 @@ export function getPorterTemplate(): string {
 
     <footer class="pt-footer">
       <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Smooth Run</span>
+      <span><kbd>Click</kbd> / <kbd>Tap Tile</kbd> Navigate (Tap Self to Stop)</span>
       <span><kbd>Space</kbd> / <kbd>E</kbd> Talk / Pick Up</span>
       <span><kbd>R</kbd> Restart Day Loop</span>
-      <span>Tip: Cross East → West once at a red light to reach the Shaded West Side!</span>
     </footer>
   </div>
   `;

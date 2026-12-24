@@ -141,6 +141,9 @@ export class PorterGameScene extends Phaser.Scene {
   private isRetreating: boolean = false;
   private invulnUntilMs: number = 0;
   private lastGridCell = { x: -1, y: -1 };
+  private moveWaypoints: Array<{ x: number; y: number }> = [];
+  private moveTargetCell: { gx: number; gy: number } | null = null;
+  private stuckTimerSec: number = 0;
 
   // Delivery & Groundhog Day run state
   private dayLoop: number = 1;
@@ -268,8 +271,135 @@ export class PorterGameScene extends Phaser.Scene {
     });
     this.keys.R.on('down', () => this.restartDay(true));
 
+    // Click / Tap-to-move (BFS pathfinding around solid obstacles, without avoiding streets/traffic)
+    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      if (pointer.rightButtonDown()) return;
+      this.setNavigationTarget(pointer, true);
+    });
+    this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      if (!pointer.isDown || pointer.rightButtonDown()) return;
+      this.setNavigationTarget(pointer, false);
+    });
+
     // Start Day Loop #1
     this.restartDay(false);
+  }
+
+  private clearNavigationPath() {
+    this.moveWaypoints = [];
+    this.moveTargetCell = null;
+    this.stuckTimerSec = 0;
+  }
+
+  private resolveClickableTile(worldX: number, worldY: number): { gx: number; gy: number } | null {
+    const rawGrid = this.map.screenToGrid(worldX, worldY);
+    const gx = Phaser.Math.Clamp(rawGrid.x, 0, this.scenario.mapCols - 1);
+    const gy = Phaser.Math.Clamp(rawGrid.y, 0, this.scenario.mapRows - 1);
+
+    if (this.map.isWalkable(gx, gy)) {
+      return { gx, gy };
+    }
+
+    // Touch forgiveness: if a tap clips a wall/tree edge, snap to the nearest walkable neighbor within 1 tile
+    let best: { gx: number; gy: number; dist: number } | null = null;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (dx === 0 && dy === 0) continue;
+        const nx = gx + dx;
+        const ny = gy + dy;
+        if (nx < 0 || nx >= this.scenario.mapCols || ny < 0 || ny >= this.scenario.mapRows) continue;
+        if (!this.map.isWalkable(nx, ny)) continue;
+        const center = this.map.gridToScreen(nx, ny);
+        const dist = Phaser.Math.Distance.Between(worldX, worldY, center.x, center.y);
+        if (!best || dist < best.dist) {
+          best = { gx: nx, gy: ny, dist };
+        }
+      }
+    }
+    return best ? { gx: best.gx, gy: best.gy } : null;
+  }
+
+  private hasClearWalkableLine(ax: number, ay: number, bx: number, by: number): boolean {
+    const dist = Math.hypot(bx - ax, by - ay);
+    const steps = Math.max(1, Math.ceil(dist / 8));
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      if (!this.canOccupyPixelPos(ax + (bx - ax) * t, ay + (by - ay) * t)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private smoothWaypoints(rawPoints: Array<{ x: number; y: number }>): Array<{ x: number; y: number }> {
+    if (rawPoints.length <= 2) {
+      return rawPoints.slice(1);
+    }
+    const smoothed: Array<{ x: number; y: number }> = [];
+    let anchor = 0;
+    while (anchor < rawPoints.length - 1) {
+      let nextIdx = anchor + 1;
+      for (let j = rawPoints.length - 1; j > anchor + 1; j--) {
+        if (
+          this.hasClearWalkableLine(
+            rawPoints[anchor].x,
+            rawPoints[anchor].y,
+            rawPoints[j].x,
+            rawPoints[j].y
+          )
+        ) {
+          nextIdx = j;
+          break;
+        }
+      }
+      smoothed.push(rawPoints[nextIdx]);
+      anchor = nextIdx;
+    }
+    return smoothed;
+  }
+
+  private setNavigationTarget(pointer: Phaser.Input.Pointer, allowTapSelfToStop: boolean) {
+    if (this.isDialogueOpen || this.isRetreating || this.phase === 'delivered' || this.phase === 'failed') {
+      return;
+    }
+
+    const dest = this.resolveClickableTile(pointer.worldX, pointer.worldY);
+    if (!dest) return;
+
+    const targetScreen = this.map.gridToScreen(dest.gx, dest.gy);
+
+    // Tapping the tile you are currently standing on stops movement (handy for resting / waiting at lights on mobile)
+    if (allowTapSelfToStop && Phaser.Math.Distance.Between(this.playerX, this.playerY, targetScreen.x, targetScreen.y) < 16) {
+      this.clearNavigationPath();
+      return;
+    }
+
+    // When dragging, avoid recomputing BFS while still hovering the same tile
+    if (
+      !allowTapSelfToStop &&
+      this.moveTargetCell &&
+      this.moveTargetCell.gx === dest.gx &&
+      this.moveTargetCell.gy === dest.gy
+    ) {
+      return;
+    }
+
+    const startGrid = this.map.screenToGrid(this.playerX, this.playerY);
+    // BFS treats all walkable tiles equally (including roadways, intersections, and red-light crosswalks)
+    const gridPath = this.map.findPath(startGrid.x, startGrid.y, dest.gx, dest.gy);
+    if (!gridPath) return;
+
+    const rawPoints: Array<{ x: number; y: number }> = [
+      { x: this.playerX, y: this.playerY },
+      ...gridPath.map(p => this.map.gridToScreen(p.x, p.y))
+    ];
+    if (rawPoints.length === 1) {
+      rawPoints.push({ x: targetScreen.x, y: targetScreen.y });
+    }
+
+    this.moveWaypoints = this.smoothWaypoints(rawPoints);
+    this.moveTargetCell = { gx: dest.gx, gy: dest.gy };
+    this.stuckTimerSec = 0;
   }
 
   public setWeather(mode: WeatherMode) {
@@ -310,6 +440,7 @@ export class PorterGameScene extends Phaser.Scene {
     this.activeViolation = 'none';
     this.isRetreating = false;
     this.invulnUntilMs = 0;
+    this.clearNavigationPath();
     this.parcelBadge.setVisible(false);
 
     const spawn = this.map.getPlayerSpawn() ?? { x: 17, y: 36 };
@@ -341,6 +472,7 @@ export class PorterGameScene extends Phaser.Scene {
 
   private openPickupDialogue() {
     this.isDialogueOpen = true;
+    this.clearNavigationPath();
     const npc = this.scenario.originNpc;
     this.hud?.onDialogue?.({
       speaker: npc.name,
@@ -382,7 +514,7 @@ export class PorterGameScene extends Phaser.Scene {
       this.elapsedSec += deltaSec;
     }
 
-    // 3. Smooth continuous player movement constrained to the 2D grid
+    // 3. Smooth continuous player movement (keyboard or pathfound click/tap waypoints)
     let isMoving = false;
     if (!this.isRetreating && !this.isDialogueOpen && this.phase !== 'delivered' && this.phase !== 'failed') {
       let ix = 0;
@@ -392,20 +524,22 @@ export class PorterGameScene extends Phaser.Scene {
       if (this.cursors.up.isDown || this.keys.W.isDown) iy -= 1;
       if (this.cursors.down.isDown || this.keys.S.isDown) iy += 1;
 
-      if (ix !== 0 || iy !== 0) {
+      const usingKeyboard = ix !== 0 || iy !== 0;
+      if (usingKeyboard) {
+        this.clearNavigationPath();
+      }
+
+      // Speed scales smoothly with stamina (fatigue slows jog noticeably) + friendly dog-walker personal space
+      const staminaFactor = 0.48 + 0.52 * (this.stamina / 100);
+      const crowdFactor = this.pedestrians.getCrowdSpeedFactor(this.playerX, this.playerY);
+      const speed = 162 * staminaFactor * crowdFactor;
+
+      if (usingKeyboard) {
         const len = Math.hypot(ix, iy);
-        ix /= len;
-        iy /= len;
-
-        // Speed scales smoothly with stamina (fatigue slows jog noticeably) + friendly dog-walker personal space
-        const staminaFactor = 0.48 + 0.52 * (this.stamina / 100);
-        const crowdFactor = this.pedestrians.getCrowdSpeedFactor(this.playerX, this.playerY);
-        const speed = 162 * staminaFactor * crowdFactor;
-
         const prevX = this.playerX;
         const prevY = this.playerY;
-        const nextX = this.playerX + ix * speed * deltaSec;
-        const nextY = this.playerY + iy * speed * deltaSec;
+        const nextX = this.playerX + (ix / len) * speed * deltaSec;
+        const nextY = this.playerY + (iy / len) * speed * deltaSec;
 
         if (this.canOccupyPixelPos(nextX, this.playerY)) {
           this.playerX = nextX;
@@ -415,7 +549,55 @@ export class PorterGameScene extends Phaser.Scene {
         }
 
         isMoving = Math.hypot(this.playerX - prevX, this.playerY - prevY) > 0.1;
+      } else if (this.moveWaypoints.length > 0) {
+        const prevX = this.playerX;
+        const prevY = this.playerY;
+        let remainingStep = speed * deltaSec;
 
+        while (remainingStep > 0 && this.moveWaypoints.length > 0) {
+          const wp = this.moveWaypoints[0];
+          const dx = wp.x - this.playerX;
+          const dy = wp.y - this.playerY;
+          const dist = Math.hypot(dx, dy);
+
+          if (dist <= Math.max(3, remainingStep)) {
+            if (this.canOccupyPixelPos(wp.x, this.playerY)) {
+              this.playerX = wp.x;
+            }
+            if (this.canOccupyPixelPos(this.playerX, wp.y)) {
+              this.playerY = wp.y;
+            }
+            remainingStep -= dist;
+            this.moveWaypoints.shift();
+          } else {
+            const nextX = this.playerX + (dx / dist) * remainingStep;
+            const nextY = this.playerY + (dy / dist) * remainingStep;
+            if (this.canOccupyPixelPos(nextX, this.playerY)) {
+              this.playerX = nextX;
+            }
+            if (this.canOccupyPixelPos(this.playerX, nextY)) {
+              this.playerY = nextY;
+            }
+            remainingStep = 0;
+          }
+        }
+
+        const movedDist = Math.hypot(this.playerX - prevX, this.playerY - prevY);
+        isMoving = movedDist > 0.1;
+
+        if (this.moveWaypoints.length === 0) {
+          this.clearNavigationPath();
+        } else if (movedDist < 0.1) {
+          this.stuckTimerSec += deltaSec;
+          if (this.stuckTimerSec >= 0.15) {
+            this.clearNavigationPath();
+          }
+        } else {
+          this.stuckTimerSec = 0;
+        }
+      }
+
+      if (isMoving) {
         this.playerSprite.setPosition(this.playerX, this.playerY);
         this.parcelBadge.setPosition(this.playerX + 10, this.playerY + 4);
       }
@@ -564,6 +746,7 @@ export class PorterGameScene extends Phaser.Scene {
    */
   private triggerNearMissRetreat(nowMs: number) {
     this.isRetreating = true;
+    this.clearNavigationPath();
     this.invulnUntilMs = nowMs + 1100;
     this.nearMisses += 1;
 
@@ -655,12 +838,14 @@ export class PorterGameScene extends Phaser.Scene {
   } {
     const par = this.scenario.parTimeSec;
     const overParSec = Math.max(0, this.elapsedSec - par);
+    const lateRatio = par > 0 ? overParSec / par : 0;
     const earlyBonus = this.elapsedSec <= par - 3 ? 6 : 0;
 
+    // Lateness weighs heavily on the destination's grade (scaled relative to expected duration)
     const score =
       100 +
       earlyBonus -
-      overParSec * 2.2 -
+      lateRatio * 165 -
       (100 - this.packageCondition) * 0.75 -
       payment.fines * 6;
 
@@ -672,13 +857,13 @@ export class PorterGameScene extends Phaser.Scene {
     ) {
       return { tier: 'excellent', label: 'Excellent', grade: 'S' };
     }
-    if (score >= 70 && payment.total > 0) {
+    if (score >= 74 && lateRatio <= 0.075 && payment.total > 0) {
       return { tier: 'good', label: 'Good', grade: 'A' };
     }
-    if (score >= 48 && payment.total > 0) {
+    if (score >= 50 && lateRatio <= 0.28 && payment.total > 0) {
       return { tier: 'fair', label: 'Fair', grade: 'B' };
     }
-    if (score >= 25 && payment.total > 0) {
+    if (score >= 25 && lateRatio <= 0.5 && payment.total > 0) {
       return { tier: 'poor', label: 'Poor', grade: 'C' };
     }
     return { tier: 'abysmal', label: 'Abysmal', grade: 'F' };
@@ -687,6 +872,7 @@ export class PorterGameScene extends Phaser.Scene {
   private completeDelivery() {
     this.phase = 'delivered';
     this.isDialogueOpen = true;
+    this.clearNavigationPath();
     this.parcelBadge.setVisible(false);
 
     const payment = this.computePaymentBreakdown();
@@ -787,6 +973,7 @@ export class PorterGameScene extends Phaser.Scene {
   private failDelivery() {
     this.phase = 'failed';
     this.isDialogueOpen = true;
+    this.clearNavigationPath();
     this.parcelBadge.setVisible(false);
 
     this.hud?.onLog?.(
@@ -830,6 +1017,51 @@ export class PorterGameScene extends Phaser.Scene {
     if (this.activeViolation !== 'none') {
       this.beaconGraphics.lineStyle(3, 0xf43f5e, 0.9);
       this.beaconGraphics.strokeCircle(this.playerX, this.playerY, 17 * pulse);
+    }
+
+    // Click/tap pathfinding polyline & destination tile marker
+    if (this.moveWaypoints.length > 0) {
+      const poly = [{ x: this.playerX, y: this.playerY }, ...this.moveWaypoints];
+      this.beaconGraphics.lineStyle(2, 0xfbbf24, 0.5);
+      const dashLen = 8;
+      const gapLen = 7;
+
+      for (let i = 0; i < poly.length - 1; i++) {
+        const ax = poly[i].x;
+        const ay = poly[i].y;
+        const bx = poly[i + 1].x;
+        const by = poly[i + 1].y;
+        const dx = bx - ax;
+        const dy = by - ay;
+        const segDist = Math.hypot(dx, dy);
+        if (segDist <= 2) continue;
+
+        const startOffset = i === 0 ? 12 : 0;
+        const endPad = i === poly.length - 2 ? 8 : 0;
+        for (let d = startOffset; d < segDist - endPad; d += dashLen + gapLen) {
+          const x1 = ax + (dx / segDist) * d;
+          const y1 = ay + (dy / segDist) * d;
+          const endD = Math.min(d + dashLen, segDist - endPad);
+          const x2 = ax + (dx / segDist) * endD;
+          const y2 = ay + (dy / segDist) * endD;
+          this.beaconGraphics.lineBetween(x1, y1, x2, y2);
+        }
+
+        // Subtle corner pivot dot for intermediate waypoints
+        if (i > 0) {
+          this.beaconGraphics.fillStyle(0xfbbf24, 0.55);
+          this.beaconGraphics.fillCircle(ax, ay, 3);
+        }
+      }
+
+      const finalWp = this.moveWaypoints[this.moveWaypoints.length - 1];
+      const half = this.tileSize / 2 - 4;
+      this.beaconGraphics.lineStyle(2, 0xfbbf24, 0.78);
+      this.beaconGraphics.strokeRoundedRect(finalWp.x - half, finalWp.y - half, half * 2, half * 2, 6);
+      this.beaconGraphics.fillStyle(0xfbbf24, 0.16);
+      this.beaconGraphics.fillRoundedRect(finalWp.x - half, finalWp.y - half, half * 2, half * 2, 6);
+      this.beaconGraphics.fillStyle(0xfef3c7, 0.9);
+      this.beaconGraphics.fillCircle(finalWp.x, finalWp.y, 3.5 * pulse);
     }
   }
 
