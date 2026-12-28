@@ -35,6 +35,8 @@ export interface PorterFoodCounterConfig {
   npcRole: string;
   npcTexture: string;
   npcPos: { x: number; y: number };
+  /** Walkable spot right in front of the counter where collapsed couriers wake up. */
+  recoveryPos: { x: number; y: number };
   requiredZone?: PorterZoneId;
   menu: PorterDinerMenuItem[];
   minPaidCost: number;
@@ -119,6 +121,7 @@ export const PORTER_FOOD_COUNTERS: Record<PorterFoodCounterId, PorterFoodCounter
     npcRole: 'Cedar Corner Short-Order Cook',
     npcTexture: 'pt_npc_gus',
     npcPos: { x: 7, y: 25 },
+    recoveryPos: { x: 7, y: 26 },
     menu: DINER_MENU,
     minPaidCost: 2.5,
     allowBrokeFallback: true,
@@ -138,6 +141,7 @@ export const PORTER_FOOD_COUNTERS: Record<PorterFoodCounterId, PorterFoodCounter
     npcRole: 'Artisanal Pastry Clerk',
     npcTexture: 'pt_npc_benny',
     npcPos: { x: 23, y: 6 },
+    recoveryPos: { x: 23, y: 7 },
     requiredZone: 'zone_east_elm',
     menu: BAKERY_PASTRY_MENU,
     minPaidCost: 4.0,
@@ -443,7 +447,7 @@ export const PORTER_JOBS: PorterJobConfig[] = [
     requiredZones: [],
     defaultWeather: 'hot',
     parTimeSec: 28,
-    basePay: 8,
+    basePay: 4,
     maxTip: 12,
     packageName: 'Botanical Print Tube (Fragile)',
     packageNote: 'Keep out of traffic—near-misses dent the tube!',
@@ -472,7 +476,7 @@ export const PORTER_JOBS: PorterJobConfig[] = [
     requiredZones: ['zone_east_elm'],
     defaultWeather: 'hot',
     parTimeSec: 18,
-    basePay: 9,
+    basePay: 4.5,
     maxTip: 14,
     packageName: 'Framed Botanical Proof',
     packageNote: 'Cross Maple Ave cleanly at Elm St—East Elm barricades are cleared!',
@@ -501,7 +505,7 @@ export const PORTER_JOBS: PorterJobConfig[] = [
     requiredZones: ['zone_west_birch'],
     defaultWeather: 'cold',
     parTimeSec: 26,
-    basePay: 10,
+    basePay: 5,
     maxTip: 15,
     packageName: 'Winter Orchid Crate',
     packageNote: 'Cold snap! Stay on the sunny East side as long as you can, and watch the broken Birch signal!',
@@ -531,7 +535,7 @@ export const PORTER_JOBS: PorterJobConfig[] = [
     requiredZones: ['zone_east_elm', 'zone_west_birch'],
     defaultWeather: 'mild',
     parTimeSec: 28,
-    basePay: 12,
+    basePay: 6,
     maxTip: 18,
     packageName: 'Warm Croissant Box',
     packageNote: 'Full cross-neighborhood run—from East Elm across Maple Ave and west down Birch!',
@@ -560,7 +564,7 @@ export const PORTER_JOBS: PorterJobConfig[] = [
     requiredZones: ['zone_west_birch'],
     defaultWeather: 'cold',
     parTimeSec: 25,
-    basePay: 10,
+    basePay: 5,
     maxTip: 15,
     packageName: 'Pressed Fern Manifest',
     packageNote: 'Cross back to the sunny East side at Birch St to beat the chill on your run south!',
@@ -598,7 +602,7 @@ export const MAPLE_AVENUE_SCENARIO: PorterScenarioConfig = {
   eastSidewalkCol: 14,
   defaultWeather: 'hot',
   parTimeSec: 28,
-  basePay: 8,
+  basePay: 4,
   maxTip: 12,
   shadedCols: [10, 11],
   sunnyCols: [14, 15],

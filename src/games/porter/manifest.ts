@@ -342,7 +342,7 @@ export const porterGame: GameDefinition = {
         subEl.textContent = !isUnlocked
           ? 'Complete deliveries and follow NPC tips to discover this route.'
           : hasCompletedBefore
-          ? `${job.subtitle} · Expected ${formatTime(job.parTimeSec)} · Base $${job.basePay} + $${job.maxTip} tip`
+          ? `${job.subtitle} · Expected ${formatTime(job.parTimeSec)} · Base ${formatMoney(job.basePay)} + ${formatMoney(job.maxTip)} tip`
           : `Visit ${originLoc.npcName} at ${originLoc.buildingName} in Free Roam to hear full job details.`;
         titleWrap.append(titleEl, subEl);
 
@@ -556,7 +556,7 @@ export const porterGame: GameDefinition = {
           healthBar.classList.toggle('mid', t.health >= 35 && t.health < 70);
         }
         if (healthVal) {
-          healthVal.textContent = t.health < 100 ? `${t.health}% · Eat at Diner` : `${t.health}%`;
+          healthVal.textContent = t.health < 100 ? `${t.health}% · Eat to heal` : `${t.health}%`;
           healthVal.classList.toggle('low', t.health < 35);
           healthVal.classList.toggle('mid', t.health >= 35 && t.health < 70);
         }
@@ -930,7 +930,7 @@ export const porterGame: GameDefinition = {
                 specs.className = 'pt-offer-specs';
                 const specTexts = [
                   `⏱ Est. ${formatTime(offer.job.parTimeSec)}`,
-                  `💵 $${offer.job.basePay} base + up to $${offer.job.maxTip} tip`,
+                  `💵 ${formatMoney(offer.job.basePay)} base + up to ${formatMoney(offer.job.maxTip)} tip`,
                   ...offer.job.hazardTags
                 ];
                 for (const st of specTexts) {

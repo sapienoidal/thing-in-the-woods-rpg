@@ -816,11 +816,6 @@ export class PorterGameScene extends Phaser.Scene {
     this.phase = 'awaiting_pickup';
     this.elapsedSec = 0;
     this.stamina = 100;
-    if (!opts.keepPosition && !opts.preserveHealth) {
-      this.health = 100;
-      this.career.health = 100;
-      this.saveCareerState();
-    }
     this.packageCondition = 100;
     this.avenueCrossings = 0;
     this.nearMisses = 0;
@@ -1539,62 +1534,85 @@ export class PorterGameScene extends Phaser.Scene {
     this.clearNavigationPath();
     this.parcelBadge.setVisible(false);
 
-    // Settle any pending run fines + $5.00 recovery tab against universal bank balance
-    const clinicFee = 5.0;
-    const totalCharge = Math.round((clinicFee + (wasInTransit ? this.trafficFines : 0)) * 100) / 100;
+    // Transport player to the nearest unlocked food vendor (could be Diner or Bakery!)
+    const nearest = this.findNearestUnlockedFoodCounter(Number.POSITIVE_INFINITY);
+    const vendor = PORTER_FOOD_COUNTERS[nearest?.id ?? 'cedar_diner'];
+    const paidItems = vendor.menu.filter(item => !item.brokeFallback).sort((a, b) => a.cost - b.cost);
+    const cheapestItem = paidItems[0] ?? vendor.menu[0];
+
+    // Charge cheapest menu item (+ any pending run citations) and restore ONLY that item's HP & Stamina
+    const itemCost = cheapestItem.cost;
+    const totalCharge = Math.round((itemCost + (wasInTransit ? this.trafficFines : 0)) * 100) / 100;
     this.career.bankBalance = Math.round((this.career.bankBalance - totalCharge) * 100) / 100;
+    this.health = Math.min(100, cheapestItem.healHp);
+    this.stamina = Math.min(100, cheapestItem.restoreStamina);
+    this.career.health = Math.round(this.health);
     this.saveCareerState();
 
+    // Move courier right in front of the nearest food counter
+    const recGrid = vendor.recoveryPos;
+    const screen = this.map.gridToScreen(recGrid.x, recGrid.y);
+    this.playerX = screen.x;
+    this.playerY = screen.y;
+    this.lastSafePos = { ...screen };
+    this.lastGridCell = { x: recGrid.x, y: recGrid.y };
+    this.tweens.killTweensOf(this.playerSprite);
+    this.playerSprite.setPosition(this.playerX, this.playerY);
+    this.cameras.main.centerOn(this.playerX, this.playerY);
+    this.map.updateFrustum(this.cameras.main, recGrid.x, recGrid.y, true);
+    this.map.checkBuildingCutaway(recGrid.x, recGrid.y);
+
+    const hpNow = Math.round(this.health);
     this.hud?.onLog?.(
       cause === 'exhaustion'
-        ? `😮‍💨 Collapsed from exhaustion! Recovery & pending fines cost -$${totalCharge.toFixed(2)} from your Bank.`
-        : `🚑 Knocked out by traffic! First-aid & pending fines cost -$${totalCharge.toFixed(2)} from your Bank.`,
+        ? `😮‍💨 Collapsed from exhaustion! Brought to ${vendor.venueName}, charged -$${itemCost.toFixed(2)} for ${cheapestItem.name} (+${hpNow} HP).`
+        : `🚑 Knocked out by traffic! Brought to ${vendor.venueName}, charged -$${itemCost.toFixed(2)} for ${cheapestItem.name} (+${hpNow} HP).`,
       'danger'
     );
 
     const actions: Array<{ label: string; primary?: boolean; callback: () => void }> = [
       {
-        label: '🍽️ Recover at Cedar Corner Diner (Free Roam)',
-        primary: !wasInTransit,
+        label: `🍽️ Eat More at ${vendor.npcName}'s Counter`,
+        primary: true,
         callback: () => {
-          this.health = 100;
-          this.career.health = 100;
-          this.saveCareerState();
-          const diner = PORTER_LOCATIONS.cedar_diner;
-          const screen = this.map.gridToScreen(diner.spawnPos.x, diner.spawnPos.y);
-          this.playerX = screen.x;
-          this.playerY = screen.y;
-          this.lastSafePos = { ...screen };
-          this.playerSprite.setPosition(this.playerX, this.playerY);
-          this.cameras.main.centerOn(this.playerX, this.playerY);
-          this.map.checkBuildingCutaway(diner.spawnPos.x, diner.spawnPos.y);
-          this.enterFreeRoam();
+          this.phase = 'free_roam';
+          this.openFoodCounterDialog(vendor.id);
         }
+      },
+      {
+        label: `🚶 Step Out (${hpNow}% HP · Free Roam)`,
+        callback: () => this.enterFreeRoam()
       }
     ];
     if (wasInTransit) {
       actions.push({
-        label: '🔁 Retry Delivery (R)',
-        primary: true,
-        callback: () => this.restartDay(true)
+        label: `🔁 Retry Delivery (${hpNow}% HP)`,
+        callback: () => this.restartDay(true, { preserveHealth: true })
       });
     }
 
-    const bodyText =
+    const causeLead =
       cause === 'exhaustion'
         ? wasInTransit
-          ? `Pushing past empty stamina left you collapsed from exhaustion and aborted the ${this.activeJob.packageName} run. $${totalCharge.toFixed(2)} was deducted from your bank balance for recovery and unpaid citations.`
-          : `Pushing past empty stamina left you collapsed on the sidewalk! $${clinicFee.toFixed(2)} was deducted from your bank balance for a quick recovery.`
+          ? `Pushing past empty stamina left you collapsed on the sidewalk and aborted the ${this.activeJob.packageName} run.`
+          : 'Pushing past empty stamina left you collapsed on the sidewalk!'
         : wasInTransit
-        ? `Too many close calls with Maple Avenue traffic left you sidelined and aborted the ${this.activeJob.packageName} run. $${totalCharge.toFixed(2)} was deducted from your bank balance for first aid and unpaid citations.`
-        : `Too many close calls with traffic left you too bruised to keep walking! $${clinicFee.toFixed(2)} was deducted from your bank balance for quick first aid.`;
+        ? `Too many close calls with traffic left you sidelined and aborted the ${this.activeJob.packageName} run.`
+        : 'Too many close calls with traffic left you too bruised to keep walking!';
+
+    const pendingFinesNote =
+      wasInTransit && this.trafficFines > 0
+        ? ` (plus $${this.trafficFines.toFixed(2)} in unpaid citations)`
+        : '';
 
     this.hud?.onDialogue?.({
       speaker: cause === 'exhaustion' ? 'Collapsed from Exhaustion' : 'Bruised & Sidelined',
-      role: `Health 0% · Recovery -$${clinicFee.toFixed(2)}`,
-      text: bodyText,
+      role: `Brought to ${vendor.venueName} · -$${totalCharge.toFixed(2)}`,
+      text: `${causeLead} Passersby helped you over to ${vendor.venueName}, where ${vendor.npcName} served you ${cheapestItem.name} (-$${itemCost.toFixed(2)}${pendingFinesNote}) to get you back on your feet at ${hpNow}% Health. Order more food to recover full strength!`,
       actions
     });
+
+    this.pushTelemetry(true);
   }
 
   private tryInteractWithNPC() {
