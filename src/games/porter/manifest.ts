@@ -1,12 +1,93 @@
 import Phaser from 'phaser';
 import { GameDefinition, GameMountContext, MountedGameHandle } from '../../shared/host';
 import { PorterPreloader } from './scenes/Preloader';
-import { PorterGameScene, PorterTelemetry } from './scenes/GameScene';
+import { PorterBestRecord, PorterGameScene, PorterTelemetry } from './scenes/GameScene';
 import { PORTER_JOBS, PORTER_LOCATIONS, PORTER_ZONES, PorterJobConfig, PorterLocationId } from './config/realms';
 import { WeatherMode } from './systems/WeatherShadeSystem';
 import { PorterMinimapRenderer } from './ui/MinimapRenderer';
 import { getPorterTemplate } from './ui/template';
 import './ui/style.css';
+
+const GRADE_ORDER = ['S', 'A', 'B', 'C', 'F'];
+
+function gradeRank(grade: string): number {
+  const idx = GRADE_ORDER.indexOf(grade);
+  return idx === -1 ? GRADE_ORDER.length : idx;
+}
+
+function computeUniversalRecord(recordsByJob: Record<string, PorterBestRecord>): PorterBestRecord | null {
+  const list = Object.values(recordsByJob);
+  if (list.length === 0) return null;
+
+  let bestTimeSec = Infinity;
+  let worstTimeSec = -Infinity;
+  let hasWorstTime = false;
+  let bestTip = -Infinity;
+  let worstTip = Infinity;
+  let hasWorstTip = false;
+  let bestPayout = -Infinity;
+  let worstPayout = Infinity;
+  let hasBestPayout = false;
+  let hasWorstPayout = false;
+  let bestFines = Infinity;
+  let worstFines = -Infinity;
+  let hasBestFines = false;
+  let hasWorstFines = false;
+  let bestGrade = 'F';
+  let worstGrade = 'S';
+  let hasWorstGrade = false;
+  let runsCompleted = 0;
+
+  for (const r of list) {
+    runsCompleted += r.runsCompleted;
+    if (r.bestTimeSec < bestTimeSec) bestTimeSec = r.bestTimeSec;
+    if (typeof r.worstTimeSec === 'number') {
+      hasWorstTime = true;
+      if (r.worstTimeSec > worstTimeSec) worstTimeSec = r.worstTimeSec;
+    }
+    if (r.bestTip > bestTip) bestTip = r.bestTip;
+    if (typeof r.worstTip === 'number') {
+      hasWorstTip = true;
+      if (r.worstTip < worstTip) worstTip = r.worstTip;
+    }
+    if (typeof r.bestPayout === 'number') {
+      hasBestPayout = true;
+      if (r.bestPayout > bestPayout) bestPayout = r.bestPayout;
+    }
+    if (typeof r.worstPayout === 'number') {
+      hasWorstPayout = true;
+      if (r.worstPayout < worstPayout) worstPayout = r.worstPayout;
+    }
+    if (typeof r.bestFines === 'number') {
+      hasBestFines = true;
+      if (r.bestFines < bestFines) bestFines = r.bestFines;
+    }
+    if (typeof r.worstFines === 'number') {
+      hasWorstFines = true;
+      if (r.worstFines > worstFines) worstFines = r.worstFines;
+    }
+    if (gradeRank(r.bestGrade) < gradeRank(bestGrade)) bestGrade = r.bestGrade;
+    const wg = r.worstGrade ?? r.bestGrade;
+    if (wg) {
+      hasWorstGrade = true;
+      if (gradeRank(wg) > gradeRank(worstGrade)) worstGrade = wg;
+    }
+  }
+
+  return {
+    bestTimeSec,
+    worstTimeSec: hasWorstTime ? worstTimeSec : undefined,
+    bestTip,
+    worstTip: hasWorstTip ? worstTip : undefined,
+    bestPayout: hasBestPayout ? bestPayout : undefined,
+    worstPayout: hasWorstPayout ? worstPayout : undefined,
+    bestFines: hasBestFines ? bestFines : undefined,
+    worstFines: hasWorstFines ? worstFines : undefined,
+    bestGrade,
+    worstGrade: hasWorstGrade ? worstGrade : undefined,
+    runsCompleted
+  };
+}
 
 export const porterGame: GameDefinition = {
   id: 'porter',
@@ -26,6 +107,29 @@ export const porterGame: GameDefinition = {
     const zonesPillEl = rootEl.querySelector('#pt-zones-pill') as HTMLElement | null;
     const jobSubtitleEl = rootEl.querySelector('#pt-job-subtitle') as HTMLElement | null;
     const recordsTitleEl = rootEl.querySelector('#pt-records-title') as HTMLElement | null;
+    const runsLabelEl = rootEl.querySelector('#pt-runs-label') as HTMLElement | null;
+
+    // Top Sidebar Card tabs & panels
+    const topStatusTabBtn = rootEl.querySelector('#pt-top-status-tab') as HTMLButtonElement | null;
+    const topMapTabBtn = rootEl.querySelector('#pt-top-map-tab') as HTMLButtonElement | null;
+    const panelStatus = rootEl.querySelector('#pt-panel-status') as HTMLElement | null;
+    const panelMap = rootEl.querySelector('#pt-panel-map') as HTMLElement | null;
+    const activeKpisEl = rootEl.querySelector('#pt-active-kpis') as HTMLElement | null;
+    const freeroamKpisEl = rootEl.querySelector('#pt-freeroam-kpis') as HTMLElement | null;
+    const statusBankEl = rootEl.querySelector('#pt-status-bank') as HTMLElement | null;
+    const statusZonesEl = rootEl.querySelector('#pt-status-zones') as HTMLElement | null;
+    const statusJobsEl = rootEl.querySelector('#pt-status-jobs') as HTMLElement | null;
+    const parcelBlockEl = rootEl.querySelector('#pt-parcel-block') as HTMLElement | null;
+    const finesRowEl = rootEl.querySelector('#pt-fines-row') as HTMLElement | null;
+    const leadRowEl = rootEl.querySelector('#pt-lead-row') as HTMLElement | null;
+    const trackedLeadEl = rootEl.querySelector('#pt-tracked-lead') as HTMLElement | null;
+
+    // Bottom Sidebar Card tabs & panels
+    const bottomTabBtns = rootEl.querySelectorAll<HTMLButtonElement>('[data-pt-bottom-tab]');
+    const logTabBtn = rootEl.querySelector('#pt-log-tab-btn') as HTMLButtonElement | null;
+    const panelRecords = rootEl.querySelector('#pt-panel-records') as HTMLElement | null;
+    const panelLog = rootEl.querySelector('#pt-panel-log') as HTMLElement | null;
+    const recordsPastRunsBtn = rootEl.querySelector('#pt-records-past-runs') as HTMLButtonElement | null;
 
     const clockEl = rootEl.querySelector('#pt-clock') as HTMLElement | null;
     const tipEl = rootEl.querySelector('#pt-tip') as HTMLElement | null;
@@ -56,8 +160,6 @@ export const porterGame: GameDefinition = {
 
     const minimapCanvas = rootEl.querySelector('#pt-minimap-canvas') as HTMLCanvasElement | null;
     const minimapTitleEl = rootEl.querySelector('#pt-minimap-title') as HTMLElement | null;
-    const minimapCardEl = rootEl.querySelector('#pt-minimap-card') as HTMLElement | null;
-    const minimapToggleBtn = rootEl.querySelector('#pt-minimap-toggle') as HTMLButtonElement | null;
     const minimap = minimapCanvas ? new PorterMinimapRenderer(minimapCanvas) : null;
 
     const dialogueOverlay = rootEl.querySelector('#pt-dialogue-overlay') as HTMLElement | null;
@@ -65,6 +167,9 @@ export const porterGame: GameDefinition = {
     const dialogueBadge = rootEl.querySelector('#pt-dialogue-badge') as HTMLElement | null;
     const dialogueRole = rootEl.querySelector('#pt-dialogue-role') as HTMLElement | null;
     const dialogueText = rootEl.querySelector('#pt-dialogue-text') as HTMLElement | null;
+    const dialogueTabsEl = rootEl.querySelector('#pt-dialogue-tabs') as HTMLElement | null;
+    const dialogueTabResultBtn = rootEl.querySelector('[data-pt-dialog-tab="result"]') as HTMLButtonElement | null;
+    const dialogueTabNextBtn = rootEl.querySelector('[data-pt-dialog-tab="next"]') as HTMLButtonElement | null;
     const dialogueSummary = rootEl.querySelector('#pt-dialogue-summary') as HTMLElement | null;
     const dialogueOffers = rootEl.querySelector('#pt-dialogue-offers') as HTMLElement | null;
     const dialogueActions = rootEl.querySelector('#pt-dialogue-actions') as HTMLElement | null;
@@ -81,6 +186,10 @@ export const porterGame: GameDefinition = {
     const clearBestBtn = rootEl.querySelector('#pt-clear-best') as HTMLButtonElement | null;
 
     let latestTelemetry: PorterTelemetry | null = null;
+    let userTopTab: 'status' | 'map' = 'status';
+    let activeBottomTab: 'records' | 'log' = 'records';
+    let activeDialogTab: 'result' | 'next' = 'result';
+    let unreadLogs = 0;
 
     const formatTime = (sec: number) => {
       const m = Math.floor(sec / 60);
@@ -95,22 +204,79 @@ export const porterGame: GameDefinition = {
 
     const formatFines = (fines: number) => (fines > 0 ? `-${formatMoney(fines)}` : '$0.00');
 
+    const applyTopTabVisual = (tab: 'status' | 'map') => {
+      if (topStatusTabBtn) {
+        topStatusTabBtn.classList.toggle('active', tab === 'status');
+        topStatusTabBtn.setAttribute('aria-selected', String(tab === 'status'));
+      }
+      if (topMapTabBtn) {
+        topMapTabBtn.classList.toggle('active', tab === 'map');
+        topMapTabBtn.setAttribute('aria-selected', String(tab === 'map'));
+      }
+      if (panelStatus) panelStatus.style.display = tab === 'status' ? 'block' : 'none';
+      if (panelMap) panelMap.style.display = tab === 'map' ? 'flex' : 'none';
+      if (tab === 'map') {
+        minimap?.render();
+      }
+    };
+
+    const setTopTab = (tab: 'status' | 'map') => {
+      userTopTab = tab;
+      applyTopTabVisual(tab);
+    };
+
+    const setBottomTab = (tab: 'records' | 'log') => {
+      activeBottomTab = tab;
+      bottomTabBtns.forEach(btn => {
+        const isActive = btn.dataset.ptBottomTab === tab;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-selected', String(isActive));
+      });
+      if (panelRecords) panelRecords.style.display = tab === 'records' ? 'flex' : 'none';
+      if (panelLog) panelLog.style.display = tab === 'log' ? 'flex' : 'none';
+      if (tab === 'log') {
+        unreadLogs = 0;
+        if (logTabBtn) logTabBtn.textContent = '📜 Courier Log';
+        if (logEl) logEl.scrollTop = logEl.scrollHeight;
+      }
+    };
+
+    const applyDialogTab = (tab: 'result' | 'next') => {
+      activeDialogTab = tab;
+      if (dialogueTabResultBtn) {
+        dialogueTabResultBtn.classList.toggle('active', tab === 'result');
+        dialogueTabResultBtn.setAttribute('aria-selected', String(tab === 'result'));
+      }
+      if (dialogueTabNextBtn) {
+        dialogueTabNextBtn.classList.toggle('active', tab === 'next');
+        dialogueTabNextBtn.setAttribute('aria-selected', String(tab === 'next'));
+      }
+      if (dialogueSummary) dialogueSummary.style.display = tab === 'result' ? 'flex' : 'none';
+      if (dialogueOffers) dialogueOffers.style.display = tab === 'next' ? 'flex' : 'none';
+    };
+
     const setMinimapPreview = (job: PorterJobConfig | null) => {
       minimap?.setPreviewJob(job);
       if (minimapTitleEl) {
-        minimapTitleEl.textContent = job ? `Route: ${job.title}` : 'Neighborhood Map';
+        const label = job ? `Route: ${job.title}` : 'Neighborhood Map';
+        minimapTitleEl.textContent = label;
+        minimapTitleEl.title = label;
       }
-      minimapCardEl?.classList.toggle('previewing', Boolean(job));
+      panelMap?.classList.toggle('previewing', Boolean(job));
+      applyTopTabVisual(job ? 'map' : userTopTab);
     };
 
     const setMinimapLocationPreview = (locationId: PorterLocationId | null) => {
       minimap?.setPreviewLocation(locationId);
       if (minimapTitleEl) {
-        minimapTitleEl.textContent = locationId
+        const label = locationId
           ? `Lead: ${PORTER_LOCATIONS[locationId].buildingName}`
           : 'Neighborhood Map';
+        minimapTitleEl.textContent = label;
+        minimapTitleEl.title = label;
       }
-      minimapCardEl?.classList.toggle('previewing', Boolean(locationId));
+      panelMap?.classList.toggle('previewing', Boolean(locationId));
+      applyTopTabVisual(locationId ? 'map' : userTopTab);
     };
 
     const appendLog = (
@@ -123,6 +289,11 @@ export const porterGame: GameDefinition = {
       entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
       logEl.appendChild(entry);
       logEl.scrollTop = logEl.scrollHeight;
+
+      if (activeBottomTab !== 'log') {
+        unreadLogs += 1;
+        if (logTabBtn) logTabBtn.textContent = `📜 Courier Log (${unreadLogs})`;
+      }
     };
 
     const gameScene = new PorterGameScene();
@@ -266,6 +437,56 @@ export const porterGame: GameDefinition = {
       jobBoardOverlay.style.display = 'flex';
     };
 
+    const renderRecordsTable = (rec: PorterBestRecord | null) => {
+      if (rec) {
+        if (bestTimeEl) bestTimeEl.textContent = formatTime(rec.bestTimeSec);
+        if (worstTimeEl) {
+          worstTimeEl.textContent = typeof rec.worstTimeSec === 'number' ? formatTime(rec.worstTimeSec) : '—';
+        }
+        if (bestPayoutEl) {
+          bestPayoutEl.textContent = typeof rec.bestPayout === 'number' ? formatMoney(rec.bestPayout) : '—';
+        }
+        if (worstPayoutEl) {
+          worstPayoutEl.textContent = typeof rec.worstPayout === 'number' ? formatMoney(rec.worstPayout) : '—';
+        }
+        if (bestTipEl) bestTipEl.textContent = formatMoney(rec.bestTip);
+        if (worstTipEl) {
+          worstTipEl.textContent = typeof rec.worstTip === 'number' ? formatMoney(rec.worstTip) : '—';
+        }
+        if (bestFinesEl) {
+          const hasVal = typeof rec.bestFines === 'number';
+          bestFinesEl.textContent = hasVal ? formatFines(rec.bestFines!) : '—';
+          bestFinesEl.classList.toggle('has-fines', hasVal && rec.bestFines! > 0);
+        }
+        if (worstFinesEl) {
+          const hasVal = typeof rec.worstFines === 'number';
+          worstFinesEl.textContent = hasVal ? formatFines(rec.worstFines!) : '—';
+          worstFinesEl.classList.toggle('has-fines', hasVal && rec.worstFines! > 0);
+        }
+        if (bestGradeEl) bestGradeEl.textContent = rec.bestGrade;
+        if (worstGradeEl) worstGradeEl.textContent = rec.worstGrade ?? '—';
+        if (bestRunsEl) bestRunsEl.textContent = String(rec.runsCompleted);
+      } else {
+        if (bestTimeEl) bestTimeEl.textContent = '—';
+        if (worstTimeEl) worstTimeEl.textContent = '—';
+        if (bestPayoutEl) bestPayoutEl.textContent = '—';
+        if (worstPayoutEl) worstPayoutEl.textContent = '—';
+        if (bestTipEl) bestTipEl.textContent = '—';
+        if (worstTipEl) worstTipEl.textContent = '—';
+        if (bestFinesEl) {
+          bestFinesEl.textContent = '—';
+          bestFinesEl.classList.remove('has-fines');
+        }
+        if (worstFinesEl) {
+          worstFinesEl.textContent = '—';
+          worstFinesEl.classList.remove('has-fines');
+        }
+        if (bestGradeEl) bestGradeEl.textContent = '—';
+        if (worstGradeEl) worstGradeEl.textContent = '—';
+        if (bestRunsEl) bestRunsEl.textContent = '0';
+      }
+    };
+
     gameScene.setHUDCallbacks({
       onMapChanged: terrain => {
         minimap?.setTerrain(terrain);
@@ -275,19 +496,22 @@ export const porterGame: GameDefinition = {
         latestTelemetry = t;
         minimap?.setDynamic(t.minimapDynamic);
 
+        const isFreeRoam = t.phase === 'free_roam';
         const totalZones = 1 + Object.keys(PORTER_ZONES).length;
+        const openZonesCount = 1 + t.unlockedZones.length;
+
         if (dayLoopEl) {
-          dayLoopEl.textContent = t.phase === 'free_roam' ? 'Free Roam' : `Loop #${t.dayLoop}`;
-          dayLoopEl.classList.toggle('free-roam', t.phase === 'free_roam');
+          dayLoopEl.textContent = isFreeRoam ? 'Free Roam' : `Loop #${t.dayLoop}`;
+          dayLoopEl.classList.toggle('free-roam', isFreeRoam);
         }
         if (bankPillEl) {
           bankPillEl.textContent = `💵 Bank: ${formatMoney(t.bankBalance)}`;
           bankPillEl.classList.toggle('positive', t.bankBalance > 0);
           bankPillEl.classList.toggle('negative', t.bankBalance < 0);
         }
-        if (zonesPillEl) zonesPillEl.textContent = `${1 + t.unlockedZones.length} / ${totalZones} Zones Open`;
+        if (zonesPillEl) zonesPillEl.textContent = `${openZonesCount} / ${totalZones} Zones Open`;
         if (jobSubtitleEl) {
-          if (t.phase === 'free_roam') {
+          if (isFreeRoam) {
             jobSubtitleEl.textContent = t.trackedLeadLabel
               ? `Free Roam — Navigate to ${t.trackedLeadLabel} to hear job details`
               : 'Free Roam — Visit any NPC with a gold beacon to hear available jobs';
@@ -295,21 +519,44 @@ export const porterGame: GameDefinition = {
             jobSubtitleEl.textContent = `${t.activeJob.title} — ${t.activeJob.subtitle}`;
           }
         }
-        if (recordsTitleEl) recordsTitleEl.textContent = `${t.activeJob.title} Records`;
 
-        if (clockEl) clockEl.textContent = formatTime(t.elapsedSec);
-        if (tipEl) tipEl.textContent = `$${t.liveTip.toFixed(2)}`;
-        if (crossingsEl) {
-          crossingsEl.textContent = String(t.avenueCrossings);
+        // Top Card Status Tab adapts between Active Delivery and Universal Free Roam details
+        if (topStatusTabBtn) {
+          topStatusTabBtn.textContent = isFreeRoam ? '🚶 Free Roam' : '📦 Active Delivery';
         }
+        if (activeKpisEl) activeKpisEl.style.display = isFreeRoam ? 'none' : 'grid';
+        if (freeroamKpisEl) freeroamKpisEl.style.display = isFreeRoam ? 'grid' : 'none';
+        if (parcelBlockEl) parcelBlockEl.style.display = isFreeRoam ? 'none' : 'block';
+        if (finesRowEl) finesRowEl.style.display = isFreeRoam ? 'none' : 'flex';
+        if (leadRowEl) leadRowEl.style.display = isFreeRoam ? 'flex' : 'none';
+
+        if (isFreeRoam) {
+          if (statusBankEl) {
+            statusBankEl.textContent = formatMoney(t.bankBalance);
+            statusBankEl.classList.toggle('pt-negative', t.bankBalance < 0);
+          }
+          if (statusZonesEl) statusZonesEl.textContent = `${openZonesCount} / ${totalZones}`;
+          if (statusJobsEl) statusJobsEl.textContent = `${t.unlockedJobs.length} / ${PORTER_JOBS.length}`;
+          if (trackedLeadEl) trackedLeadEl.textContent = t.trackedLeadLabel ?? 'Explore freely';
+        } else {
+          if (clockEl) clockEl.textContent = formatTime(t.elapsedSec);
+          if (tipEl) tipEl.textContent = `$${t.liveTip.toFixed(2)}`;
+          if (crossingsEl) crossingsEl.textContent = String(t.avenueCrossings);
+          if (condBar) condBar.style.width = `${t.packageCondition}%`;
+          if (condVal) condVal.textContent = `${t.packageCondition}%`;
+          if (finesEl) {
+            finesEl.textContent = t.trafficFines > 0 ? `-$${t.trafficFines.toFixed(2)}` : '$0.00';
+            finesEl.classList.toggle('has-fines', t.trafficFines > 0);
+          }
+        }
+
         if (healthBar) {
           healthBar.style.width = `${t.health}%`;
           healthBar.classList.toggle('low', t.health < 35);
           healthBar.classList.toggle('mid', t.health >= 35 && t.health < 70);
         }
         if (healthVal) {
-          const healStr = t.healthRate > 0.05 && t.health < 100 ? ` (+${t.healthRate.toFixed(1)}/s)` : '';
-          healthVal.textContent = `${t.health}%${healStr}`;
+          healthVal.textContent = t.health < 100 ? `${t.health}% · Eat at Diner` : `${t.health}%`;
           healthVal.classList.toggle('low', t.health < 35);
           healthVal.classList.toggle('mid', t.health >= 35 && t.health < 70);
         }
@@ -332,24 +579,13 @@ export const porterGame: GameDefinition = {
           exposurePill.className = `pt-exposure-pill ${t.exposure}${t.inPenaltyZone ? ' penalty' : ''}`;
           exposurePill.textContent = `${zoneLabel} (${rateStr})`;
         }
-        if (condBar) condBar.style.width = t.phase === 'free_roam' ? '0%' : `${t.packageCondition}%`;
-        if (condVal) condVal.textContent = t.phase === 'free_roam' ? 'No Parcel' : `${t.packageCondition}%`;
-        if (finesEl) {
-          finesEl.textContent =
-            t.phase === 'free_roam'
-              ? 'Direct to Bank'
-              : t.trafficFines > 0
-              ? `-$${t.trafficFines.toFixed(2)}`
-              : '$0.00';
-          finesEl.classList.toggle('has-fines', t.phase !== 'free_roam' && t.trafficFines > 0);
-        }
         if (violationPill) {
           if (t.activeViolation === 'jaywalking') {
             violationPill.className = 'pt-violation-pill violating';
-            violationPill.textContent = '🚨 Jaywalking (-$0.75/s)';
+            violationPill.textContent = isFreeRoam ? '🚨 Jaywalking (-$0.75/s Bank)' : '🚨 Jaywalking (-$0.75/s)';
           } else if (t.activeViolation === 'red_light') {
             violationPill.className = 'pt-violation-pill violating';
-            violationPill.textContent = '🚨 Red Light (-$0.50/s)';
+            violationPill.textContent = isFreeRoam ? '🚨 Red Light (-$0.50/s Bank)' : '🚨 Red Light (-$0.50/s)';
           } else {
             violationPill.className = 'pt-violation-pill legal';
             violationPill.textContent = 'Legal';
@@ -358,55 +594,20 @@ export const porterGame: GameDefinition = {
         if (weatherLabelEl) weatherLabelEl.textContent = t.weatherLabel;
         if (nextSignalEl) nextSignalEl.textContent = t.nextSignalText;
 
-        if (t.bestRecord) {
-          const rec = t.bestRecord;
-          if (bestTimeEl) bestTimeEl.textContent = formatTime(rec.bestTimeSec);
-          if (worstTimeEl) {
-            worstTimeEl.textContent = typeof rec.worstTimeSec === 'number' ? formatTime(rec.worstTimeSec) : '—';
-          }
-          if (bestPayoutEl) {
-            bestPayoutEl.textContent = typeof rec.bestPayout === 'number' ? formatMoney(rec.bestPayout) : '—';
-          }
-          if (worstPayoutEl) {
-            worstPayoutEl.textContent = typeof rec.worstPayout === 'number' ? formatMoney(rec.worstPayout) : '—';
-          }
-          if (bestTipEl) bestTipEl.textContent = formatMoney(rec.bestTip);
-          if (worstTipEl) {
-            worstTipEl.textContent = typeof rec.worstTip === 'number' ? formatMoney(rec.worstTip) : '—';
-          }
-          if (bestFinesEl) {
-            const hasVal = typeof rec.bestFines === 'number';
-            bestFinesEl.textContent = hasVal ? formatFines(rec.bestFines!) : '—';
-            bestFinesEl.classList.toggle('has-fines', hasVal && rec.bestFines! > 0);
-          }
-          if (worstFinesEl) {
-            const hasVal = typeof rec.worstFines === 'number';
-            worstFinesEl.textContent = hasVal ? formatFines(rec.worstFines!) : '—';
-            worstFinesEl.classList.toggle('has-fines', hasVal && rec.worstFines! > 0);
-          }
-          if (bestGradeEl) bestGradeEl.textContent = rec.bestGrade;
-          if (worstGradeEl) worstGradeEl.textContent = rec.worstGrade ?? '—';
-          if (bestRunsEl) bestRunsEl.textContent = String(rec.runsCompleted);
-          if (clearBestBtn) clearBestBtn.disabled = false;
+        // Records Tab: Universal Best & Worst in Free Roam, per-job Records during active job
+        if (isFreeRoam) {
+          if (recordsTitleEl) recordsTitleEl.textContent = 'Universal Best & Worst';
+          if (runsLabelEl) runsLabelEl.textContent = 'Total Runs Completed';
+          if (clearBestBtn) clearBestBtn.style.display = 'none';
+          renderRecordsTable(computeUniversalRecord(t.recordsByJob));
         } else {
-          if (bestTimeEl) bestTimeEl.textContent = '—';
-          if (worstTimeEl) worstTimeEl.textContent = '—';
-          if (bestPayoutEl) bestPayoutEl.textContent = '—';
-          if (worstPayoutEl) worstPayoutEl.textContent = '—';
-          if (bestTipEl) bestTipEl.textContent = '—';
-          if (worstTipEl) worstTipEl.textContent = '—';
-          if (bestFinesEl) {
-            bestFinesEl.textContent = '—';
-            bestFinesEl.classList.remove('has-fines');
+          if (recordsTitleEl) recordsTitleEl.textContent = `${t.activeJob.title} Records`;
+          if (runsLabelEl) runsLabelEl.textContent = 'Completed Loops';
+          if (clearBestBtn) {
+            clearBestBtn.style.display = 'inline-block';
+            clearBestBtn.disabled = !t.bestRecord;
           }
-          if (worstFinesEl) {
-            worstFinesEl.textContent = '—';
-            worstFinesEl.classList.remove('has-fines');
-          }
-          if (bestGradeEl) bestGradeEl.textContent = '—';
-          if (worstGradeEl) worstGradeEl.textContent = '—';
-          if (bestRunsEl) bestRunsEl.textContent = '0';
-          if (clearBestBtn) clearBestBtn.disabled = true;
+          renderRecordsTable(t.bestRecord);
         }
 
         weatherButtons.forEach(btn => {
@@ -428,6 +629,10 @@ export const porterGame: GameDefinition = {
         dialogueText.textContent = payload.text;
 
         const summary = payload.deliverySummary;
+        const offers = payload.jobOffers ?? [];
+        const dinerMenu = payload.dinerMenu ?? [];
+        const hasBothResultAndNext = Boolean(summary) && offers.length > 0;
+
         const makePbStar = (title: string = 'New Personal Best!') => {
           const star = document.createElement('span');
           star.className = 'pt-pb-star';
@@ -449,10 +654,10 @@ export const porterGame: GameDefinition = {
           }
         }
 
+        // 1. Build Delivery Result panel (if applicable)
         if (dialogueSummary) {
           dialogueSummary.innerHTML = '';
           if (summary) {
-            // 1. Expected vs Actual Delivery Duration
             const durationSec = document.createElement('div');
             durationSec.className = 'pt-summary-section';
 
@@ -500,7 +705,6 @@ export const porterGame: GameDefinition = {
             durationSec.appendChild(durationGrid);
             dialogueSummary.appendChild(durationSec);
 
-            // 2. Payment Breakdown: Base Fee + Tip - Condition Penalty - Traffic Fines = Total
             const paySec = document.createElement('div');
             paySec.className = 'pt-summary-section';
 
@@ -623,32 +827,71 @@ export const porterGame: GameDefinition = {
               }
               dialogueSummary.appendChild(noteBox);
             }
-
-            dialogueSummary.style.display = 'flex';
-          } else {
-            dialogueSummary.style.display = 'none';
           }
         }
 
-        // 3. In-Person NPC Job Details (when standing next to origin NPC) & Hot Tips (walk to another NPC)
+        // 2. Build Diner Menu OR Available Jobs / Tips panel
         if (dialogueOffers) {
           dialogueOffers.innerHTML = '';
-          const offers = payload.jobOffers ?? [];
-          if (offers.length > 0) {
+
+          if (dinerMenu.length > 0) {
+            const menuHeader = document.createElement('div');
+            menuHeader.className = 'pt-summary-title';
+            const bankStr = latestTelemetry ? formatMoney(latestTelemetry.bankBalance) : '$0.00';
+            menuHeader.textContent = `${payload.dinerMenuTitle ?? 'Counter Menu'} (Bank: ${bankStr})`;
+            dialogueOffers.appendChild(menuHeader);
+
+            for (const entry of dinerMenu) {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'pt-offer-card diner';
+              btn.disabled = !entry.canAfford || entry.alreadyFull;
+
+              const head = document.createElement('div');
+              head.className = 'pt-offer-head pt-diner-head';
+
+              const nameEl = document.createElement('strong');
+              nameEl.textContent = entry.item.name;
+
+              const priceBadge = document.createElement('span');
+              priceBadge.className = `pt-mini-pill ${entry.item.cost === 0 ? 'unlock' : entry.canAfford ? 'outbound' : 'diner-unaffordable'}`;
+              priceBadge.textContent = entry.item.cost === 0 ? 'FREE' : formatMoney(entry.item.cost);
+
+              head.append(nameEl, priceBadge);
+
+              const specs = document.createElement('div');
+              specs.className = 'pt-offer-specs';
+              const hpTag = document.createElement('span');
+              hpTag.className = 'pt-offer-spec pt-spec-heal';
+              hpTag.textContent = entry.item.healHp >= 100 ? '❤️ Full Health' : `❤️ +${entry.item.healHp} HP`;
+              const stamTag = document.createElement('span');
+              stamTag.className = 'pt-offer-spec';
+              stamTag.textContent =
+                entry.item.restoreStamina >= 100 ? '⚡ Full Stamina' : `⚡ +${entry.item.restoreStamina} Stamina`;
+              specs.append(hpTag, stamTag);
+
+              const desc = document.createElement('div');
+              desc.className = 'pt-offer-pitch';
+              desc.textContent = entry.alreadyFull
+                ? 'Already at full Health & Stamina!'
+                : !entry.canAfford
+                ? `${entry.item.description} (Need ${formatMoney(entry.item.cost)})`
+                : entry.item.description;
+
+              btn.append(head, specs, desc);
+              btn.addEventListener('click', () => entry.callback());
+              dialogueOffers.appendChild(btn);
+            }
+          } else if (offers.length > 0) {
             const hasOnlyLocal = offers.every(o => o.isLocalNpc);
             const offersHeader = document.createElement('div');
             offersHeader.className = 'pt-summary-title';
             offersHeader.textContent = hasOnlyLocal
               ? offers.length === 1
-                ? 'Job Details (Route Previewed on Map)'
+                ? 'Job Details (Hover to Preview Route on Map)'
                 : 'Available Jobs Here (Hover to Preview Route on Map)'
-              : 'What’s Next? (Hover to Preview on Map)';
+              : 'Available Next Steps (Hover to Preview on Map)';
             dialogueOffers.appendChild(offersHeader);
-
-            // Auto-preview the route when standing in front of an NPC offering a single local job
-            if (offers.length === 1 && offers[0].isLocalNpc && !summary) {
-              setMinimapPreview(offers[0].job);
-            }
 
             for (const offer of offers) {
               const btn = document.createElement('button');
@@ -679,7 +922,6 @@ export const porterGame: GameDefinition = {
               btn.appendChild(head);
 
               if (offer.isLocalNpc) {
-                // Full job contract details visible ONLY because the player is standing next to this NPC!
                 const routeLine = document.createElement('div');
                 routeLine.className = 'pt-offer-route';
                 routeLine.textContent = `${offer.job.subtitle} · ${offer.job.packageName}`;
@@ -709,21 +951,10 @@ export const porterGame: GameDefinition = {
                 btn.append(routeLine, specs, noteLine, cta);
 
                 btn.addEventListener('mouseenter', () => setMinimapPreview(offer.job));
-                btn.addEventListener('mouseleave', () => {
-                  if (offers.length === 1 && !summary) {
-                    setMinimapPreview(offer.job);
-                  } else {
-                    setMinimapPreview(null);
-                  }
-                });
+                btn.addEventListener('mouseleave', () => setMinimapPreview(null));
                 btn.addEventListener('focus', () => setMinimapPreview(offer.job));
-                btn.addEventListener('blur', () => {
-                  if (!(offers.length === 1 && !summary)) {
-                    setMinimapPreview(null);
-                  }
-                });
+                btn.addEventListener('blur', () => setMinimapPreview(null));
               } else {
-                // Tip about another NPC elsewhere: show only the rumor + walk-there prompt (no remote job details!)
                 const pitch = document.createElement('div');
                 pitch.className = 'pt-offer-pitch';
                 pitch.textContent = offer.pitch;
@@ -747,11 +978,18 @@ export const porterGame: GameDefinition = {
 
               dialogueOffers.appendChild(btn);
             }
-
-            dialogueOffers.style.display = 'flex';
-          } else {
-            dialogueOffers.style.display = 'none';
           }
+        }
+
+        // 3. Configure Dialog Tabs: tabbed only when BOTH Delivery Result and What's Next exist
+        if (hasBothResultAndNext) {
+          if (dialogueTabsEl) dialogueTabsEl.style.display = 'grid';
+          if (dialogueTabNextBtn) dialogueTabNextBtn.textContent = `🗺️ What’s Next (${offers.length})`;
+          applyDialogTab('result');
+        } else {
+          if (dialogueTabsEl) dialogueTabsEl.style.display = 'none';
+          if (dialogueSummary) dialogueSummary.style.display = summary ? 'flex' : 'none';
+          if (dialogueOffers) dialogueOffers.style.display = offers.length > 0 || dinerMenu.length > 0 ? 'flex' : 'none';
         }
 
         dialogueActions.innerHTML = '';
@@ -783,6 +1021,29 @@ export const porterGame: GameDefinition = {
       }
     });
 
+    // Tab event listeners
+    topStatusTabBtn?.addEventListener('click', () => setTopTab('status'));
+    topMapTabBtn?.addEventListener('click', () => setTopTab('map'));
+
+    bottomTabBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.ptBottomTab as 'records' | 'log' | undefined;
+        if (tab) setBottomTab(tab);
+      });
+    });
+
+    dialogueTabResultBtn?.addEventListener('click', () => {
+      if (activeDialogTab !== 'result') {
+        setMinimapPreview(null);
+        applyDialogTab('result');
+      }
+    });
+    dialogueTabNextBtn?.addEventListener('click', () => {
+      if (activeDialogTab !== 'next') {
+        applyDialogTab('next');
+      }
+    });
+
     weatherButtons.forEach(btn => {
       btn.addEventListener('click', () => {
         const mode = btn.dataset.ptWeather as WeatherMode | undefined;
@@ -799,6 +1060,8 @@ export const porterGame: GameDefinition = {
       gameScene.clearBestRecord();
     });
 
+    recordsPastRunsBtn?.addEventListener('click', () => openJobBoard());
+
     openJobsBtn?.addEventListener('click', () => {
       if (jobBoardOverlay && jobBoardOverlay.style.display === 'flex') {
         closeJobBoard();
@@ -812,16 +1075,6 @@ export const porterGame: GameDefinition = {
     resetCareerBtn?.addEventListener('click', () => {
       closeJobBoard();
       gameScene.resetCareer();
-    });
-
-    minimapToggleBtn?.addEventListener('click', () => {
-      const collapsed = minimapCardEl?.classList.toggle('collapsed');
-      if (minimapToggleBtn) {
-        minimapToggleBtn.textContent = collapsed ? '+' : '−';
-      }
-      if (!collapsed && latestTelemetry) {
-        minimap?.setDynamic(latestTelemetry.minimapDynamic);
-      }
     });
 
     return {

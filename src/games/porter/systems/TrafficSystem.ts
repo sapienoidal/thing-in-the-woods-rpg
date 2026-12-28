@@ -56,13 +56,15 @@ export class TrafficSystem {
   private signalGraphics: Phaser.GameObjects.Graphics;
   private streetLabels: Phaser.GameObjects.Text[] = [];
   private elapsedSec: number = 0;
+  private roadChecker?: (gx: number, gy: number) => boolean;
 
   constructor(
     scene: Phaser.Scene,
     scenario: PorterScenarioConfig,
     tileSize: number,
     mapCols: number,
-    mapRows: number
+    mapRows: number,
+    roadChecker?: (gx: number, gy: number) => boolean
   ) {
     this.scene = scene;
     this.scenario = scenario;
@@ -71,6 +73,7 @@ export class TrafficSystem {
     this.maxGridCol = mapCols - 1;
     this.minGridRow = 0;
     this.maxGridRow = mapRows - 1;
+    this.roadChecker = roadChecker;
 
     this.signalGraphics = scene.add.graphics().setDepth(1600);
     this.initIntersections();
@@ -373,6 +376,15 @@ export class TrafficSystem {
       }
 
       v.sprite.setPosition(v.x, v.y);
+
+      // Defensive guard: never render a vehicle over a non-road cell inside world bounds
+      if (this.roadChecker) {
+        const gx = Math.floor(v.x / s);
+        const gy = Math.floor(v.y / s);
+        const inBounds =
+          gx >= this.minGridCol && gx <= this.maxGridCol && gy >= this.minGridRow && gy <= this.maxGridRow;
+        v.sprite.setVisible(!inBounds || this.roadChecker(gx, gy));
+      }
     }
   }
 

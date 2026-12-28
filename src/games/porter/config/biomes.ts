@@ -89,6 +89,17 @@ export function createPorterBiomes(): BiomeRegistry {
         roofFrame: 'pt_roof_florist',
         facadeFrame: 'pt_roof_florist_edge',
         doorFrame: 'pt_glass_door'
+      },
+      // West Cedar Street (Open from Start): Cedar Corner Diner (classic cherry-red roof & checkered floor)
+      r1: {
+        family: 'r1',
+        renderMode: 'modular',
+        floorFrame: 'pt_diner_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_brick_wall',
+        roofFrame: 'pt_roof_diner',
+        facadeFrame: 'pt_roof_diner_edge',
+        doorFrame: 'pt_glass_door'
       }
     },
     proceduralFill: {

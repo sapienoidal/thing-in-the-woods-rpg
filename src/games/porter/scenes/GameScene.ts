@@ -7,9 +7,12 @@ import {
   DeliveryRatingTier,
   getPorterJob,
   MAPLE_AVENUE_SCENARIO,
+  PORTER_FOOD_COUNTERS,
   PORTER_JOBS,
   PORTER_LOCATIONS,
   PORTER_ZONES,
+  PorterDinerMenuItem,
+  PorterFoodCounterId,
   PorterJobConfig,
   PorterLocationConfig,
   PorterLocationId,
@@ -39,6 +42,7 @@ export interface PorterBestRecord {
 
 export interface PorterCareerState {
   bankBalance: number;
+  health: number;
   unlockedZones: PorterZoneId[];
   unlockedJobs: string[];
   recordsByJob: Record<string, PorterBestRecord>;
@@ -79,6 +83,7 @@ export interface MinimapDynamicSnapshot {
     isTrackedLead: boolean;
   }>;
   trackedLeadPos: { x: number; y: number; label: string } | null;
+  foodCounterHealPins: Array<{ x: number; y: number; isPrimaryDiner: boolean }>;
 }
 
 export interface PorterTelemetry {
@@ -88,7 +93,6 @@ export interface PorterTelemetry {
   trackedLeadLabel: string | null;
   elapsedSec: number;
   health: number;
-  healthRate: number;
   stamina: number;
   staminaRate: number;
   inPenaltyZone: boolean;
@@ -158,12 +162,21 @@ export interface PorterJobOffer {
   callback: () => void;
 }
 
+export interface PorterDinerMenuOffer {
+  item: PorterDinerMenuItem;
+  canAfford: boolean;
+  alreadyFull: boolean;
+  callback: () => void;
+}
+
 export interface PorterDialoguePayload {
   speaker: string;
   role: string;
   text: string;
   deliverySummary?: PorterDeliverySummary;
   jobOffers?: PorterJobOffer[];
+  dinerMenu?: PorterDinerMenuOffer[];
+  dinerMenuTitle?: string;
   actions: Array<{ label: string; primary?: boolean; callback: () => void }>;
 }
 
@@ -198,6 +211,8 @@ export class PorterGameScene extends Phaser.Scene {
   private playerSprite!: Phaser.GameObjects.Image;
   private parcelBadge!: Phaser.GameObjects.Rectangle;
   private npcSprites: Map<PorterLocationId, Phaser.GameObjects.Image> = new Map();
+  private foodNpcSprites: Map<PorterFoodCounterId, Phaser.GameObjects.Image> = new Map();
+  private bakeryCounterLabels: Phaser.GameObjects.Text[] = [];
   private beaconGraphics!: Phaser.GameObjects.Graphics;
 
   private hud?: PorterHUDCallbacks;
@@ -215,6 +230,7 @@ export class PorterGameScene extends Phaser.Scene {
   // Career & active job state
   private career: PorterCareerState = {
     bankBalance: 0,
+    health: 100,
     unlockedZones: [],
     unlockedJobs: [PORTER_JOBS[0].id],
     recordsByJob: {}
@@ -237,7 +253,6 @@ export class PorterGameScene extends Phaser.Scene {
   private phase: DeliveryPhase = 'awaiting_pickup';
   private elapsedSec: number = 0;
   private health: number = 100;
-  private lastHealthRate: number = 0;
   private stamina: number = 100;
   private lastStaminaRate: number = 0;
   private packageCondition: number = 100;
@@ -248,13 +263,15 @@ export class PorterGameScene extends Phaser.Scene {
   private violationSeconds: number = 0;
   private violationTickAccum: number = 0;
   private activeViolation: TrafficViolationKind = 'none';
+  private exhaustionAlertAccum: number = 0;
+  private wasExhausted: boolean = false;
   private isDialogueOpen: boolean = false;
   private lastTelemetryPushMs: number = 0;
 
   // Free-roam & NPC conversation state
   private trackedLeadLocationId: PorterLocationId | null = null;
   private trackedLeadJobId: string | null = null;
-  private suppressAutoTalkLocId: PorterLocationId | null = null;
+  private suppressAutoTalkId: string | null = null;
   private activeConversationSingleAccept: (() => void) | null = null;
 
   constructor() {
@@ -283,6 +300,7 @@ export class PorterGameScene extends Phaser.Scene {
 
   create() {
     this.career = this.loadCareerState();
+    this.health = this.career.health;
 
     const semantics = createPorterSemantics();
     const biomes = createPorterBiomes();
@@ -322,7 +340,11 @@ export class PorterGameScene extends Phaser.Scene {
       this.scenario,
       this.tileSize,
       this.scenario.mapCols,
-      this.scenario.mapRows
+      this.scenario.mapRows,
+      (gx, gy) => {
+        const tok = this.map.getRealmManager().resolveCellAt(gx, gy).token ?? '';
+        return tok === '=rd' || tok === '=in' || tok === '=cw' || tok === '=ce' || tok === '=bz';
+      }
     );
     this.pedestrians = new PedestrianSystem(this, this.scenario, this.tileSize);
 
@@ -377,8 +399,8 @@ export class PorterGameScene extends Phaser.Scene {
       this.setNavigationTarget(pointer, false);
     });
 
-    // Start initial job (Maple Avenue Morning)
-    this.startJob(PORTER_JOBS[0].id, { keepPosition: false, autoAccept: false, resetLoopCount: true });
+    // Start initial job (Maple Avenue Morning) preserving persisted health
+    this.startJob(PORTER_JOBS[0].id, { keepPosition: false, autoAccept: false, resetLoopCount: true, preserveHealth: true });
   }
 
   private syncWorldBoundsAndNpcs() {
@@ -408,6 +430,60 @@ export class PorterGameScene extends Phaser.Scene {
         existing.destroy();
         this.npcSprites.delete(loc.id);
       }
+    }
+
+    // Spawn secondary food counter NPCs (e.g., Benny at Elm Street Bakery's pastry counter)
+    for (const counter of Object.values(PORTER_FOOD_COUNTERS)) {
+      if (counter.id === 'cedar_diner') continue; // Gus is already spawned via PORTER_LOCATIONS.cedar_diner
+      const unlocked = !counter.requiredZone || this.career.unlockedZones.includes(counter.requiredZone);
+      const existing = this.foodNpcSprites.get(counter.id);
+      if (unlocked && !existing) {
+        const pos = this.map.gridToScreen(counter.npcPos.x, counter.npcPos.y);
+        const sprite = this.add
+          .image(pos.x, pos.y, counter.npcTexture)
+          .setOrigin(0.5, 0.5)
+          .setDepth(1420)
+          .setInteractive({ useHandCursor: true });
+        sprite.on('pointerdown', () => this.handleFoodCounterClick(counter.id));
+        this.foodNpcSprites.set(counter.id, sprite);
+      } else if (!unlocked && existing) {
+        existing.destroy();
+        this.foodNpcSprites.delete(counter.id);
+      }
+    }
+
+    // Crisp indoor counter tags inside Elm Street Bakery (visible when East Elm is open)
+    for (const lbl of this.bakeryCounterLabels) {
+      lbl.destroy();
+    }
+    this.bakeryCounterLabels = [];
+    if (this.career.unlockedZones.includes('zone_east_elm')) {
+      const claraPos = this.map.gridToScreen(
+        PORTER_LOCATIONS.elm_bakery.npcPos.x,
+        PORTER_LOCATIONS.elm_bakery.npcPos.y
+      );
+      const bennyPos = this.map.gridToScreen(
+        PORTER_FOOD_COUNTERS.elm_bakery_pastry.npcPos.x,
+        PORTER_FOOD_COUNTERS.elm_bakery_pastry.npcPos.y
+      );
+      const makeTag = (x: number, y: number, text: string, color: string) =>
+        this.add
+          .text(x, y - 20, text, {
+            fontFamily: 'Outfit, sans-serif',
+            fontSize: '9px',
+            fontStyle: 'bold',
+            color,
+            backgroundColor: 'rgba(15, 23, 42, 0.82)',
+            padding: { x: 4, y: 1 }
+          })
+          .setOrigin(0.5)
+          .setDepth(1435)
+          .setVisible(false);
+
+      this.bakeryCounterLabels.push(
+        makeTag(claraPos.x, claraPos.y, 'JOBS', '#fcd34d'),
+        makeTag(bennyPos.x, bennyPos.y, 'PASTRIES', '#fda4af')
+      );
     }
 
     this.hud?.onMapChanged?.(this.buildMinimapTerrain());
@@ -560,6 +636,7 @@ export class PorterGameScene extends Phaser.Scene {
     }
     this.career = {
       bankBalance: 0,
+      health: 100,
       unlockedZones: [],
       unlockedJobs: [PORTER_JOBS[0].id],
       recordsByJob: {}
@@ -571,7 +648,7 @@ export class PorterGameScene extends Phaser.Scene {
     this.hud?.onLog?.('Career reset — neighborhood barricades restored to Day 1.', 'system');
     this.trackedLeadLocationId = null;
     this.trackedLeadJobId = null;
-    this.suppressAutoTalkLocId = null;
+    this.suppressAutoTalkId = null;
     this.startJob(PORTER_JOBS[0].id, { keepPosition: false, autoAccept: false, resetLoopCount: true });
   }
 
@@ -631,9 +708,10 @@ export class PorterGameScene extends Phaser.Scene {
     this.activeViolation = 'none';
     this.clearNavigationPath();
 
-    // Suppress immediate auto-reopen for whichever NPC the player is standing beside right now
+    // Suppress immediate auto-reopen for whichever NPC or counter the player is standing beside right now
     const nearestNpc = this.findNearestUnlockedNpc(60);
-    this.suppressAutoTalkLocId = nearestNpc ? nearestNpc.id : null;
+    const nearestCounter = this.findNearestUnlockedFoodCounter(60);
+    this.suppressAutoTalkId = nearestNpc ? nearestNpc.id : nearestCounter ? nearestCounter.id : null;
 
     if (opts.trackLocationId) {
       const targetLoc = PORTER_LOCATIONS[opts.trackLocationId];
@@ -690,7 +768,7 @@ export class PorterGameScene extends Phaser.Scene {
    */
   public startJob(
     jobId: string,
-    opts: { keepPosition?: boolean; autoAccept?: boolean; resetLoopCount?: boolean } = {}
+    opts: { keepPosition?: boolean; autoAccept?: boolean; resetLoopCount?: boolean; preserveHealth?: boolean } = {}
   ) {
     const job = getPorterJob(jobId);
     const isSwitchingJob = job.id !== this.activeJob.id;
@@ -716,7 +794,8 @@ export class PorterGameScene extends Phaser.Scene {
 
     this.restartDay(false, {
       keepPosition: opts.keepPosition,
-      autoAccept: opts.autoAccept
+      autoAccept: opts.autoAccept,
+      preserveHealth: opts.preserveHealth
     });
   }
 
@@ -725,7 +804,7 @@ export class PorterGameScene extends Phaser.Scene {
    */
   public restartDay(
     incrementLoop: boolean = true,
-    opts: { keepPosition?: boolean; autoAccept?: boolean } = {}
+    opts: { keepPosition?: boolean; autoAccept?: boolean; preserveHealth?: boolean } = {}
   ) {
     if (incrementLoop) {
       this.dayLoop += 1;
@@ -737,8 +816,10 @@ export class PorterGameScene extends Phaser.Scene {
     this.phase = 'awaiting_pickup';
     this.elapsedSec = 0;
     this.stamina = 100;
-    if (!opts.keepPosition) {
+    if (!opts.keepPosition && !opts.preserveHealth) {
       this.health = 100;
+      this.career.health = 100;
+      this.saveCareerState();
     }
     this.packageCondition = 100;
     this.avenueCrossings = 0;
@@ -800,6 +881,11 @@ export class PorterGameScene extends Phaser.Scene {
    * specific NPC personally dispatches (since the player is standing right next to them).
    */
   public openNpcConversation(locationId: PorterLocationId, highlightJobId?: string) {
+    if (locationId === 'cedar_diner') {
+      this.openFoodCounterDialog('cedar_diner');
+      return;
+    }
+
     const loc = PORTER_LOCATIONS[locationId];
     const offeredJobs = this.getJobsOfferedByNpc(locationId);
 
@@ -875,12 +961,127 @@ export class PorterGameScene extends Phaser.Scene {
     this.pushTelemetry(true);
   }
 
+  /**
+   * Opens a food counter dialog (Cedar Corner Diner or Elm Street Bakery Pastry Counter)
+   * where the player buys food from their universal bank balance to heal HP & stamina.
+   */
+  public openFoodCounterDialog(counterId: PorterFoodCounterId) {
+    const counter = PORTER_FOOD_COUNTERS[counterId];
+    this.isDialogueOpen = true;
+    this.activeConversationSingleAccept = null;
+    this.clearNavigationPath();
+
+    const bank = this.career.bankBalance;
+    const isInjured = this.health < 100;
+    const isBroke = bank < counter.minPaidCost;
+
+    const menuItems = counter.menu.filter(
+      item => !item.brokeFallback || (counter.allowBrokeFallback && isBroke && isInjured)
+    );
+    const dinerMenu: PorterDinerMenuOffer[] = menuItems.map(item => {
+      const canAfford = item.cost <= 0 || bank + 0.0001 >= item.cost;
+      const alreadyFull = this.health >= 100 && this.stamina >= 99;
+      return {
+        item,
+        canAfford,
+        alreadyFull,
+        callback: () => this.purchaseFoodItem(counterId, item)
+      };
+    });
+
+    const hpInt = Math.round(this.health);
+    const greeting =
+      this.health < 50
+        ? counter.greetings.low(hpInt)
+        : this.health < 100
+        ? counter.greetings.injured(hpInt)
+        : counter.greetings.full;
+
+    this.hud?.onDialogue?.({
+      speaker: counter.npcName,
+      role: `${counter.npcRole} · ${counter.venueName}`,
+      text: greeting,
+      dinerMenu,
+      dinerMenuTitle: `${counter.valueTag} Menu`,
+      actions: [
+        {
+          label: this.phase === 'in_transit' ? '🏃 Back to Delivery' : '🚶 Back to the Street',
+          primary: true,
+          callback: () => {
+            this.isDialogueOpen = false;
+            this.suppressAutoTalkId = counterId;
+            this.hud?.onDialogue?.(null);
+            this.pushTelemetry(true);
+          }
+        }
+      ]
+    });
+
+    this.pushTelemetry(true);
+  }
+
+  private purchaseFoodItem(counterId: PorterFoodCounterId, item: PorterDinerMenuItem) {
+    if (item.cost > 0 && this.career.bankBalance + 0.0001 < item.cost) {
+      return;
+    }
+
+    const counter = PORTER_FOOD_COUNTERS[counterId];
+    const prevHp = Math.round(this.health);
+    this.career.bankBalance = Math.round((this.career.bankBalance - item.cost) * 100) / 100;
+    this.health = Math.min(100, this.health + item.healHp);
+    this.stamina = Math.min(100, this.stamina + item.restoreStamina);
+    this.career.health = Math.round(this.health);
+    this.saveCareerState();
+
+    const gainedHp = Math.round(this.health) - prevHp;
+    const costLabel = item.cost > 0 ? ` (-$${item.cost.toFixed(2)})` : ' (On the house)';
+    this.spawnFloatingAlert(
+      this.playerX,
+      this.playerY - 20,
+      gainedHp > 0 ? `🍽️ +${gainedHp} HP!` : '☕ Refreshed!',
+      '#34d399'
+    );
+    this.hud?.onLog?.(
+      `🍽️ Ordered ${item.name}${costLabel} at ${counter.venueName} — Health: ${Math.round(this.health)}%, Stamina: ${Math.round(this.stamina)}%.`,
+      'success'
+    );
+
+    this.openFoodCounterDialog(counterId);
+  }
+
+  private handleFoodCounterClick(counterId: PorterFoodCounterId) {
+    if (this.isDialogueOpen || this.isRetreating) return;
+    const counter = PORTER_FOOD_COUNTERS[counterId];
+    const pos = this.map.gridToScreen(counter.npcPos.x, counter.npcPos.y);
+    if (Phaser.Math.Distance.Between(this.playerX, this.playerY, pos.x, pos.y) < 76) {
+      this.openFoodCounterDialog(counterId);
+    }
+  }
+
+  private findNearestUnlockedFoodCounter(maxDistPx: number) {
+    let best: { id: PorterFoodCounterId; pos: { x: number; y: number }; dist: number } | null = null;
+    for (const counter of Object.values(PORTER_FOOD_COUNTERS)) {
+      if (counter.requiredZone && !this.career.unlockedZones.includes(counter.requiredZone)) continue;
+      const pos = this.map.gridToScreen(counter.npcPos.x, counter.npcPos.y);
+      const dist = Phaser.Math.Distance.Between(this.playerX, this.playerY, pos.x, pos.y);
+      if (dist <= maxDistPx && (!best || dist < best.dist)) {
+        best = { id: counter.id, pos, dist };
+      }
+    }
+    return best;
+  }
+
   private handleNpcSpriteClick(locationId: PorterLocationId) {
     if (this.isDialogueOpen || this.isRetreating) return;
 
     const loc = PORTER_LOCATIONS[locationId];
     const pos = this.map.gridToScreen(loc.npcPos.x, loc.npcPos.y);
     const dist = Phaser.Math.Distance.Between(this.playerX, this.playerY, pos.x, pos.y);
+
+    if (locationId === 'cedar_diner' && dist < 76) {
+      this.openFoodCounterDialog('cedar_diner');
+      return;
+    }
 
     if (this.phase === 'in_transit' && locationId === this.activeJob.destinationLocationId && dist < 76) {
       this.completeDelivery();
@@ -1064,24 +1265,55 @@ export class PorterGameScene extends Phaser.Scene {
       this.lastSafePos = { x: this.playerX, y: this.playerY };
     }
 
-    // Update stamina & slow health recovery based on movement, weather & safe shelter
+    // Update stamina based on movement, weather & safe shelter (Health only heals by eating at the Diner!)
     if (this.phase === 'in_transit' || this.phase === 'awaiting_pickup' || this.phase === 'free_roam') {
       const exposure = this.weatherShade.getExposureAt(gridPos.x, isIndoors, isRoad);
       const rate = this.weatherShade.getStaminaRatePerSec(exposure, isMoving);
       this.lastStaminaRate = rate;
       this.stamina = Phaser.Math.Clamp(this.stamina + rate * deltaSec, 0, 100);
 
-      // Slow health recovery so car near-misses carry lasting weight (faster when resting or indoors)
-      if (!this.isRetreating && !this.isDialogueOpen && this.health > 0 && this.health < 100) {
-        const healRate = isIndoors ? 2.4 : isMoving ? 0.55 : 1.3;
-        this.lastHealthRate = healRate;
-        this.health = Math.min(100, this.health + healRate * deltaSec);
+      // Pushing forward with zero stamina drains Health slightly (faster in weather penalty zones)
+      if (isMoving && this.stamina <= 0.01 && !this.isRetreating && !this.isDialogueOpen && this.health > 0) {
+        const inPenalty = this.weatherShade.isPenaltyZone(exposure);
+        const exhaustDrainPerSec = inPenalty ? 5.5 : 3.5;
+        this.health = Math.max(0, this.health - exhaustDrainPerSec * deltaSec);
+
+        if (!this.wasExhausted) {
+          this.wasExhausted = true;
+          this.exhaustionAlertAccum = 1.25;
+          this.hud?.onLog?.(
+            '😮‍💨 Out of stamina! Keep moving and exhaustion will drain your Health—pause to breathe or eat at Cedar Corner Diner.',
+            'warning'
+          );
+        }
+
+        this.exhaustionAlertAccum += deltaSec;
+        if (this.exhaustionAlertAccum >= 1.4) {
+          this.exhaustionAlertAccum = 0;
+          this.career.health = Math.round(this.health);
+          this.saveCareerState();
+          this.spawnFloatingAlert(this.playerX, this.playerY - 20, '😮‍💨 Exhausted! (-HP)', '#fb923c');
+        }
+
+        if (this.health <= 0) {
+          this.career.health = 0;
+          this.saveCareerState();
+          this.triggerHealthKnockout('exhaustion');
+          this.pushTelemetry(true);
+          return;
+        }
       } else {
-        this.lastHealthRate = 0;
+        if (this.wasExhausted) {
+          this.career.health = Math.round(this.health);
+          this.saveCareerState();
+        }
+        this.wasExhausted = false;
+        this.exhaustionAlertAccum = 0;
       }
     } else {
       this.lastStaminaRate = 0;
-      this.lastHealthRate = 0;
+      this.wasExhausted = false;
+      this.exhaustionAlertAccum = 0;
     }
 
     // 5. Real-time traffic rule enforcement (active in BOTH deliveries and Free Roam!)
@@ -1162,25 +1394,48 @@ export class PorterGameScene extends Phaser.Scene {
       }
     }
 
-    // 7. Auto-trigger destination handoff (in_transit) or NPC job conversation (free_roam)
+    // Show indoor Bakery counter labels ("JOBS" vs "PASTRIES") only while inside Elm Street Bakery
+    if (this.bakeryCounterLabels.length > 0) {
+      const r = PORTER_LOCATIONS.elm_bakery.buildingRect;
+      const inBakery = gridPos.x >= r.minX && gridPos.x <= r.maxX && gridPos.y >= r.minY && gridPos.y <= r.maxY;
+      for (const lbl of this.bakeryCounterLabels) {
+        lbl.setVisible(inBakery);
+      }
+    }
+
+    // 7. Auto-trigger destination handoff, Food Counter (Diner/Bakery), or NPC job conversation
     if (!this.isDialogueOpen) {
+      if (this.suppressAutoTalkId) {
+        const supLoc = PORTER_LOCATIONS[this.suppressAutoTalkId as PorterLocationId];
+        const supCounter = PORTER_FOOD_COUNTERS[this.suppressAutoTalkId as PorterFoodCounterId];
+        const supGridPos = supLoc?.npcPos ?? supCounter?.npcPos;
+        if (supGridPos) {
+          const supPos = this.map.gridToScreen(supGridPos.x, supGridPos.y);
+          if (Phaser.Math.Distance.Between(this.playerX, this.playerY, supPos.x, supPos.y) > 54) {
+            this.suppressAutoTalkId = null;
+          }
+        } else {
+          this.suppressAutoTalkId = null;
+        }
+      }
+
       if (this.phase === 'in_transit') {
         const destLoc = this.getDestinationLocation();
         const destPos = this.map.gridToScreen(destLoc.npcPos.x, destLoc.npcPos.y);
         if (Phaser.Math.Distance.Between(this.playerX, this.playerY, destPos.x, destPos.y) < 38) {
           this.completeDelivery();
-        }
-      } else if (this.phase === 'free_roam') {
-        if (this.suppressAutoTalkLocId) {
-          const supLoc = PORTER_LOCATIONS[this.suppressAutoTalkLocId];
-          const supPos = this.map.gridToScreen(supLoc.npcPos.x, supLoc.npcPos.y);
-          if (Phaser.Math.Distance.Between(this.playerX, this.playerY, supPos.x, supPos.y) > 58) {
-            this.suppressAutoTalkLocId = null;
+        } else {
+          const nearCounter = this.findNearestUnlockedFoodCounter(38);
+          if (nearCounter && nearCounter.id !== this.suppressAutoTalkId) {
+            this.openFoodCounterDialog(nearCounter.id);
           }
         }
-
-        const nearNpc = this.findNearestUnlockedNpc(40);
-        if (nearNpc && nearNpc.id !== this.suppressAutoTalkLocId) {
+      } else if (this.phase === 'free_roam') {
+        const nearCounter = this.findNearestUnlockedFoodCounter(38);
+        const nearNpc = this.findNearestUnlockedNpc(38);
+        if (nearCounter && nearCounter.id !== this.suppressAutoTalkId && (!nearNpc || nearCounter.id === 'elm_bakery_pastry' || nearNpc.id === 'cedar_diner')) {
+          this.openFoodCounterDialog(nearCounter.id);
+        } else if (nearNpc && nearNpc.id !== this.suppressAutoTalkId) {
           const hasJobs = this.getJobsOfferedByNpc(nearNpc.id).length > 0;
           if (hasJobs || this.trackedLeadLocationId === nearNpc.id) {
             this.openNpcConversation(nearNpc.id);
@@ -1221,6 +1476,8 @@ export class PorterGameScene extends Phaser.Scene {
 
     const healthDamage = 28;
     this.health = Math.max(0, this.health - healthDamage);
+    this.career.health = Math.round(this.health);
+    this.saveCareerState();
 
     const condDamage = this.phase === 'in_transit' ? 35 : 0;
     if (condDamage > 0) {
@@ -1238,10 +1495,11 @@ export class PorterGameScene extends Phaser.Scene {
       '#f43f5e'
     );
 
+    const dinerHint = this.health > 0 && this.health <= 75 ? ' Eat at Cedar Corner Diner (West Cedar St) to heal!' : '';
     this.hud?.onLog?.(
       condDamage > 0
-        ? `🚗 HONK! Near miss—scrambled back to the curb! Health ${Math.round(this.health)}%, Package ${this.packageCondition}%.`
-        : `🚗 HONK! Clipped by traffic—scrambled back to the curb! Health dropped to ${Math.round(this.health)}%.`,
+        ? `🚗 HONK! Near miss—scrambled back to the curb! Health ${Math.round(this.health)}%, Package ${this.packageCondition}%.${dinerHint}`
+        : `🚗 HONK! Clipped by traffic—scrambled back to the curb! Health dropped to ${Math.round(this.health)}%.${dinerHint}`,
       'danger'
     );
 
@@ -1272,38 +1530,44 @@ export class PorterGameScene extends Phaser.Scene {
     });
   }
 
-  private triggerHealthKnockout() {
+  private triggerHealthKnockout(cause: 'traffic' | 'exhaustion' = 'traffic') {
     const wasInTransit = this.phase === 'in_transit';
     this.phase = 'failed';
     this.isDialogueOpen = true;
+    this.wasExhausted = false;
+    this.exhaustionAlertAccum = 0;
     this.clearNavigationPath();
     this.parcelBadge.setVisible(false);
 
-    // Settle any pending run fines + $5.00 first-aid clinic fee against universal bank balance
+    // Settle any pending run fines + $5.00 recovery tab against universal bank balance
     const clinicFee = 5.0;
     const totalCharge = Math.round((clinicFee + (wasInTransit ? this.trafficFines : 0)) * 100) / 100;
     this.career.bankBalance = Math.round((this.career.bankBalance - totalCharge) * 100) / 100;
     this.saveCareerState();
 
     this.hud?.onLog?.(
-      `🚑 Knocked out by traffic! First-aid & pending fines cost -$${totalCharge.toFixed(2)} from your Bank.`,
+      cause === 'exhaustion'
+        ? `😮‍💨 Collapsed from exhaustion! Recovery & pending fines cost -$${totalCharge.toFixed(2)} from your Bank.`
+        : `🚑 Knocked out by traffic! First-aid & pending fines cost -$${totalCharge.toFixed(2)} from your Bank.`,
       'danger'
     );
 
     const actions: Array<{ label: string; primary?: boolean; callback: () => void }> = [
       {
-        label: '🏥 Patch Up at Maple Dispatch (Free Roam)',
+        label: '🍽️ Recover at Cedar Corner Diner (Free Roam)',
         primary: !wasInTransit,
         callback: () => {
           this.health = 100;
-          const dispatch = PORTER_LOCATIONS.maple_dispatch;
-          const screen = this.map.gridToScreen(dispatch.spawnPos.x, dispatch.spawnPos.y);
+          this.career.health = 100;
+          this.saveCareerState();
+          const diner = PORTER_LOCATIONS.cedar_diner;
+          const screen = this.map.gridToScreen(diner.spawnPos.x, diner.spawnPos.y);
           this.playerX = screen.x;
           this.playerY = screen.y;
           this.lastSafePos = { ...screen };
           this.playerSprite.setPosition(this.playerX, this.playerY);
           this.cameras.main.centerOn(this.playerX, this.playerY);
-          this.map.checkBuildingCutaway(dispatch.spawnPos.x, dispatch.spawnPos.y);
+          this.map.checkBuildingCutaway(diner.spawnPos.x, diner.spawnPos.y);
           this.enterFreeRoam();
         }
       }
@@ -1316,12 +1580,19 @@ export class PorterGameScene extends Phaser.Scene {
       });
     }
 
-    this.hud?.onDialogue?.({
-      speaker: 'Bruised & Sidelined',
-      role: `Health 0% · Clinic -$${clinicFee.toFixed(2)}`,
-      text: wasInTransit
+    const bodyText =
+      cause === 'exhaustion'
+        ? wasInTransit
+          ? `Pushing past empty stamina left you collapsed from exhaustion and aborted the ${this.activeJob.packageName} run. $${totalCharge.toFixed(2)} was deducted from your bank balance for recovery and unpaid citations.`
+          : `Pushing past empty stamina left you collapsed on the sidewalk! $${clinicFee.toFixed(2)} was deducted from your bank balance for a quick recovery.`
+        : wasInTransit
         ? `Too many close calls with Maple Avenue traffic left you sidelined and aborted the ${this.activeJob.packageName} run. $${totalCharge.toFixed(2)} was deducted from your bank balance for first aid and unpaid citations.`
-        : `Too many close calls with traffic left you too bruised to keep walking! $${clinicFee.toFixed(2)} was deducted from your bank balance for quick first aid.`,
+        : `Too many close calls with traffic left you too bruised to keep walking! $${clinicFee.toFixed(2)} was deducted from your bank balance for quick first aid.`;
+
+    this.hud?.onDialogue?.({
+      speaker: cause === 'exhaustion' ? 'Collapsed from Exhaustion' : 'Bruised & Sidelined',
+      role: `Health 0% · Recovery -$${clinicFee.toFixed(2)}`,
+      text: bodyText,
       actions
     });
   }
@@ -1338,10 +1609,18 @@ export class PorterGameScene extends Phaser.Scene {
       const pos = this.map.gridToScreen(destLoc.npcPos.x, destLoc.npcPos.y);
       if (Phaser.Math.Distance.Between(this.playerX, this.playerY, pos.x, pos.y) < 76) {
         this.completeDelivery();
+        return;
+      }
+      const nearCounter = this.findNearestUnlockedFoodCounter(76);
+      if (nearCounter) {
+        this.openFoodCounterDialog(nearCounter.id);
       }
     } else if (this.phase === 'free_roam') {
+      const nearCounter = this.findNearestUnlockedFoodCounter(76);
       const nearNpc = this.findNearestUnlockedNpc(76);
-      if (nearNpc) {
+      if (nearCounter && (!nearNpc || nearCounter.dist < Phaser.Math.Distance.Between(this.playerX, this.playerY, this.map.gridToScreen(nearNpc.npcPos.x, nearNpc.npcPos.y).x, this.map.gridToScreen(nearNpc.npcPos.x, nearNpc.npcPos.y).y))) {
+        this.openFoodCounterDialog(nearCounter.id);
+      } else if (nearNpc) {
         this.openNpcConversation(nearNpc.id);
       }
     }
@@ -1658,6 +1937,19 @@ export class PorterGameScene extends Phaser.Scene {
       }
     }
 
+    // Subtle healing beacons on unlocked food counters (Diner + Bakery Pastry Counter) whenever injured
+    if (this.health < 100 && (this.phase === 'free_roam' || this.phase === 'in_transit')) {
+      for (const counter of Object.values(PORTER_FOOD_COUNTERS)) {
+        if (counter.requiredZone && !this.career.unlockedZones.includes(counter.requiredZone)) continue;
+        const cp = this.map.gridToScreen(counter.npcPos.x, counter.npcPos.y);
+        const col = counter.id === 'cedar_diner' ? 0xef4444 : 0xf59e0b;
+        this.beaconGraphics.lineStyle(2.2, col, 0.88);
+        this.beaconGraphics.strokeCircle(cp.x, cp.y, 17 * pulse);
+        this.beaconGraphics.fillStyle(col, 0.14);
+        this.beaconGraphics.fillCircle(cp.x, cp.y, 11 * pulse);
+      }
+    }
+
     if (this.activeViolation !== 'none') {
       this.beaconGraphics.lineStyle(3, 0xf43f5e, 0.9);
       this.beaconGraphics.strokeCircle(this.playerX, this.playerY, 17 * pulse);
@@ -1828,7 +2120,17 @@ export class PorterGameScene extends Phaser.Scene {
         broken: inter.broken
       })),
       availableNpcPins,
-      trackedLeadPos
+      trackedLeadPos,
+      foodCounterHealPins:
+        this.health < 100
+          ? Object.values(PORTER_FOOD_COUNTERS)
+              .filter(c => !c.requiredZone || this.career.unlockedZones.includes(c.requiredZone))
+              .map(c => ({
+                x: c.npcPos.x,
+                y: c.npcPos.y,
+                isPrimaryDiner: c.id === 'cedar_diner'
+              }))
+          : []
     };
 
     this.hud?.onTelemetry?.({
@@ -1838,7 +2140,6 @@ export class PorterGameScene extends Phaser.Scene {
       trackedLeadLabel: trackedLeadPos ? trackedLeadPos.label : null,
       elapsedSec: this.elapsedSec,
       health: Math.round(this.health),
-      healthRate: this.lastHealthRate,
       stamina: Math.round(this.stamina),
       staminaRate: this.lastStaminaRate,
       inPenaltyZone: this.weatherShade.isPenaltyZone(exposure),
@@ -1881,6 +2182,7 @@ export class PorterGameScene extends Phaser.Scene {
   private loadCareerState(): PorterCareerState {
     const fallback: PorterCareerState = {
       bankBalance: 0,
+      health: 100,
       unlockedZones: [],
       unlockedJobs: [PORTER_JOBS[0].id],
       recordsByJob: {}
@@ -1894,6 +2196,8 @@ export class PorterGameScene extends Phaser.Scene {
           : [PORTER_JOBS[0].id];
         return {
           bankBalance: typeof parsed.bankBalance === 'number' ? Math.round(parsed.bankBalance * 100) / 100 : 0,
+          health:
+            typeof parsed.health === 'number' ? Phaser.Math.Clamp(Math.round(parsed.health), 1, 100) : 100,
           unlockedZones: Array.isArray(parsed.unlockedZones) ? parsed.unlockedZones : [],
           unlockedJobs,
           recordsByJob: parsed.recordsByJob ?? {}

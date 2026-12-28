@@ -1,0 +1,12 @@
+# ==============================================================================
+# Segment: Reusable 6x4 East-West Scenic Street Continuation Stub
+# Placed along newly exposed outer edges when a parallel street expands the map
+# bounds, keeping cross-streets visually continuous off-screen.
+# ==============================================================================
+PROJECTION: orthographic
+BIOME: maple-avenue
+
+--- --- --- --- --- ---
+=rd =rd =rd =rd =rd =rd
+=rd =rd =rd =rd =rd =rd
+--- --- --- --- --- ---

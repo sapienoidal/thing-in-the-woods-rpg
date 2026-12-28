@@ -26,22 +26,6 @@ export function getPorterTemplate(): string {
       <section class="pt-viewport">
         <div id="pt-game-container" class="pt-canvas-frame"></div>
 
-        <!-- Live Neighborhood Minimap + Job Route Preview -->
-        <div id="pt-minimap-card" class="pt-minimap-card">
-          <div class="pt-minimap-head">
-            <span id="pt-minimap-title">Neighborhood Map</span>
-            <button type="button" id="pt-minimap-toggle" class="pt-minimap-toggle" title="Toggle minimap">−</button>
-          </div>
-          <div id="pt-minimap-body" class="pt-minimap-body">
-            <canvas id="pt-minimap-canvas" width="176" height="204"></canvas>
-            <div id="pt-minimap-legend" class="pt-minimap-legend">
-              <span><i class="pt-dot player"></i>You</span>
-              <span><i class="pt-dot dest"></i>Drop-off</span>
-              <span><i class="pt-dot barrier"></i>Closed</span>
-            </div>
-          </div>
-        </div>
-
         <!-- Floating Indoor NPC Dialogue / Delivery Receipt & Next-Job Overlay -->
         <div id="pt-dialogue-overlay" class="pt-dialogue-overlay" style="display: none;">
           <div class="pt-dialogue-card">
@@ -53,13 +37,24 @@ export function getPorterTemplate(): string {
               <span id="pt-dialogue-role" class="pt-dialogue-role">Maple Dispatch Clerk</span>
             </div>
             <p id="pt-dialogue-text" class="pt-dialogue-text"></p>
+
+            <!-- Dialog Tabs (shown when both Delivery Result and What's Next apply) -->
+            <div id="pt-dialogue-tabs" class="pt-tab-bar pt-dialogue-tabs" role="tablist" style="display: none;">
+              <button type="button" class="pt-tab-btn active" data-pt-dialog-tab="result" role="tab" aria-selected="true">
+                📦 Delivery Result
+              </button>
+              <button type="button" class="pt-tab-btn" data-pt-dialog-tab="next" role="tab" aria-selected="false">
+                🗺️ What’s Next
+              </button>
+            </div>
+
             <div id="pt-dialogue-summary" class="pt-delivery-summary" style="display: none;"></div>
             <div id="pt-dialogue-offers" class="pt-job-offers" style="display: none;"></div>
             <div id="pt-dialogue-actions" class="pt-dialogue-actions"></div>
           </div>
         </div>
 
-        <!-- Job Board / Past Runs Drawer Modal -->
+        <!-- Past Runs & Neighborhood Leads Modal -->
         <div id="pt-job-board-overlay" class="pt-job-board-overlay" style="display: none;">
           <div class="pt-job-board-card">
             <div class="pt-job-board-head">
@@ -79,108 +74,174 @@ export function getPorterTemplate(): string {
       </section>
 
       <aside class="pt-sidebar">
-        <div class="pt-card">
-          <h3>Active Delivery</h3>
-          <div class="pt-kpi-row">
-            <div class="pt-kpi">
-              <span class="pt-kpi-label">Clock</span>
-              <strong id="pt-clock" class="pt-kpi-val">0:00.0</strong>
+        <!-- Sidebar Card 1: Active Delivery / Free Roam Status <-> Neighborhood Map -->
+        <div class="pt-card pt-top-card">
+          <div class="pt-tab-bar" role="tablist">
+            <button type="button" id="pt-top-status-tab" class="pt-tab-btn active" data-pt-top-tab="status" role="tab" aria-selected="true">
+              📦 Active Delivery
+            </button>
+            <button type="button" id="pt-top-map-tab" class="pt-tab-btn" data-pt-top-tab="map" role="tab" aria-selected="false">
+              🗺️ Map
+            </button>
+          </div>
+
+          <div id="pt-panel-status" class="pt-tab-panel">
+            <!-- Active Delivery KPIs (hidden during Free Roam) -->
+            <div id="pt-active-kpis" class="pt-kpi-row">
+              <div class="pt-kpi">
+                <span class="pt-kpi-label">Clock</span>
+                <strong id="pt-clock" class="pt-kpi-val">0:00.0</strong>
+              </div>
+              <div class="pt-kpi">
+                <span class="pt-kpi-label">Est. Tip</span>
+                <strong id="pt-tip" class="pt-kpi-val pt-gold">$12.00</strong>
+              </div>
+              <div class="pt-kpi">
+                <span class="pt-kpi-label">Crossings</span>
+                <strong id="pt-crossings" class="pt-kpi-val">0</strong>
+              </div>
             </div>
-            <div class="pt-kpi">
-              <span class="pt-kpi-label">Est. Tip</span>
-              <strong id="pt-tip" class="pt-kpi-val pt-gold">$12.00</strong>
+
+            <!-- Universal Free-Roam KPIs (shown during Free Roam) -->
+            <div id="pt-freeroam-kpis" class="pt-kpi-row" style="display: none;">
+              <div class="pt-kpi">
+                <span class="pt-kpi-label">Bank</span>
+                <strong id="pt-status-bank" class="pt-kpi-val pt-gold">$0.00</strong>
+              </div>
+              <div class="pt-kpi">
+                <span class="pt-kpi-label">Zones</span>
+                <strong id="pt-status-zones" class="pt-kpi-val">1 / 3</strong>
+              </div>
+              <div class="pt-kpi">
+                <span class="pt-kpi-label">Leads</span>
+                <strong id="pt-status-jobs" class="pt-kpi-val">1 / 5</strong>
+              </div>
             </div>
-            <div class="pt-kpi">
-              <span class="pt-kpi-label">Crossings</span>
-              <strong id="pt-crossings" class="pt-kpi-val">0</strong>
+
+            <div class="pt-meter-block">
+              <div class="pt-meter-label">
+                <span>Health</span>
+                <strong id="pt-health-val" class="pt-health-val">100%</strong>
+              </div>
+              <div class="pt-bar-track"><div id="pt-health-bar" class="pt-bar-fill health" style="width: 100%;"></div></div>
+            </div>
+
+            <div class="pt-meter-block">
+              <div class="pt-meter-label">
+                <span>Stamina</span>
+                <span id="pt-exposure-pill" class="pt-exposure-pill indoors">Indoors</span>
+              </div>
+              <div class="pt-bar-track"><div id="pt-stamina-bar" class="pt-bar-fill stamina" style="width: 100%;"></div></div>
+            </div>
+
+            <div id="pt-parcel-block" class="pt-meter-block">
+              <div class="pt-meter-label">
+                <span>Parcel Condition</span>
+                <strong id="pt-condition-val">100%</strong>
+              </div>
+              <div class="pt-bar-track"><div id="pt-condition-bar" class="pt-bar-fill condition" style="width: 100%;"></div></div>
+            </div>
+
+            <div id="pt-fines-row" class="pt-stat-row">
+              <span>Traffic Fines</span>
+              <strong id="pt-fines" class="pt-fines-val">$0.00</strong>
+            </div>
+            <div id="pt-lead-row" class="pt-stat-row" style="display: none;">
+              <span>Tracked Lead</span>
+              <strong id="pt-tracked-lead" class="pt-signal-text">None (Explore freely)</strong>
+            </div>
+            <div class="pt-stat-row">
+              <span>Traffic Status</span>
+              <span id="pt-violation-pill" class="pt-violation-pill legal">Legal</span>
+            </div>
+            <div class="pt-stat-row">
+              <span>Weather</span>
+              <strong id="pt-weather-label">Hot 88°F (Prefer Shade)</strong>
+            </div>
+            <div id="pt-signal-row" class="pt-stat-row">
+              <span>Next Signal</span>
+              <strong id="pt-next-signal" class="pt-signal-text">—</strong>
             </div>
           </div>
 
-          <div class="pt-meter-block">
-            <div class="pt-meter-label">
-              <span>Health</span>
-              <strong id="pt-health-val" class="pt-health-val">100%</strong>
+          <div id="pt-panel-map" class="pt-tab-panel pt-map-panel" style="display: none;">
+            <div class="pt-map-panel-head">
+              <span id="pt-minimap-title" title="Neighborhood Map">Neighborhood Map</span>
             </div>
-            <div class="pt-bar-track"><div id="pt-health-bar" class="pt-bar-fill health" style="width: 100%;"></div></div>
-          </div>
-
-          <div class="pt-meter-block">
-            <div class="pt-meter-label">
-              <span>Stamina</span>
-              <span id="pt-exposure-pill" class="pt-exposure-pill indoors">Indoors</span>
+            <div class="pt-map-canvas-wrap">
+              <canvas id="pt-minimap-canvas" width="268" height="248"></canvas>
             </div>
-            <div class="pt-bar-track"><div id="pt-stamina-bar" class="pt-bar-fill stamina" style="width: 100%;"></div></div>
-          </div>
-
-          <div class="pt-meter-block">
-            <div class="pt-meter-label">
-              <span>Parcel Condition</span>
-              <strong id="pt-condition-val">100%</strong>
+            <div class="pt-minimap-legend">
+              <span><i class="pt-dot player"></i>You</span>
+              <span><i class="pt-dot dest"></i>Target</span>
+              <span><i class="pt-dot heal"></i>Heal</span>
+              <span><i class="pt-dot barrier"></i>Closed</span>
             </div>
-            <div class="pt-bar-track"><div id="pt-condition-bar" class="pt-bar-fill condition" style="width: 100%;"></div></div>
-          </div>
-
-          <div class="pt-stat-row">
-            <span>Traffic Fines</span>
-            <strong id="pt-fines" class="pt-fines-val">$0.00</strong>
-          </div>
-          <div class="pt-stat-row">
-            <span>Traffic Status</span>
-            <span id="pt-violation-pill" class="pt-violation-pill legal">Legal</span>
-          </div>
-          <div class="pt-stat-row">
-            <span>Weather</span>
-            <strong id="pt-weather-label">Hot 88°F (Prefer Shade)</strong>
-          </div>
-          <div class="pt-stat-row">
-            <span>Next Signal</span>
-            <strong id="pt-next-signal" class="pt-signal-text">—</strong>
           </div>
         </div>
 
-        <div class="pt-card">
-          <div class="pt-card-head">
-            <h3 id="pt-records-title">Job Best &amp; Worst</h3>
-            <button type="button" id="pt-clear-best" class="pt-btn-clear" title="Clear saved best &amp; worst records for this job" disabled>Clear</button>
+        <!-- Sidebar Card 2: Best/Worst Records <-> Courier Log -->
+        <div class="pt-card pt-bottom-card">
+          <div class="pt-tab-bar" role="tablist">
+            <button type="button" class="pt-tab-btn active" data-pt-bottom-tab="records" role="tab" aria-selected="true">
+              🏆 Records
+            </button>
+            <button type="button" id="pt-log-tab-btn" class="pt-tab-btn" data-pt-bottom-tab="log" role="tab" aria-selected="false">
+              📜 Courier Log
+            </button>
           </div>
-          <div class="pt-records-table">
-            <div class="pt-records-row pt-records-head">
-              <span>Metric</span>
-              <span>Best</span>
-              <span>Worst</span>
-            </div>
-            <div class="pt-records-row">
-              <span>Time</span>
-              <strong id="pt-best-time">—</strong>
-              <strong id="pt-worst-time" class="pt-worst-val">—</strong>
-            </div>
-            <div class="pt-records-row">
-              <span>Payout</span>
-              <strong id="pt-best-payout" class="pt-gold">—</strong>
-              <strong id="pt-worst-payout" class="pt-worst-val">—</strong>
-            </div>
-            <div class="pt-records-row">
-              <span>Tip</span>
-              <strong id="pt-best-tip" class="pt-gold">—</strong>
-              <strong id="pt-worst-tip" class="pt-worst-val">—</strong>
-            </div>
-            <div class="pt-records-row">
-              <span>Fines</span>
-              <strong id="pt-best-fines">—</strong>
-              <strong id="pt-worst-fines" class="pt-worst-val">—</strong>
-            </div>
-            <div class="pt-records-row">
-              <span>Grade</span>
-              <strong id="pt-best-grade" class="pt-grade">—</strong>
-              <strong id="pt-worst-grade" class="pt-worst-val">—</strong>
-            </div>
-          </div>
-          <div class="pt-stat-row pt-records-footer"><span>Completed Loops</span><strong id="pt-best-runs">0</strong></div>
-        </div>
 
-        <div class="pt-card pt-log-card">
-          <h3>Courier Log</h3>
-          <div id="pt-log" class="pt-log"></div>
+          <div id="pt-panel-records" class="pt-tab-panel pt-records-panel">
+            <div class="pt-card-head">
+              <h3 id="pt-records-title">Job Best &amp; Worst</h3>
+              <button type="button" id="pt-clear-best" class="pt-btn-clear" title="Clear saved best &amp; worst records for this job" disabled>Clear</button>
+            </div>
+            <div class="pt-records-table">
+              <div class="pt-records-row pt-records-head">
+                <span>Metric</span>
+                <span>Best</span>
+                <span>Worst</span>
+              </div>
+              <div class="pt-records-row">
+                <span>Time</span>
+                <strong id="pt-best-time">—</strong>
+                <strong id="pt-worst-time" class="pt-worst-val">—</strong>
+              </div>
+              <div class="pt-records-row">
+                <span>Payout</span>
+                <strong id="pt-best-payout" class="pt-gold">—</strong>
+                <strong id="pt-worst-payout" class="pt-worst-val">—</strong>
+              </div>
+              <div class="pt-records-row">
+                <span>Tip</span>
+                <strong id="pt-best-tip" class="pt-gold">—</strong>
+                <strong id="pt-worst-tip" class="pt-worst-val">—</strong>
+              </div>
+              <div class="pt-records-row">
+                <span>Fines</span>
+                <strong id="pt-best-fines">—</strong>
+                <strong id="pt-worst-fines" class="pt-worst-val">—</strong>
+              </div>
+              <div class="pt-records-row">
+                <span>Grade</span>
+                <strong id="pt-best-grade" class="pt-grade">—</strong>
+                <strong id="pt-worst-grade" class="pt-worst-val">—</strong>
+              </div>
+            </div>
+            <div class="pt-stat-row pt-records-footer">
+              <span id="pt-runs-label">Completed Loops</span>
+              <strong id="pt-best-runs">0</strong>
+            </div>
+            <div class="pt-records-actions">
+              <button type="button" id="pt-records-past-runs" class="pt-btn pt-btn-jobs pt-btn-full">
+                📋 View Past Runs &amp; Leads
+              </button>
+            </div>
+          </div>
+
+          <div id="pt-panel-log" class="pt-tab-panel pt-log-panel" style="display: none;">
+            <div id="pt-log" class="pt-log"></div>
+          </div>
         </div>
       </aside>
     </main>

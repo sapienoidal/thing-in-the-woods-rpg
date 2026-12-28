@@ -9,10 +9,149 @@ import {
 import mapleAvenueRaw from '../data/segments/maple_avenue.segment.txt?raw';
 import eastElmAnnexRaw from '../data/segments/east_elm_annex.segment.txt?raw';
 import westBirchAnnexRaw from '../data/segments/west_birch_annex.segment.txt?raw';
+import streetStubRaw from '../data/segments/street_stub_6x4.segment.txt?raw';
 
 export type DeliveryRatingTier = 'excellent' | 'good' | 'fair' | 'poor' | 'abysmal';
 export type PorterZoneId = 'zone_east_elm' | 'zone_west_birch';
-export type PorterLocationId = 'maple_dispatch' | 'shady_pines' | 'elm_bakery' | 'birch_florist';
+export type PorterLocationId = 'maple_dispatch' | 'shady_pines' | 'elm_bakery' | 'birch_florist' | 'cedar_diner';
+
+export type PorterFoodCounterId = 'cedar_diner' | 'elm_bakery_pastry';
+
+export interface PorterDinerMenuItem {
+  id: string;
+  name: string;
+  description: string;
+  cost: number;
+  healHp: number;
+  restoreStamina: number;
+  /** Shown only when the player is injured and cannot afford even the cheapest paid meal. */
+  brokeFallback?: boolean;
+}
+
+export interface PorterFoodCounterConfig {
+  id: PorterFoodCounterId;
+  venueName: string;
+  npcName: string;
+  npcRole: string;
+  npcTexture: string;
+  npcPos: { x: number; y: number };
+  requiredZone?: PorterZoneId;
+  menu: PorterDinerMenuItem[];
+  minPaidCost: number;
+  allowBrokeFallback: boolean;
+  /** Shown as a small efficiency hint in the counter menu header. */
+  valueTag: string;
+  greetings: {
+    low: (hp: number) => string;
+    injured: (hp: number) => string;
+    full: string;
+  };
+}
+
+export const DINER_MENU: PorterDinerMenuItem[] = [
+  {
+    id: 'coffee_toast',
+    name: '☕ Coffee & Buttered Toast',
+    description: 'Quick pick-me-up at the counter.',
+    cost: 2.5,
+    healHp: 30,
+    restoreStamina: 50
+  },
+  {
+    id: 'maple_pancakes',
+    name: '🥞 Maple Stack Pancakes',
+    description: 'Hot off the griddle—patches up road bruises and refills stamina.',
+    cost: 5.0,
+    healHp: 65,
+    restoreStamina: 100
+  },
+  {
+    id: 'courier_special',
+    name: '🍔 The Courier Special',
+    description: 'Burger, fries, and a cold shake—back to 100% Health & Stamina.',
+    cost: 8.0,
+    healHp: 100,
+    restoreStamina: 100
+  },
+  {
+    id: 'water_icepack',
+    name: '🧊 Tap Water & Ice Pack',
+    description: '"On the house, kid—rough shift out there?" (Available when low on cash)',
+    cost: 0,
+    healHp: 25,
+    restoreStamina: 40,
+    brokeFallback: true
+  }
+];
+
+export const BAKERY_PASTRY_MENU: PorterDinerMenuItem[] = [
+  {
+    id: 'almond_croissant',
+    name: '🥐 Almond Croissant',
+    description: 'Flaky, artisanal, and pricey—a light bite in a pinch.',
+    cost: 4.0,
+    healHp: 25,
+    restoreStamina: 40
+  },
+  {
+    id: 'berry_tart',
+    name: '🧁 Artisanal Berry Tart',
+    description: 'Boutique pastry counter favorite—convenient, though pricier per HP than the Diner.',
+    cost: 7.5,
+    healHp: 50,
+    restoreStamina: 75
+  },
+  {
+    id: 'pastry_espresso_flight',
+    name: '🍰 Pastry Box & Espresso Flight',
+    description: 'Rich sweets and double shots—convenient north-side fuel at boutique prices.',
+    cost: 12.0,
+    healHp: 80,
+    restoreStamina: 100
+  }
+];
+
+export const PORTER_FOOD_COUNTERS: Record<PorterFoodCounterId, PorterFoodCounterConfig> = {
+  cedar_diner: {
+    id: 'cedar_diner',
+    venueName: 'Cedar Corner Diner',
+    npcName: 'Gus',
+    npcRole: 'Cedar Corner Short-Order Cook',
+    npcTexture: 'pt_npc_gus',
+    npcPos: { x: 7, y: 25 },
+    menu: DINER_MENU,
+    minPaidCost: 2.5,
+    allowBrokeFallback: true,
+    valueTag: 'Best Value',
+    greetings: {
+      low: hp =>
+        `"Whoa, rough run out there! You look bruised up (${hp}% HP). Grab a stool and get a hot meal in you before heading back into traffic."`,
+      injured: hp =>
+        `"Welcome to Cedar Corner Diner! You're at ${hp}% Health—order something off the griddle to patch yourself back up."`,
+      full: `"Welcome to Cedar Corner Diner! You're looking healthy at 100% HP—feel free to grab a coffee or swing back anytime Maple Ave traffic clips you."`
+    }
+  },
+  elm_bakery_pastry: {
+    id: 'elm_bakery_pastry',
+    venueName: 'Elm Street Bakery · Pastry Counter',
+    npcName: 'Benny',
+    npcRole: 'Artisanal Pastry Clerk',
+    npcTexture: 'pt_npc_benny',
+    npcPos: { x: 23, y: 6 },
+    requiredZone: 'zone_east_elm',
+    menu: BAKERY_PASTRY_MENU,
+    minPaidCost: 4.0,
+    allowBrokeFallback: false,
+    valueTag: 'Boutique Prices',
+    greetings: {
+      low: hp =>
+        `"Goodness, you look wiped out (${hp}% HP)! Pastries aren't cheap like Gus's Diner down on Cedar, but a quick tart will keep you on your feet."`,
+      injured: hp =>
+        `"Welcome to the Elm Street pastry counter! Clara handles deliveries over at the left counter—care for an artisanal snack to top up your ${hp}% Health?"`,
+      full: `"Fresh out of the oven! Clara's over at the left counter for deliveries & courier jobs, or grab a pastry here whenever you need a quick boost."`
+    }
+  }
+};
 
 export interface PorterZoneConfig {
   id: PorterZoneId;
@@ -198,10 +337,10 @@ export const PORTER_LOCATIONS: Record<PorterLocationId, PorterLocationConfig> = 
     buildingName: 'Elm Street Bakery',
     shortLabel: 'Bakery',
     npcName: 'Clara',
-    npcRole: 'Elm Street Head Baker',
+    npcRole: 'Elm Street Dispatch & Delivery Counter',
     npcTexture: 'pt_npc_clara',
-    npcPos: { x: 22, y: 7 },
-    spawnPos: { x: 22, y: 8 },
+    npcPos: { x: 21, y: 6 },
+    spawnPos: { x: 21, y: 7 },
     buildingRect: { minX: 20, minY: 5, maxX: 24, maxY: 9 },
     markerColor: '#fb923c',
     requiredZone: 'zone_east_elm',
@@ -271,6 +410,25 @@ export const PORTER_LOCATIONS: Record<PorterLocationId, PorterLocationConfig> = 
         'Abysmal delivery. I think the flowers had a calmer life in a hailstorm.',
         'That was brutal. Warm up, catch your breath, and try that crossing again.'
       ]
+    }
+  },
+  cedar_diner: {
+    id: 'cedar_diner',
+    buildingName: 'Cedar Corner Diner',
+    shortLabel: 'Diner',
+    npcName: 'Gus',
+    npcRole: 'Cedar Corner Short-Order Cook',
+    npcTexture: 'pt_npc_gus',
+    npcPos: { x: 7, y: 25 },
+    spawnPos: { x: 7, y: 26 },
+    buildingRect: { minX: 5, minY: 23, maxX: 9, maxY: 27 },
+    markerColor: '#ef4444',
+    deliveryResponses: {
+      excellent: ['Hot diggity, right on time!'],
+      good: ['Nice run, kid!'],
+      fair: ['Made it in one piece!'],
+      poor: ['Rough shift out there, huh?'],
+      abysmal: ['Grab a booth and catch your breath!']
     }
   }
 };
@@ -490,6 +648,7 @@ export function createPorterRealmManager(
   manager.registerSegment(['maple-avenue', 'maple_avenue.segment.txt'], mapleAvenueRaw);
   manager.registerSegment(['east-elm-annex', 'east_elm_annex.segment.txt'], eastElmAnnexRaw);
   manager.registerSegment(['west-birch-annex', 'west_birch_annex.segment.txt'], westBirchAnnexRaw);
+  manager.registerSegment(['street-stub-6x4', 'street_stub_6x4.segment.txt'], streetStubRaw);
 
   const mapleRegion: RegionDefinition = {
     id: 'maple_avenue_region',
@@ -501,13 +660,23 @@ export function createPorterRealmManager(
     id: 'east_elm_region',
     name: 'East Elm Street Annex',
     biome: 'maple-avenue',
-    segments: [{ id: 'east_elm_seg', file: 'east_elm_annex.segment.txt', x: 0, y: 0, biome: 'maple-avenue' }]
+    segments: [
+      { id: 'east_elm_seg', file: 'east_elm_annex.segment.txt', x: 0, y: 0, biome: 'maple-avenue' },
+      // Continue Birch St (rows 19..22) and Cedar St (rows 28..31) through newly exposed East buffer cols 26..31
+      { id: 'east_birch_cont', file: 'street_stub_6x4.segment.txt', x: 11, y: 15, biome: 'maple-avenue' },
+      { id: 'east_cedar_cont', file: 'street_stub_6x4.segment.txt', x: 11, y: 24, biome: 'maple-avenue' }
+    ]
   };
   const westBirchRegion: RegionDefinition = {
     id: 'west_birch_region',
     name: 'West Birch Street Annex',
     biome: 'maple-avenue',
-    segments: [{ id: 'west_birch_seg', file: 'west_birch_annex.segment.txt', x: 0, y: 0, biome: 'maple-avenue' }]
+    segments: [
+      { id: 'west_birch_seg', file: 'west_birch_annex.segment.txt', x: 0, y: 0, biome: 'maple-avenue' },
+      // Continue Elm St (rows 10..13) and Cedar St (rows 28..31) through newly exposed West buffer cols -6..-1
+      { id: 'west_elm_cont', file: 'street_stub_6x4.segment.txt', x: 0, y: -4, biome: 'maple-avenue' },
+      { id: 'west_cedar_cont', file: 'street_stub_6x4.segment.txt', x: 0, y: 14, biome: 'maple-avenue' }
+    ]
   };
 
   manager.registerRegion(mapleRegion);

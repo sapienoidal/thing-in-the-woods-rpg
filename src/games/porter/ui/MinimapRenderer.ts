@@ -78,7 +78,7 @@ export class PorterMinimapRenderer {
     // Compute visible grid window: trim deep outer scenic tree buffers slightly so playable blocks read crisply,
     // and expand view automatically if previewing a job that unlocks a new zone!
     const unlocked = new Set<PorterZoneId>(terrain.unlockedZones);
-    let viewMinX = unlocked.has('zone_west_birch') ? -1 : 5;
+    let viewMinX = unlocked.has('zone_west_birch') ? -1 : 3;
     let viewMaxX = unlocked.has('zone_east_elm') ? 26 : 20;
     const viewMinY = 3;
     const viewMaxY = 39;
@@ -187,7 +187,7 @@ export class PorterMinimapRenderer {
       ctx.font = 'bold 8px Outfit, sans-serif';
       ctx.fillStyle = '#f8fafc';
       ctx.textAlign = 'center';
-      ctx.fillText(loc.shortLabel, rx + rw / 2, ry + rh / 2 + 2.5);
+      ctx.fillText(loc.shortLabel, rx + rw / 2, ry + rh / 2 + 2.5, Math.max(12, rw - 2));
     };
 
     for (const loc of Object.values(PORTER_LOCATIONS)) {
@@ -340,6 +340,17 @@ export class PorterMinimapRenderer {
           const ny = toPxY(npc.y + 0.5);
           this.drawPin(ctx, nx, ny, npc.isTrackedLead ? '#34d399' : '#f59e0b', npc.isTrackedLead ? '?' : '!');
         }
+      }
+
+      // Healing counter pins whenever the courier is injured (Diner best value + Bakery pastry counter if open)
+      for (const hpPin of dyn.foodCounterHealPins) {
+        this.drawPin(
+          ctx,
+          toPxX(hpPin.x + 0.5),
+          toPxY(hpPin.y + 0.5),
+          hpPin.isPrimaryDiner ? '#ef4444' : '#f59e0b',
+          '+'
+        );
       }
 
       // Player marker

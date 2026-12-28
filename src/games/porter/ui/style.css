@@ -215,80 +215,107 @@
   backdrop-filter: blur(8px);
 }
 
-/* Floating Neighborhood Minimap */
-.pt-minimap-card {
-  position: absolute;
-  top: 0.75rem;
-  right: 0.75rem;
-  z-index: 25;
-  background: rgba(10, 15, 24, 0.9);
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  border-radius: 10px;
-  padding: 0.42rem 0.5rem;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(6px);
-  pointer-events: auto;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+/* Reusable Segmented Tab Bar (Dialog, Top Sidebar Card, Bottom Sidebar Card) */
+.pt-tab-bar {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.35rem;
+  padding: 0.22rem;
+  margin-bottom: 0.65rem;
+  border-radius: 9px;
+  background: rgba(2, 6, 23, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.pt-minimap-card.previewing {
-  border-color: rgba(251, 191, 36, 0.85);
-  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.22), 0 10px 24px rgba(0, 0, 0, 0.65);
+.pt-dialogue-tabs {
+  margin-bottom: 0.7rem;
 }
 
-.pt-minimap-head {
+.pt-tab-btn {
+  padding: 0.38rem 0.55rem;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #94a3b8;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.pt-tab-btn:hover {
+  color: #f1f5f9;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.pt-tab-btn.active {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(245, 158, 11, 0.52);
+  color: #fef3c7;
+}
+
+.pt-tab-panel {
+  min-height: 0;
+}
+
+/* Sidebar Neighborhood Map Tab Panel */
+.pt-map-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.pt-map-panel-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 0.35rem;
-  font-size: 0.68rem;
+  min-width: 0;
+  font-size: 0.7rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: #cbd5e1;
 }
 
-.pt-minimap-card.collapsed .pt-minimap-head {
-  margin-bottom: 0;
+#pt-minimap-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.pt-minimap-card.collapsed .pt-minimap-body {
-  display: none;
-}
-
-.pt-minimap-toggle {
-  width: 20px;
-  height: 20px;
-  border-radius: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.06);
-  color: #e2e8f0;
-  font-size: 0.8rem;
-  line-height: 1;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.pt-minimap-body {
+.pt-map-canvas-wrap {
   display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
+  justify-content: center;
+  padding: 0.25rem;
+  border-radius: 8px;
+  background: rgba(2, 6, 23, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.pt-map-panel.previewing .pt-map-canvas-wrap {
+  border-color: rgba(251, 191, 36, 0.85);
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.18);
 }
 
 #pt-minimap-canvas {
   display: block;
+  width: 100%;
+  max-width: 268px;
+  height: auto;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .pt-minimap-legend {
   display: flex;
   justify-content: space-between;
   gap: 0.45rem;
-  font-size: 0.64rem;
+  font-size: 0.66rem;
   color: #94a3b8;
 }
 
@@ -307,6 +334,7 @@
 
 .pt-dot.player { background: #fef08a; }
 .pt-dot.dest { background: #38bdf8; }
+.pt-dot.heal { background: #ef4444; }
 .pt-dot.barrier { background: #f97316; border-radius: 2px; }
 
 /* Post-Delivery Job Offers (Outbound Parcel + Hot Tips) */
@@ -341,6 +369,37 @@
 .pt-offer-card.tip {
   border-color: rgba(56, 189, 248, 0.38);
   background: rgba(56, 189, 248, 0.08);
+}
+
+.pt-offer-card.diner {
+  border-color: rgba(239, 68, 68, 0.42);
+  background: rgba(239, 68, 68, 0.09);
+}
+
+.pt-offer-card.diner:hover:not(:disabled) {
+  border-color: #f87171;
+  background: rgba(239, 68, 68, 0.18);
+}
+
+.pt-offer-card:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.pt-diner-head {
+  justify-content: space-between;
+  width: 100%;
+}
+
+.pt-mini-pill.diner-unaffordable {
+  background: rgba(244, 63, 94, 0.22);
+  color: #fda4af;
+}
+
+.pt-spec-heal {
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.35);
 }
 
 .pt-offer-card:hover,
@@ -428,7 +487,7 @@
   color: #fcd34d;
 }
 
-/* Dispatch Job Board Modal */
+/* Past Runs & Neighborhood Leads Modal (centered inside unobstructed viewport) */
 .pt-job-board-overlay {
   position: absolute;
   inset: 0;
@@ -437,9 +496,8 @@
   backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: center;
   padding: 1rem;
-  padding-right: 13rem;
 }
 
 .pt-job-board-card {
@@ -575,12 +633,11 @@
 
 @media (max-width: 900px) {
   .pt-job-board-overlay {
-    padding-right: 1rem;
+    padding: 0.75rem;
   }
 
-  .pt-minimap-card {
-    top: 0.5rem;
-    right: 0.5rem;
+  .pt-bottom-card {
+    min-height: 240px;
   }
 }
 
@@ -1157,15 +1214,45 @@
   text-align: right;
 }
 
-.pt-log-card {
+.pt-bottom-card {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
+.pt-records-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.pt-records-actions {
+  margin-top: auto;
+  padding-top: 0.6rem;
+}
+
+.pt-btn-full {
+  width: 100%;
+  text-align: center;
+}
+
+.pt-log-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pt-negative {
+  color: #fb7185 !important;
+}
+
 .pt-log {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
