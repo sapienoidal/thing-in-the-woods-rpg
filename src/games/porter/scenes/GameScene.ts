@@ -5,14 +5,23 @@ import { createPorterBiomes } from '../config/biomes';
 import {
   createPorterRealmManager,
   DeliveryRatingTier,
+  getPorterJob,
   MAPLE_AVENUE_SCENARIO,
-  PorterScenarioConfig
+  PORTER_JOBS,
+  PORTER_LOCATIONS,
+  PORTER_ZONES,
+  PorterJobConfig,
+  PorterLocationConfig,
+  PorterLocationId,
+  PorterScenarioConfig,
+  PorterZoneId
 } from '../config/realms';
-import { TrafficSystem, TrafficViolationKind } from '../systems/TrafficSystem';
+import { SignalColor, TrafficSystem, TrafficViolationKind } from '../systems/TrafficSystem';
 import { PedestrianSystem } from '../systems/PedestrianSystem';
 import { ExposureZone, WeatherMode, WeatherShadeSystem } from '../systems/WeatherShadeSystem';
 
-export type DeliveryPhase = 'awaiting_pickup' | 'in_transit' | 'delivered' | 'failed';
+export type DeliveryPhase = 'free_roam' | 'awaiting_pickup' | 'in_transit' | 'delivered' | 'failed';
+export type { DeliveryRatingTier, PorterJobConfig, PorterLocationId, PorterZoneId };
 
 export interface PorterBestRecord {
   bestTimeSec: number;
@@ -28,14 +37,63 @@ export interface PorterBestRecord {
   runsCompleted: number;
 }
 
+export interface PorterCareerState {
+  bankBalance: number;
+  unlockedZones: PorterZoneId[];
+  unlockedJobs: string[];
+  recordsByJob: Record<string, PorterBestRecord>;
+}
+
+export type MinimapCellKind =
+  | 'lawn'
+  | 'tree'
+  | 'sidewalk'
+  | 'road'
+  | 'crosswalk'
+  | 'barricade'
+  | 'building'
+  | 'door';
+
+export interface MinimapTerrainSnapshot {
+  bounds: { minX: number; minY: number; maxX: number; maxY: number; width: number; height: number };
+  cells: MinimapCellKind[][];
+  shadedCols: number[];
+  sunnyCols: number[];
+  unlockedZones: PorterZoneId[];
+}
+
+export interface MinimapDynamicSnapshot {
+  playerGrid: { x: number; y: number };
+  pickupPos: { x: number; y: number };
+  dropoffPos: { x: number; y: number };
+  originLocationId: PorterLocationId;
+  destinationLocationId: PorterLocationId;
+  phase: DeliveryPhase;
+  waypoints: Array<{ x: number; y: number }>;
+  signals: Array<{ x: number; y: number; nsColor: SignalColor; ewColor: SignalColor; broken: boolean }>;
+  availableNpcPins: Array<{
+    locationId: PorterLocationId;
+    x: number;
+    y: number;
+    label: string;
+    isTrackedLead: boolean;
+  }>;
+  trackedLeadPos: { x: number; y: number; label: string } | null;
+}
+
 export interface PorterTelemetry {
   dayLoop: number;
+  activeJob: PorterJobConfig;
   phase: DeliveryPhase;
+  trackedLeadLabel: string | null;
   elapsedSec: number;
+  health: number;
+  healthRate: number;
   stamina: number;
   staminaRate: number;
   inPenaltyZone: boolean;
   packageCondition: number;
+  bankBalance: number;
   liveTip: number;
   trafficFines: number;
   activeViolation: TrafficViolationKind;
@@ -49,9 +107,11 @@ export interface PorterTelemetry {
   nextSignalText: string;
   playerGrid: { x: number; y: number };
   bestRecord: PorterBestRecord | null;
+  unlockedZones: PorterZoneId[];
+  unlockedJobs: string[];
+  recordsByJob: Record<string, PorterBestRecord>;
+  minimapDynamic: MinimapDynamicSnapshot;
 }
-
-export type { DeliveryRatingTier };
 
 export interface PorterPaymentBreakdown {
   baseFee: number;
@@ -82,6 +142,20 @@ export interface PorterDeliverySummary {
   violationSeconds: number;
   notesToSelf: string[];
   payment: PorterPaymentBreakdown;
+  bankBalanceAfter: number;
+}
+
+export interface PorterJobOffer {
+  kind: 'outbound' | 'tip';
+  /** True when the player is physically standing next to this job's origin NPC (shows full details + Accept). */
+  isLocalNpc: boolean;
+  job: PorterJobConfig;
+  originNpcName: string;
+  originBuildingName: string;
+  pitch: string;
+  unlocksNewZones: PorterZoneId[];
+  bestRecord: PorterBestRecord | null;
+  callback: () => void;
 }
 
 export interface PorterDialoguePayload {
@@ -89,23 +163,28 @@ export interface PorterDialoguePayload {
   role: string;
   text: string;
   deliverySummary?: PorterDeliverySummary;
+  jobOffers?: PorterJobOffer[];
   actions: Array<{ label: string; primary?: boolean; callback: () => void }>;
 }
 
 export interface PorterHUDCallbacks {
   onTelemetry?: (t: PorterTelemetry) => void;
+  onMapChanged?: (terrain: MinimapTerrainSnapshot) => void;
   onLog?: (msg: string, kind?: 'system' | 'pickup' | 'warning' | 'success' | 'danger') => void;
   onDialogue?: (payload: PorterDialoguePayload | null) => void;
+  onOpenJobBoard?: () => void;
 }
 
-const STORAGE_KEY = 'PORTER_SCENARIO1_BEST_V1';
+const LEGACY_STORAGE_KEY = 'PORTER_SCENARIO1_BEST_V1';
+const CAREER_STORAGE_KEY = 'PORTER_CAREER_V2';
 
 /**
- * Porter POC Scene — "Maple Avenue Morning" (Groundhog Day Time-Attack)
+ * Porter Scene — Expanding Maple Avenue Neighborhood
  *
- * Smooth continuous movement constrained to the shared 2D orthographic GridMap,
- * with real-time traffic signals & slow neighborhood vehicles, dog walkers,
- * sun-vs-shade stamina drain, near-miss sidewalk retreat penalties, and indoor NPC handoffs.
+ * Hybrid Groundhog Day time-attack + in-world courier progression:
+ * - Complete deliveries to unlock outbound handoffs from the destination NPC and tips for new runs.
+ * - Accepting jobs in new areas dynamically expands the map by removing contradicted perimeter barriers.
+ * - Replay any unlocked job deterministically to beat per-job Best/Worst records.
  */
 export class PorterGameScene extends Phaser.Scene {
   private readonly tileSize = 48;
@@ -118,8 +197,7 @@ export class PorterGameScene extends Phaser.Scene {
 
   private playerSprite!: Phaser.GameObjects.Image;
   private parcelBadge!: Phaser.GameObjects.Rectangle;
-  private originNpcSprite!: Phaser.GameObjects.Image;
-  private destNpcSprite!: Phaser.GameObjects.Image;
+  private npcSprites: Map<PorterLocationId, Phaser.GameObjects.Image> = new Map();
   private beaconGraphics!: Phaser.GameObjects.Graphics;
 
   private hud?: PorterHUDCallbacks;
@@ -133,6 +211,15 @@ export class PorterGameScene extends Phaser.Scene {
     SPACE: Phaser.Input.Keyboard.Key;
     R: Phaser.Input.Keyboard.Key;
   };
+
+  // Career & active job state
+  private career: PorterCareerState = {
+    bankBalance: 0,
+    unlockedZones: [],
+    unlockedJobs: [PORTER_JOBS[0].id],
+    recordsByJob: {}
+  };
+  private activeJob: PorterJobConfig = PORTER_JOBS[0];
 
   // Continuous movement & safety state
   private playerX: number = 0;
@@ -149,6 +236,8 @@ export class PorterGameScene extends Phaser.Scene {
   private dayLoop: number = 1;
   private phase: DeliveryPhase = 'awaiting_pickup';
   private elapsedSec: number = 0;
+  private health: number = 100;
+  private lastHealthRate: number = 0;
   private stamina: number = 100;
   private lastStaminaRate: number = 0;
   private packageCondition: number = 100;
@@ -160,8 +249,13 @@ export class PorterGameScene extends Phaser.Scene {
   private violationTickAccum: number = 0;
   private activeViolation: TrafficViolationKind = 'none';
   private isDialogueOpen: boolean = false;
-  private bestRecord: PorterBestRecord | null = null;
   private lastTelemetryPushMs: number = 0;
+
+  // Free-roam & NPC conversation state
+  private trackedLeadLocationId: PorterLocationId | null = null;
+  private trackedLeadJobId: string | null = null;
+  private suppressAutoTalkLocId: PorterLocationId | null = null;
+  private activeConversationSingleAccept: (() => void) | null = null;
 
   constructor() {
     super('PorterGameScene');
@@ -171,12 +265,33 @@ export class PorterGameScene extends Phaser.Scene {
     this.hud = hud;
   }
 
+  public getActiveJob(): PorterJobConfig {
+    return this.activeJob;
+  }
+
+  public getCareerState(): PorterCareerState {
+    return this.career;
+  }
+
+  public getOriginLocation(job: PorterJobConfig = this.activeJob): PorterLocationConfig {
+    return PORTER_LOCATIONS[job.originLocationId];
+  }
+
+  public getDestinationLocation(job: PorterJobConfig = this.activeJob): PorterLocationConfig {
+    return PORTER_LOCATIONS[job.destinationLocationId];
+  }
+
   create() {
-    this.bestRecord = this.loadBestRecord();
+    this.career = this.loadCareerState();
 
     const semantics = createPorterSemantics();
     const biomes = createPorterBiomes();
     const realmManager = createPorterRealmManager(biomes, semantics);
+
+    // Apply any already-unlocked universe expansion zones before initial realm load
+    for (const zoneId of this.career.unlockedZones) {
+      realmManager.setStoryFlag(zoneId, true);
+    }
 
     const projection = new OrthographicProjection({
       tileWidth: this.tileSize,
@@ -195,7 +310,7 @@ export class PorterGameScene extends Phaser.Scene {
       realmManager,
       spriteScaleMode: 'tile-fit',
       initialRealmId: this.scenario.realmId,
-      frustumMarginX: 200,
+      frustumMarginX: 220,
       frustumMarginY: 220
     });
     this.map.enableStreaming(true);
@@ -211,28 +326,11 @@ export class PorterGameScene extends Phaser.Scene {
     );
     this.pedestrians = new PedestrianSystem(this, this.scenario, this.tileSize);
 
-    // Spawn indoor NPCs (Mina at Dispatch, Arthur at Shady Pines Studio)
-    const minaPos = this.map.gridToScreen(this.scenario.originNpc.pos.x, this.scenario.originNpc.pos.y);
-    this.originNpcSprite = this.add
-      .image(minaPos.x, minaPos.y, 'pt_npc_mina')
-      .setOrigin(0.5, 0.5)
-      .setDepth(1420)
-      .setInteractive({ useHandCursor: true });
-    this.originNpcSprite.on('pointerdown', () => this.tryInteractWithNPC());
-
-    const arthurPos = this.map.gridToScreen(this.scenario.destinationNpc.pos.x, this.scenario.destinationNpc.pos.y);
-    this.destNpcSprite = this.add
-      .image(arthurPos.x, arthurPos.y, 'pt_npc_arthur')
-      .setOrigin(0.5, 0.5)
-      .setDepth(1420)
-      .setInteractive({ useHandCursor: true });
-    this.destNpcSprite.on('pointerdown', () => this.tryInteractWithNPC());
-
     this.beaconGraphics = this.add.graphics().setDepth(1650);
 
     // Spawn player sprite + carried parcel badge
-    const spawn = this.map.getPlayerSpawn() ?? { x: 17, y: 36 };
-    const spawnScreen = this.map.gridToScreen(spawn.x, spawn.y);
+    const originLoc = this.getOriginLocation();
+    const spawnScreen = this.map.gridToScreen(originLoc.spawnPos.x, originLoc.spawnPos.y);
     this.playerSprite = this.add.image(spawnScreen.x, spawnScreen.y, 'pt_courier').setOrigin(0.5, 0.5).setDepth(1500);
     this.parcelBadge = this.add
       .rectangle(spawnScreen.x + 10, spawnScreen.y + 4, 10, 8, 0xd97706)
@@ -240,13 +338,7 @@ export class PorterGameScene extends Phaser.Scene {
       .setDepth(1505)
       .setVisible(false);
 
-    // Clamp camera strictly inside the authored neighborhood so off-screen traffic spawn/despawn stays hidden
-    this.cameras.main.setBounds(
-      0,
-      0,
-      this.scenario.mapCols * this.tileSize,
-      this.scenario.mapRows * this.tileSize
-    );
+    this.syncWorldBoundsAndNpcs();
     this.cameras.main.startFollow(this.playerSprite, true, 0.14, 0.14);
 
     // Keyboard controls
@@ -263,7 +355,11 @@ export class PorterGameScene extends Phaser.Scene {
 
     this.keys.E.on('down', () => this.tryInteractWithNPC());
     this.keys.SPACE.on('down', () => {
-      if (this.phase === 'awaiting_pickup' && this.isDialogueOpen) {
+      if (this.isDialogueOpen && this.activeConversationSingleAccept) {
+        const fn = this.activeConversationSingleAccept;
+        this.activeConversationSingleAccept = null;
+        fn();
+      } else if (this.phase === 'awaiting_pickup' && this.isDialogueOpen) {
         this.acceptPickup();
       } else {
         this.tryInteractWithNPC();
@@ -281,8 +377,40 @@ export class PorterGameScene extends Phaser.Scene {
       this.setNavigationTarget(pointer, false);
     });
 
-    // Start Day Loop #1
-    this.restartDay(false);
+    // Start initial job (Maple Avenue Morning)
+    this.startJob(PORTER_JOBS[0].id, { keepPosition: false, autoAccept: false, resetLoopCount: true });
+  }
+
+  private syncWorldBoundsAndNpcs() {
+    const bounds = this.map.getRealmManager().getWorldBounds();
+    this.cameras.main.setBounds(
+      bounds.minX * this.tileSize,
+      bounds.minY * this.tileSize,
+      bounds.width * this.tileSize,
+      bounds.height * this.tileSize
+    );
+    this.traffic.setWorldBounds(bounds);
+
+    // Ensure every unlocked location's NPC sprite exists (and remove any locked ones on career reset)
+    for (const loc of Object.values(PORTER_LOCATIONS)) {
+      const unlocked = !loc.requiredZone || this.career.unlockedZones.includes(loc.requiredZone);
+      const existing = this.npcSprites.get(loc.id);
+      if (unlocked && !existing) {
+        const pos = this.map.gridToScreen(loc.npcPos.x, loc.npcPos.y);
+        const sprite = this.add
+          .image(pos.x, pos.y, loc.npcTexture)
+          .setOrigin(0.5, 0.5)
+          .setDepth(1420)
+          .setInteractive({ useHandCursor: true });
+        sprite.on('pointerdown', () => this.handleNpcSpriteClick(loc.id));
+        this.npcSprites.set(loc.id, sprite);
+      } else if (!unlocked && existing) {
+        existing.destroy();
+        this.npcSprites.delete(loc.id);
+      }
+    }
+
+    this.hud?.onMapChanged?.(this.buildMinimapTerrain());
   }
 
   private clearNavigationPath() {
@@ -292,9 +420,10 @@ export class PorterGameScene extends Phaser.Scene {
   }
 
   private resolveClickableTile(worldX: number, worldY: number): { gx: number; gy: number } | null {
+    const bounds = this.map.getRealmManager().getWorldBounds();
     const rawGrid = this.map.screenToGrid(worldX, worldY);
-    const gx = Phaser.Math.Clamp(rawGrid.x, 0, this.scenario.mapCols - 1);
-    const gy = Phaser.Math.Clamp(rawGrid.y, 0, this.scenario.mapRows - 1);
+    const gx = Phaser.Math.Clamp(rawGrid.x, bounds.minX, bounds.maxX);
+    const gy = Phaser.Math.Clamp(rawGrid.y, bounds.minY, bounds.maxY);
 
     if (this.map.isWalkable(gx, gy)) {
       return { gx, gy };
@@ -307,7 +436,7 @@ export class PorterGameScene extends Phaser.Scene {
         if (dx === 0 && dy === 0) continue;
         const nx = gx + dx;
         const ny = gy + dy;
-        if (nx < 0 || nx >= this.scenario.mapCols || ny < 0 || ny >= this.scenario.mapRows) continue;
+        if (nx < bounds.minX || nx > bounds.maxX || ny < bounds.minY || ny > bounds.maxY) continue;
         if (!this.map.isWalkable(nx, ny)) continue;
         const center = this.map.gridToScreen(nx, ny);
         const dist = Phaser.Math.Distance.Between(worldX, worldY, center.x, center.y);
@@ -369,7 +498,10 @@ export class PorterGameScene extends Phaser.Scene {
     const targetScreen = this.map.gridToScreen(dest.gx, dest.gy);
 
     // Tapping the tile you are currently standing on stops movement (handy for resting / waiting at lights on mobile)
-    if (allowTapSelfToStop && Phaser.Math.Distance.Between(this.playerX, this.playerY, targetScreen.x, targetScreen.y) < 16) {
+    if (
+      allowTapSelfToStop &&
+      Phaser.Math.Distance.Between(this.playerX, this.playerY, targetScreen.x, targetScreen.y) < 16
+    ) {
       this.clearNavigationPath();
       return;
     }
@@ -408,31 +540,208 @@ export class PorterGameScene extends Phaser.Scene {
     this.pushTelemetry(true);
   }
 
+  /**
+   * Clears the saved Best/Worst record for the currently active job.
+   */
   public clearBestRecord() {
-    this.bestRecord = null;
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // Ignore storage errors
-    }
-    this.hud?.onLog?.('Personal best scores cleared.', 'system');
+    delete this.career.recordsByJob[this.activeJob.id];
+    this.saveCareerState();
+    this.hud?.onLog?.(`Cleared personal records for "${this.activeJob.title}".`, 'system');
     this.pushTelemetry(true);
   }
 
   /**
-   * Resets the entire Maple Avenue scenario deterministically (Groundhog Day loop).
+   * Resets all job records and re-locks expanded neighborhood zones back to Day 1.
    */
-  public restartDay(incrementLoop: boolean = true) {
+  public resetCareer() {
+    const realmManager = this.map.getRealmManager();
+    for (const zoneId of Object.keys(PORTER_ZONES) as PorterZoneId[]) {
+      realmManager.setStoryFlag(zoneId, false);
+    }
+    this.career = {
+      bankBalance: 0,
+      unlockedZones: [],
+      unlockedJobs: [PORTER_JOBS[0].id],
+      recordsByJob: {}
+    };
+    this.health = 100;
+    this.saveCareerState();
+    this.map.loadRealm(this.scenario.realmId);
+    this.syncWorldBoundsAndNpcs();
+    this.hud?.onLog?.('Career reset — neighborhood barricades restored to Day 1.', 'system');
+    this.trackedLeadLocationId = null;
+    this.trackedLeadJobId = null;
+    this.suppressAutoTalkLocId = null;
+    this.startJob(PORTER_JOBS[0].id, { keepPosition: false, autoAccept: false, resetLoopCount: true });
+  }
+
+  private ensureZonesUnlocked(zones: PorterZoneId[]) {
+    const newlyUnlocked: PorterZoneId[] = [];
+    const realmManager = this.map.getRealmManager();
+    for (const zoneId of zones) {
+      if (!this.career.unlockedZones.includes(zoneId)) {
+        this.career.unlockedZones.push(zoneId);
+        newlyUnlocked.push(zoneId);
+      }
+      realmManager.setStoryFlag(zoneId, true);
+    }
+
+    if (newlyUnlocked.length > 0) {
+      this.saveCareerState();
+      this.map.loadRealm(this.scenario.realmId);
+      this.syncWorldBoundsAndNpcs();
+      for (const z of newlyUnlocked) {
+        this.hud?.onLog?.(
+          `🚧 Barricades cleared! ${PORTER_ZONES[z].name} is now open on your neighborhood map.`,
+          'pickup'
+        );
+      }
+    }
+  }
+
+  /**
+   * Returns all unlocked jobs dispatched personally by the NPC at `locationId`.
+   */
+  public getJobsOfferedByNpc(locationId: PorterLocationId): PorterJobConfig[] {
+    const jobs = PORTER_JOBS.filter(
+      j => j.originLocationId === locationId && this.career.unlockedJobs.includes(j.id)
+    );
+    // If the player walked here following a tracked tip, sort that job first
+    if (this.trackedLeadJobId) {
+      jobs.sort((a, b) => (a.id === this.trackedLeadJobId ? -1 : b.id === this.trackedLeadJobId ? 1 : 0));
+    }
+    return jobs;
+  }
+
+  /**
+   * Enters free-roam mode right where the player is standing so they can walk around
+   * the unlocked neighborhood and talk to NPCs in person for job details.
+   */
+  public enterFreeRoam(opts: { trackLocationId?: PorterLocationId; trackJobId?: string } = {}) {
+    this.phase = 'free_roam';
+    this.isDialogueOpen = false;
+    this.activeConversationSingleAccept = null;
+    this.parcelBadge.setVisible(false);
+    this.elapsedSec = 0;
+    this.packageCondition = 100;
+    this.avenueCrossings = 0;
+    this.trafficFines = 0;
+    this.violationSeconds = 0;
+    this.violationTickAccum = 0;
+    this.activeViolation = 'none';
+    this.clearNavigationPath();
+
+    // Suppress immediate auto-reopen for whichever NPC the player is standing beside right now
+    const nearestNpc = this.findNearestUnlockedNpc(60);
+    this.suppressAutoTalkLocId = nearestNpc ? nearestNpc.id : null;
+
+    if (opts.trackLocationId) {
+      const targetLoc = PORTER_LOCATIONS[opts.trackLocationId];
+      if (targetLoc.requiredZone) {
+        this.ensureZonesUnlocked([targetLoc.requiredZone]);
+      }
+      this.trackedLeadLocationId = opts.trackLocationId;
+      this.trackedLeadJobId = opts.trackJobId ?? null;
+      this.hud?.onLog?.(
+        `🧭 Free Roam: Head to ${targetLoc.buildingName} and talk to ${targetLoc.npcName} for job details.`,
+        'system'
+      );
+    } else {
+      this.hud?.onLog?.(
+        '🚶 Free Roam: Walk up to any NPC with a gold beacon to hear their available jobs.',
+        'system'
+      );
+    }
+
+    this.hud?.onDialogue?.(null);
+    this.pushTelemetry(true);
+  }
+
+  /**
+   * Follows a tip pointing to another NPC elsewhere in the neighborhood:
+   * unlocks that lead and drops the player into Free Roam with a minimap waypoint
+   * so they navigate there and speak with that NPC in person.
+   */
+  public followTipToNpc(jobId: string) {
+    const job = getPorterJob(jobId);
+    if (!this.career.unlockedJobs.includes(job.id)) {
+      this.career.unlockedJobs.push(job.id);
+      this.saveCareerState();
+    }
+
+    const originLoc = PORTER_LOCATIONS[job.originLocationId];
+    const originPos = this.map.gridToScreen(originLoc.npcPos.x, originLoc.npcPos.y);
+    // If the player is already standing right next to that NPC, just talk to them directly!
+    if (Phaser.Math.Distance.Between(this.playerX, this.playerY, originPos.x, originPos.y) < 76) {
+      this.trackedLeadLocationId = originLoc.id;
+      this.trackedLeadJobId = job.id;
+      this.openNpcConversation(originLoc.id);
+      return;
+    }
+
+    this.enterFreeRoam({
+      trackLocationId: job.originLocationId,
+      trackJobId: job.id
+    });
+  }
+
+  /**
+   * Switches to / replays a job (used for Groundhog Day replays or starting an accepted local NPC job).
+   */
+  public startJob(
+    jobId: string,
+    opts: { keepPosition?: boolean; autoAccept?: boolean; resetLoopCount?: boolean } = {}
+  ) {
+    const job = getPorterJob(jobId);
+    const isSwitchingJob = job.id !== this.activeJob.id;
+    this.activeJob = job;
+    this.trackedLeadLocationId = null;
+    this.trackedLeadJobId = null;
+    this.activeConversationSingleAccept = null;
+
+    if (!this.career.unlockedJobs.includes(job.id)) {
+      this.career.unlockedJobs.push(job.id);
+    }
+
+    this.ensureZonesUnlocked(job.requiredZones);
+    this.saveCareerState();
+
+    // Configure per-job weather & intersection signals
+    this.traffic.setBrokenIntersections(job.brokenIntersections ?? []);
+    this.weatherShade.setWeather(job.defaultWeather);
+
+    if (opts.resetLoopCount || isSwitchingJob) {
+      this.dayLoop = 1;
+    }
+
+    this.restartDay(false, {
+      keepPosition: opts.keepPosition,
+      autoAccept: opts.autoAccept
+    });
+  }
+
+  /**
+   * Resets the currently active job deterministically (Groundhog Day loop).
+   */
+  public restartDay(
+    incrementLoop: boolean = true,
+    opts: { keepPosition?: boolean; autoAccept?: boolean } = {}
+  ) {
     if (incrementLoop) {
       this.dayLoop += 1;
     }
 
+    const originLoc = this.getOriginLocation();
+    const destLoc = this.getDestinationLocation();
+
     this.phase = 'awaiting_pickup';
     this.elapsedSec = 0;
     this.stamina = 100;
+    if (!opts.keepPosition) {
+      this.health = 100;
+    }
     this.packageCondition = 100;
     this.avenueCrossings = 0;
-    this.lastAvenueSide = 'east';
     this.nearMisses = 0;
     this.trafficFines = 0;
     this.violationSeconds = 0;
@@ -443,59 +752,170 @@ export class PorterGameScene extends Phaser.Scene {
     this.clearNavigationPath();
     this.parcelBadge.setVisible(false);
 
-    const spawn = this.map.getPlayerSpawn() ?? { x: 17, y: 36 };
-    const screen = this.map.gridToScreen(spawn.x, spawn.y);
+    let spawnGrid = originLoc.spawnPos;
+    if (opts.keepPosition) {
+      const curGrid = this.map.screenToGrid(this.playerX, this.playerY);
+      if (this.map.isWalkable(curGrid.x, curGrid.y)) {
+        spawnGrid = curGrid;
+      }
+    }
+
+    const screen = this.map.gridToScreen(spawnGrid.x, spawnGrid.y);
     this.playerX = screen.x;
     this.playerY = screen.y;
     this.lastSafePos = { x: screen.x, y: screen.y };
-    this.lastGridCell = { x: spawn.x, y: spawn.y };
+    this.lastGridCell = { x: spawnGrid.x, y: spawnGrid.y };
+    this.lastAvenueSide = spawnGrid.x <= this.scenario.westSidewalkCol ? 'west' : 'east';
 
     this.tweens.killTweensOf(this.playerSprite);
     this.playerSprite.setPosition(this.playerX, this.playerY);
     this.parcelBadge.setPosition(this.playerX + 10, this.playerY + 4);
 
     this.cameras.main.centerOn(this.playerX, this.playerY);
-    this.map.updateFrustum(this.cameras.main, spawn.x, spawn.y, true);
-    this.map.checkBuildingCutaway(spawn.x, spawn.y);
+    this.map.updateFrustum(this.cameras.main, spawnGrid.x, spawnGrid.y, true);
+    this.map.checkBuildingCutaway(spawnGrid.x, spawnGrid.y);
 
     // Deterministic reset of traffic lights, cars, and dog walkers
     this.traffic.reset();
     this.pedestrians.reset();
 
-    this.hud?.onLog?.(
-      `☀️ Day Loop #${this.dayLoop} — Inside Maple Dispatch Lobby. Talk to Mina to pick up the parcel.`,
-      'system'
-    );
-    this.openPickupDialogue();
-    this.pushTelemetry(true);
+    if (opts.autoAccept) {
+      this.acceptPickup();
+    } else {
+      this.hud?.onLog?.(
+        `☀️ ${this.activeJob.title} (Loop #${this.dayLoop}) — Talk to ${originLoc.npcName} inside ${originLoc.buildingName} to head for ${destLoc.buildingName}.`,
+        'system'
+      );
+      this.openPickupDialogue();
+      this.pushTelemetry(true);
+    }
   }
 
   private openPickupDialogue() {
+    this.openNpcConversation(this.activeJob.originLocationId, this.activeJob.id);
+  }
+
+  /**
+   * Opens an in-person NPC conversation showing full details ONLY for jobs that this
+   * specific NPC personally dispatches (since the player is standing right next to them).
+   */
+  public openNpcConversation(locationId: PorterLocationId, highlightJobId?: string) {
+    const loc = PORTER_LOCATIONS[locationId];
+    const offeredJobs = this.getJobsOfferedByNpc(locationId);
+
+    if (highlightJobId) {
+      offeredJobs.sort((a, b) => (a.id === highlightJobId ? -1 : b.id === highlightJobId ? 1 : 0));
+    }
+
+    if (this.trackedLeadLocationId === locationId) {
+      this.trackedLeadLocationId = null;
+      this.trackedLeadJobId = null;
+    }
+
     this.isDialogueOpen = true;
     this.clearNavigationPath();
-    const npc = this.scenario.originNpc;
-    this.hud?.onDialogue?.({
-      speaker: npc.name,
-      role: npc.role,
-      text: `${npc.greeting} [${npc.packageName} — ${npc.packageNote}]`,
-      actions: [
-        {
-          label: '📦 Pick Up Parcel & Start Clock (Space)',
-          primary: true,
-          callback: () => this.acceptPickup()
+
+    const jobOffers: PorterJobOffer[] = offeredJobs.map(job => {
+      const unlocksNewZones = job.requiredZones.filter(z => !this.career.unlockedZones.includes(z));
+      return {
+        kind: 'outbound',
+        isLocalNpc: true,
+        job,
+        originNpcName: loc.npcName,
+        originBuildingName: loc.buildingName,
+        pitch: `${job.pickupGreeting} (${job.packageNote})`,
+        unlocksNewZones,
+        bestRecord: this.career.recordsByJob[job.id] ?? null,
+        callback: () => {
+          this.activeConversationSingleAccept = null;
+          if (this.phase === 'awaiting_pickup' && job.id === this.activeJob.id) {
+            this.acceptPickup();
+          } else {
+            this.startJob(job.id, {
+              keepPosition: true,
+              autoAccept: true,
+              resetLoopCount: job.id !== this.activeJob.id
+            });
+          }
         }
-      ]
+      };
     });
+
+    this.activeConversationSingleAccept = jobOffers.length === 1 ? jobOffers[0].callback : null;
+
+    const greetingText =
+      jobOffers.length === 0
+        ? `"Good to see you! I don't have any parcels heading out right now—check with the other shops around Maple Avenue."`
+        : jobOffers.length === 1
+        ? `"${jobOffers[0].job.pickupGreeting}"`
+        : `"Good timing! I've got ${jobOffers.length} parcels ready to go from ${loc.buildingName}. Hover one to check the route on your map, and let me know which one you're taking!"`;
+
+    const actions: Array<{ label: string; primary?: boolean; callback: () => void }> = [
+      {
+        label: '🚶 Step Away (Free Roam)',
+        callback: () => this.enterFreeRoam()
+      }
+    ];
+    if (jobOffers.length === 1) {
+      actions.push({
+        label: `📦 Accept "${jobOffers[0].job.title}" & Start Clock (Space)`,
+        primary: true,
+        callback: () => jobOffers[0].callback()
+      });
+    }
+
+    this.hud?.onDialogue?.({
+      speaker: loc.npcName,
+      role: `${loc.npcRole} · ${loc.buildingName}`,
+      text: greetingText,
+      jobOffers,
+      actions
+    });
+
+    this.pushTelemetry(true);
+  }
+
+  private handleNpcSpriteClick(locationId: PorterLocationId) {
+    if (this.isDialogueOpen || this.isRetreating) return;
+
+    const loc = PORTER_LOCATIONS[locationId];
+    const pos = this.map.gridToScreen(loc.npcPos.x, loc.npcPos.y);
+    const dist = Phaser.Math.Distance.Between(this.playerX, this.playerY, pos.x, pos.y);
+
+    if (this.phase === 'in_transit' && locationId === this.activeJob.destinationLocationId && dist < 76) {
+      this.completeDelivery();
+      return;
+    }
+
+    if ((this.phase === 'free_roam' || this.phase === 'awaiting_pickup') && dist < 76) {
+      this.openNpcConversation(locationId);
+    }
+  }
+
+  private findNearestUnlockedNpc(maxDistPx: number): PorterLocationConfig | null {
+    let best: { loc: PorterLocationConfig; dist: number } | null = null;
+    for (const loc of Object.values(PORTER_LOCATIONS)) {
+      if (loc.requiredZone && !this.career.unlockedZones.includes(loc.requiredZone)) continue;
+      const pos = this.map.gridToScreen(loc.npcPos.x, loc.npcPos.y);
+      const dist = Phaser.Math.Distance.Between(this.playerX, this.playerY, pos.x, pos.y);
+      if (dist <= maxDistPx && (!best || dist < best.dist)) {
+        best = { loc, dist };
+      }
+    }
+    return best ? best.loc : null;
   }
 
   private acceptPickup() {
     if (this.phase !== 'awaiting_pickup') return;
     this.phase = 'in_transit';
     this.isDialogueOpen = false;
+    this.activeConversationSingleAccept = null;
     this.parcelBadge.setVisible(true);
     this.hud?.onDialogue?.(null);
+
+    const destLoc = this.getDestinationLocation();
     this.hud?.onLog?.(
-      `📦 Picked up ${this.scenario.originNpc.packageName}! Head north 3 blocks to Shady Pines Studio (shaded West side).`,
+      `📦 Picked up ${this.activeJob.packageName}! Deliver to ${destLoc.npcName} at ${destLoc.buildingName} (check the minimap beacon!).`,
       'pickup'
     );
     this.pushTelemetry(true);
@@ -529,10 +949,11 @@ export class PorterGameScene extends Phaser.Scene {
         this.clearNavigationPath();
       }
 
-      // Speed scales smoothly with stamina (fatigue slows jog noticeably) + friendly dog-walker personal space
+      // Speed scales smoothly with stamina, injury limp (low health), and friendly dog-walker personal space
       const staminaFactor = 0.48 + 0.52 * (this.stamina / 100);
+      const healthFactor = this.health < 50 ? 0.85 + 0.15 * (this.health / 50) : 1.0;
       const crowdFactor = this.pedestrians.getCrowdSpeedFactor(this.playerX, this.playerY);
-      const speed = 162 * staminaFactor * crowdFactor;
+      const speed = 162 * staminaFactor * healthFactor * crowdFactor;
 
       if (usingKeyboard) {
         const len = Math.hypot(ix, iy);
@@ -622,8 +1043,8 @@ export class PorterGameScene extends Phaser.Scene {
           this.lastAvenueSide = 'east';
           this.avenueCrossings += 1;
           this.hud?.onLog?.(
-            `🚶 Crossed back to Sunny East Side of Maple Ave (Total crossings: ${this.avenueCrossings}).`,
-            'warning'
+            `🚶 Crossed to Sunny East Side of Maple Ave (Total crossings: ${this.avenueCrossings}).`,
+            'system'
           );
         }
       }
@@ -643,18 +1064,33 @@ export class PorterGameScene extends Phaser.Scene {
       this.lastSafePos = { x: this.playerX, y: this.playerY };
     }
 
-    // Update stamina based on movement, weather & sun/shade penalty zones
-    if (this.phase === 'in_transit' || this.phase === 'awaiting_pickup') {
+    // Update stamina & slow health recovery based on movement, weather & safe shelter
+    if (this.phase === 'in_transit' || this.phase === 'awaiting_pickup' || this.phase === 'free_roam') {
       const exposure = this.weatherShade.getExposureAt(gridPos.x, isIndoors, isRoad);
       const rate = this.weatherShade.getStaminaRatePerSec(exposure, isMoving);
       this.lastStaminaRate = rate;
       this.stamina = Phaser.Math.Clamp(this.stamina + rate * deltaSec, 0, 100);
+
+      // Slow health recovery so car near-misses carry lasting weight (faster when resting or indoors)
+      if (!this.isRetreating && !this.isDialogueOpen && this.health > 0 && this.health < 100) {
+        const healRate = isIndoors ? 2.4 : isMoving ? 0.55 : 1.3;
+        this.lastHealthRate = healRate;
+        this.health = Math.min(100, this.health + healRate * deltaSec);
+      } else {
+        this.lastHealthRate = 0;
+      }
     } else {
       this.lastStaminaRate = 0;
+      this.lastHealthRate = 0;
     }
 
-    // 5. Real-time traffic rule enforcement (jaywalking & red-light crosswalk fines)
-    if (this.phase === 'in_transit' && !this.isRetreating && !this.isDialogueOpen) {
+    // 5. Real-time traffic rule enforcement (active in BOTH deliveries and Free Roam!)
+    const canEnforceTraffic =
+      (this.phase === 'in_transit' || this.phase === 'free_roam' || this.phase === 'awaiting_pickup') &&
+      !this.isRetreating &&
+      !this.isDialogueOpen;
+
+    if (canEnforceTraffic) {
       const violation = this.traffic.getViolationAt(gridPos.x, gridPos.y, token);
       if (violation.kind !== 'none') {
         const justStarted = this.activeViolation !== violation.kind;
@@ -670,23 +1106,44 @@ export class PorterGameScene extends Phaser.Scene {
         if (this.violationTickAccum >= 1.0) {
           this.violationTickAccum -= 1.0;
           const fineAmount = violation.kind === 'jaywalking' ? 0.75 : 0.5;
-          this.trafficFines = Math.round((this.trafficFines + fineAmount) * 100) / 100;
-
           const reasonLabel =
             violation.kind === 'jaywalking'
               ? 'Jaywalking'
               : `Red Light (${violation.streetName ?? 'Crosswalk'})`;
 
-          this.spawnFloatingAlert(
-            this.playerX,
-            this.playerY - 22,
-            `🚨 ${reasonLabel} -$${fineAmount.toFixed(2)}`,
-            '#fb7185'
-          );
-          this.hud?.onLog?.(
-            `🚨 Traffic Citation: ${reasonLabel} (-$${fineAmount.toFixed(2)} | Total fines: $${this.trafficFines.toFixed(2)})`,
-            'warning'
-          );
+          if (this.phase === 'in_transit') {
+            // During active delivery, accumulate fines to deduct cleanly on delivery settlement
+            this.trafficFines = Math.round((this.trafficFines + fineAmount) * 100) / 100;
+            this.spawnFloatingAlert(
+              this.playerX,
+              this.playerY - 22,
+              `🚨 ${reasonLabel} -$${fineAmount.toFixed(2)}`,
+              '#fb7185'
+            );
+            this.hud?.onLog?.(
+              `🚨 Traffic Citation: ${reasonLabel} (-$${fineAmount.toFixed(2)} | Run fines: $${this.trafficFines.toFixed(2)})`,
+              'warning'
+            );
+          } else {
+            // During Free Roam, citations immediately deduct from the universal bank balance!
+            this.career.bankBalance = Math.round((this.career.bankBalance - fineAmount) * 100) / 100;
+            this.saveCareerState();
+            const bankStr =
+              this.career.bankBalance < 0
+                ? `-$${Math.abs(this.career.bankBalance).toFixed(2)}`
+                : `$${this.career.bankBalance.toFixed(2)}`;
+            this.spawnFloatingAlert(
+              this.playerX,
+              this.playerY - 22,
+              `🚨 ${reasonLabel} -$${fineAmount.toFixed(2)} (Bank)`,
+              '#fb7185'
+            );
+            this.hud?.onLog?.(
+              `🚨 Free-Roam Citation: ${reasonLabel} (-$${fineAmount.toFixed(2)} deducted from Bank | Balance: ${bankStr})`,
+              'warning'
+            );
+            this.pushTelemetry(true);
+          }
         }
       } else {
         this.activeViolation = 'none';
@@ -705,18 +1162,34 @@ export class PorterGameScene extends Phaser.Scene {
       }
     }
 
-    // 6. Auto-trigger destination handoff when stepping right up to Arthur inside Shady Pines Studio
-    if (this.phase === 'in_transit' && !this.isDialogueOpen) {
-      const arthurPos = this.map.gridToScreen(
-        this.scenario.destinationNpc.pos.x,
-        this.scenario.destinationNpc.pos.y
-      );
-      if (Phaser.Math.Distance.Between(this.playerX, this.playerY, arthurPos.x, arthurPos.y) < 38) {
-        this.completeDelivery();
+    // 7. Auto-trigger destination handoff (in_transit) or NPC job conversation (free_roam)
+    if (!this.isDialogueOpen) {
+      if (this.phase === 'in_transit') {
+        const destLoc = this.getDestinationLocation();
+        const destPos = this.map.gridToScreen(destLoc.npcPos.x, destLoc.npcPos.y);
+        if (Phaser.Math.Distance.Between(this.playerX, this.playerY, destPos.x, destPos.y) < 38) {
+          this.completeDelivery();
+        }
+      } else if (this.phase === 'free_roam') {
+        if (this.suppressAutoTalkLocId) {
+          const supLoc = PORTER_LOCATIONS[this.suppressAutoTalkLocId];
+          const supPos = this.map.gridToScreen(supLoc.npcPos.x, supLoc.npcPos.y);
+          if (Phaser.Math.Distance.Between(this.playerX, this.playerY, supPos.x, supPos.y) > 58) {
+            this.suppressAutoTalkLocId = null;
+          }
+        }
+
+        const nearNpc = this.findNearestUnlockedNpc(40);
+        if (nearNpc && nearNpc.id !== this.suppressAutoTalkLocId) {
+          const hasJobs = this.getJobsOfferedByNpc(nearNpc.id).length > 0;
+          if (hasJobs || this.trackedLeadLocationId === nearNpc.id) {
+            this.openNpcConversation(nearNpc.id);
+          }
+        }
       }
     }
 
-    // 7. Throttled HUD telemetry push (~12 Hz)
+    // 8. Throttled HUD telemetry & minimap dynamic push (~12 Hz)
     if (time - this.lastTelemetryPushMs >= 80) {
       this.lastTelemetryPushMs = time;
       this.pushTelemetry(false);
@@ -740,34 +1213,35 @@ export class PorterGameScene extends Phaser.Scene {
     return true;
   }
 
-  /**
-   * Near-Miss mechanic: rapid retreat back to the sidewalk the player crossed from,
-   * docking package condition (which impacts tip and can ruin delivery at 0%).
-   */
   private triggerNearMissRetreat(nowMs: number) {
     this.isRetreating = true;
     this.clearNavigationPath();
     this.invulnUntilMs = nowMs + 1100;
     this.nearMisses += 1;
 
-    const damage = this.phase === 'in_transit' ? 35 : 0;
-    if (damage > 0) {
-      this.packageCondition = Math.max(0, this.packageCondition - damage);
+    const healthDamage = 28;
+    this.health = Math.max(0, this.health - healthDamage);
+
+    const condDamage = this.phase === 'in_transit' ? 35 : 0;
+    if (condDamage > 0) {
+      this.packageCondition = Math.max(0, this.packageCondition - condDamage);
     }
     this.stamina = Math.max(0, this.stamina - 12);
 
-    this.cameras.main.shake(130, 0.005);
+    this.cameras.main.shake(140, 0.006);
     this.spawnFloatingAlert(
       this.playerX,
       this.playerY - 18,
-      damage > 0 ? `HONK! Near Miss (-${damage}% Cond)` : 'HONK! Watch the traffic!',
+      condDamage > 0
+        ? `HONK! -${healthDamage} HP · -${condDamage}% Cond`
+        : `HONK! Near Miss (-${healthDamage} HP)`,
       '#f43f5e'
     );
 
     this.hud?.onLog?.(
-      damage > 0
-        ? `🚗 HONK! Near miss—scrambled back to the curb! Package condition dropped to ${this.packageCondition}%.`
-        : `🚗 HONK! Scrambled back to the sidewalk!`,
+      condDamage > 0
+        ? `🚗 HONK! Near miss—scrambled back to the curb! Health ${Math.round(this.health)}%, Package ${this.packageCondition}%.`
+        : `🚗 HONK! Clipped by traffic—scrambled back to the curb! Health dropped to ${Math.round(this.health)}%.`,
       'danger'
     );
 
@@ -788,7 +1262,9 @@ export class PorterGameScene extends Phaser.Scene {
         this.playerY = retreatTarget.y;
         this.isRetreating = false;
 
-        if (this.phase === 'in_transit' && this.packageCondition <= 0) {
+        if (this.health <= 0) {
+          this.triggerHealthKnockout();
+        } else if (this.phase === 'in_transit' && this.packageCondition <= 0) {
           this.failDelivery();
         }
         this.pushTelemetry(true);
@@ -796,33 +1272,92 @@ export class PorterGameScene extends Phaser.Scene {
     });
   }
 
+  private triggerHealthKnockout() {
+    const wasInTransit = this.phase === 'in_transit';
+    this.phase = 'failed';
+    this.isDialogueOpen = true;
+    this.clearNavigationPath();
+    this.parcelBadge.setVisible(false);
+
+    // Settle any pending run fines + $5.00 first-aid clinic fee against universal bank balance
+    const clinicFee = 5.0;
+    const totalCharge = Math.round((clinicFee + (wasInTransit ? this.trafficFines : 0)) * 100) / 100;
+    this.career.bankBalance = Math.round((this.career.bankBalance - totalCharge) * 100) / 100;
+    this.saveCareerState();
+
+    this.hud?.onLog?.(
+      `🚑 Knocked out by traffic! First-aid & pending fines cost -$${totalCharge.toFixed(2)} from your Bank.`,
+      'danger'
+    );
+
+    const actions: Array<{ label: string; primary?: boolean; callback: () => void }> = [
+      {
+        label: '🏥 Patch Up at Maple Dispatch (Free Roam)',
+        primary: !wasInTransit,
+        callback: () => {
+          this.health = 100;
+          const dispatch = PORTER_LOCATIONS.maple_dispatch;
+          const screen = this.map.gridToScreen(dispatch.spawnPos.x, dispatch.spawnPos.y);
+          this.playerX = screen.x;
+          this.playerY = screen.y;
+          this.lastSafePos = { ...screen };
+          this.playerSprite.setPosition(this.playerX, this.playerY);
+          this.cameras.main.centerOn(this.playerX, this.playerY);
+          this.map.checkBuildingCutaway(dispatch.spawnPos.x, dispatch.spawnPos.y);
+          this.enterFreeRoam();
+        }
+      }
+    ];
+    if (wasInTransit) {
+      actions.push({
+        label: '🔁 Retry Delivery (R)',
+        primary: true,
+        callback: () => this.restartDay(true)
+      });
+    }
+
+    this.hud?.onDialogue?.({
+      speaker: 'Bruised & Sidelined',
+      role: `Health 0% · Clinic -$${clinicFee.toFixed(2)}`,
+      text: wasInTransit
+        ? `Too many close calls with Maple Avenue traffic left you sidelined and aborted the ${this.activeJob.packageName} run. $${totalCharge.toFixed(2)} was deducted from your bank balance for first aid and unpaid citations.`
+        : `Too many close calls with traffic left you too bruised to keep walking! $${clinicFee.toFixed(2)} was deducted from your bank balance for quick first aid.`,
+      actions
+    });
+  }
+
   private tryInteractWithNPC() {
     if (this.phase === 'awaiting_pickup') {
-      const minaPos = this.map.gridToScreen(this.scenario.originNpc.pos.x, this.scenario.originNpc.pos.y);
-      if (Phaser.Math.Distance.Between(this.playerX, this.playerY, minaPos.x, minaPos.y) < 76) {
+      const originLoc = this.getOriginLocation();
+      const pos = this.map.gridToScreen(originLoc.npcPos.x, originLoc.npcPos.y);
+      if (Phaser.Math.Distance.Between(this.playerX, this.playerY, pos.x, pos.y) < 76) {
         this.openPickupDialogue();
       }
     } else if (this.phase === 'in_transit') {
-      const arthurPos = this.map.gridToScreen(
-        this.scenario.destinationNpc.pos.x,
-        this.scenario.destinationNpc.pos.y
-      );
-      if (Phaser.Math.Distance.Between(this.playerX, this.playerY, arthurPos.x, arthurPos.y) < 76) {
+      const destLoc = this.getDestinationLocation();
+      const pos = this.map.gridToScreen(destLoc.npcPos.x, destLoc.npcPos.y);
+      if (Phaser.Math.Distance.Between(this.playerX, this.playerY, pos.x, pos.y) < 76) {
         this.completeDelivery();
+      }
+    } else if (this.phase === 'free_roam') {
+      const nearNpc = this.findNearestUnlockedNpc(76);
+      if (nearNpc) {
+        this.openNpcConversation(nearNpc.id);
       }
     }
   }
 
   private computePaymentBreakdown(): PorterPaymentBreakdown {
-    const baseFee = Math.round(this.scenario.basePay * 100) / 100;
+    const baseFee = Math.round(this.activeJob.basePay * 100) / 100;
     const damageRatio = Phaser.Math.Clamp((100 - this.packageCondition) / 100, 0, 1);
     const conditionPenalty = Math.round(baseFee * damageRatio * 100) / 100;
 
     let tip = 0;
     if (this.packageCondition > 0) {
-      // Tip decays gently past 14s down toward $0 and scales with parcel condition
-      const timePenalty = Math.max(0, (this.elapsedSec - 14) * 0.32);
-      const timeTip = Math.max(0, this.scenario.maxTip - timePenalty);
+      const graceWindow = Math.max(8, this.activeJob.parTimeSec * 0.5);
+      const decayPerSec = this.activeJob.maxTip / Math.max(20, this.activeJob.parTimeSec * 1.35);
+      const timePenalty = Math.max(0, (this.elapsedSec - graceWindow) * decayPerSec);
+      const timeTip = Math.max(0, this.activeJob.maxTip - timePenalty);
       tip = Math.round(timeTip * (this.packageCondition / 100) * 100) / 100;
     }
 
@@ -836,12 +1371,11 @@ export class PorterGameScene extends Phaser.Scene {
     label: string;
     grade: string;
   } {
-    const par = this.scenario.parTimeSec;
+    const par = this.activeJob.parTimeSec;
     const overParSec = Math.max(0, this.elapsedSec - par);
     const lateRatio = par > 0 ? overParSec / par : 0;
     const earlyBonus = this.elapsedSec <= par - 3 ? 6 : 0;
 
-    // Lateness weighs heavily on the destination's grade (scaled relative to expected duration)
     const score =
       100 +
       earlyBonus -
@@ -878,9 +1412,10 @@ export class PorterGameScene extends Phaser.Scene {
     const payment = this.computePaymentBreakdown();
     const rating = this.computeDeliveryRating(payment);
     const grade = rating.grade;
+    const destLoc = this.getDestinationLocation();
 
-    // Update Groundhog Day Personal Best & Worst records
-    const prev = this.bestRecord;
+    // Update per-job Best & Worst records
+    const prev = this.career.recordsByJob[this.activeJob.id] ?? null;
     const prevBestPayout = typeof prev?.bestPayout === 'number' ? prev.bestPayout : -Infinity;
     const hasPrevBestFines = typeof prev?.bestFines === 'number';
     const newBests: PorterPersonalBestFlags = {
@@ -911,15 +1446,81 @@ export class PorterGameScene extends Phaser.Scene {
       worstGrade: prev?.worstGrade ? this.pickWorseGrade(prev.worstGrade, grade) : grade,
       runsCompleted: (prev?.runsCompleted ?? 0) + 1
     };
-    this.bestRecord = nextRecord;
-    this.saveBestRecord(nextRecord);
+    this.career.recordsByJob[this.activeJob.id] = nextRecord;
+    // Credit (or debit if fines exceeded earnings) universal bank balance
+    this.career.bankBalance = Math.round((this.career.bankBalance + payment.total) * 100) / 100;
 
-    const bucketResponses = this.scenario.destinationNpc.deliveryResponses[rating.tier];
+    // Build outbound parcel (offered directly by THIS NPC) & tips pointing to OTHER NPCs in free roam
+    const jobOffers: PorterJobOffer[] = [];
+    if (this.activeJob.outboundJob) {
+      const nextJob = getPorterJob(this.activeJob.outboundJob.jobId);
+      if (!this.career.unlockedJobs.includes(nextJob.id)) {
+        this.career.unlockedJobs.push(nextJob.id);
+      }
+      const nextOriginLoc = PORTER_LOCATIONS[nextJob.originLocationId];
+      const isLocalNpc = nextJob.originLocationId === destLoc.id;
+      const unlocksNewZones = nextJob.requiredZones.filter(z => !this.career.unlockedZones.includes(z));
+      jobOffers.push({
+        kind: 'outbound',
+        isLocalNpc,
+        job: nextJob,
+        originNpcName: nextOriginLoc.npcName,
+        originBuildingName: nextOriginLoc.buildingName,
+        pitch: this.activeJob.outboundJob.pitch,
+        unlocksNewZones,
+        bestRecord: this.career.recordsByJob[nextJob.id] ?? null,
+        callback: () => {
+          if (isLocalNpc) {
+            this.startJob(nextJob.id, {
+              keepPosition: true,
+              autoAccept: true,
+              resetLoopCount: true
+            });
+          } else {
+            this.followTipToNpc(nextJob.id);
+          }
+        }
+      });
+    }
+
+    if (this.activeJob.jobTips) {
+      for (const tipLead of this.activeJob.jobTips) {
+        const tipJob = getPorterJob(tipLead.jobId);
+        if (!this.career.unlockedJobs.includes(tipJob.id)) {
+          this.career.unlockedJobs.push(tipJob.id);
+        }
+        const tipOriginLoc = PORTER_LOCATIONS[tipJob.originLocationId];
+        const isLocalNpc = tipJob.originLocationId === destLoc.id;
+        const unlocksNewZones = tipJob.requiredZones.filter(z => !this.career.unlockedZones.includes(z));
+        jobOffers.push({
+          kind: 'tip',
+          isLocalNpc,
+          job: tipJob,
+          originNpcName: tipOriginLoc.npcName,
+          originBuildingName: tipOriginLoc.buildingName,
+          pitch: tipLead.pitch,
+          unlocksNewZones,
+          bestRecord: this.career.recordsByJob[tipJob.id] ?? null,
+          callback: () => {
+            if (isLocalNpc) {
+              this.openNpcConversation(destLoc.id, tipJob.id);
+            } else {
+              // Navigate there in free roam and speak with that NPC in person!
+              this.followTipToNpc(tipJob.id);
+            }
+          }
+        });
+      }
+    }
+
+    this.saveCareerState();
+
+    const bucketResponses = destLoc.deliveryResponses[rating.tier];
     const responseQuote = bucketResponses[(this.dayLoop - 1) % bucketResponses.length];
 
     const totalText = payment.total < 0 ? `-$${Math.abs(payment.total).toFixed(2)}` : `$${payment.total.toFixed(2)}`;
     this.hud?.onLog?.(
-      `✅ Delivered (${rating.label} / ${grade}) in ${this.elapsedSec.toFixed(1)}s vs ${this.scenario.parTimeSec.toFixed(1)}s expected | Total: ${totalText}${isNewRecord ? ' (NEW PERSONAL BEST!)' : ''}`,
+      `✅ Delivered "${this.activeJob.title}" (${rating.label} / ${grade}) in ${this.elapsedSec.toFixed(1)}s vs ${this.activeJob.parTimeSec.toFixed(1)}s expected | Total: ${totalText}${isNewRecord ? ' (NEW PERSONAL BEST!)' : ''}`,
       rating.tier === 'abysmal' || rating.tier === 'poor' ? 'warning' : 'success'
     );
 
@@ -941,8 +1542,8 @@ export class PorterGameScene extends Phaser.Scene {
     }
 
     this.hud?.onDialogue?.({
-      speaker: this.scenario.destinationNpc.name,
-      role: `${this.scenario.destinationNpc.role}${isNewRecord ? ' ★ NEW BEST' : ''}`,
+      speaker: destLoc.npcName,
+      role: `${destLoc.npcRole}${isNewRecord ? ' ★ NEW BEST' : ''}`,
       text: `"${responseQuote}"`,
       deliverySummary: {
         rating: rating.tier,
@@ -950,18 +1551,28 @@ export class PorterGameScene extends Phaser.Scene {
         grade,
         isNewRecord,
         newBests,
-        expectedDurationSec: this.scenario.parTimeSec,
+        expectedDurationSec: this.activeJob.parTimeSec,
         actualDurationSec: this.elapsedSec,
         packageCondition: this.packageCondition,
         avenueCrossings: this.avenueCrossings,
         violationSeconds: this.violationSeconds,
         notesToSelf,
-        payment
+        payment,
+        bankBalanceAfter: this.career.bankBalance
       },
+      jobOffers,
       actions: [
         {
-          label: '🔁 Replay Day Loop (Beat Your Score)',
-          primary: true,
+          label: '🚶 Free Roam',
+          callback: () => this.enterFreeRoam()
+        },
+        {
+          label: '📋 Past Runs',
+          callback: () => this.hud?.onOpenJobBoard?.()
+        },
+        {
+          label: '🔁 Replay This Run (R)',
+          primary: jobOffers.length === 0,
           callback: () => this.restartDay(true)
         }
       ]
@@ -976,18 +1587,34 @@ export class PorterGameScene extends Phaser.Scene {
     this.clearNavigationPath();
     this.parcelBadge.setVisible(false);
 
+    // Settle any citations accrued during the ruined delivery against the universal bank balance
+    if (this.trafficFines > 0) {
+      this.career.bankBalance = Math.round((this.career.bankBalance - this.trafficFines) * 100) / 100;
+      this.saveCareerState();
+    }
+
     this.hud?.onLog?.(
-      '💥 Delivery Failed! Too many near misses ruined the fragile botanical prints.',
+      this.trafficFines > 0
+        ? `💥 Delivery Failed! Too many near misses ruined the ${this.activeJob.packageName}. Pending fines (-$${this.trafficFines.toFixed(2)}) deducted from Bank.`
+        : `💥 Delivery Failed! Too many near misses ruined the ${this.activeJob.packageName}.`,
       'danger'
     );
 
     this.hud?.onDialogue?.({
       speaker: 'Delivery Ruined',
       role: 'Package Condition 0%',
-      text: 'The botanical print tube was crushed during your scramble back to the curb. Reset the morning loop and time the crossings cleanly!',
+      text: `The ${this.activeJob.packageName} was crushed during your scramble back to the curb. Rewind the loop and time the crossings cleanly!`,
       actions: [
         {
-          label: '🔁 Retry Groundhog Day (R)',
+          label: '🚶 Free Roam',
+          callback: () => this.enterFreeRoam()
+        },
+        {
+          label: '📋 Past Runs',
+          callback: () => this.hud?.onOpenJobBoard?.()
+        },
+        {
+          label: '🔁 Retry Run (R)',
           primary: true,
           callback: () => this.restartDay(true)
         }
@@ -1000,18 +1627,35 @@ export class PorterGameScene extends Phaser.Scene {
     const pulse = 1 + Math.sin(timeMs * 0.006) * 0.18;
 
     if (this.phase === 'awaiting_pickup') {
-      const p = this.map.gridToScreen(this.scenario.originNpc.pos.x, this.scenario.originNpc.pos.y);
+      const originLoc = this.getOriginLocation();
+      const p = this.map.gridToScreen(originLoc.npcPos.x, originLoc.npcPos.y);
       this.beaconGraphics.lineStyle(2.5, 0xfbbf24, 0.9);
       this.beaconGraphics.strokeCircle(p.x, p.y, 18 * pulse);
     } else if (this.phase === 'in_transit') {
-      const p = this.map.gridToScreen(
-        this.scenario.destinationNpc.pos.x,
-        this.scenario.destinationNpc.pos.y
-      );
+      const destLoc = this.getDestinationLocation();
+      const p = this.map.gridToScreen(destLoc.npcPos.x, destLoc.npcPos.y);
       this.beaconGraphics.lineStyle(2.5, 0x38bdf8, 0.95);
       this.beaconGraphics.strokeCircle(p.x, p.y, 20 * pulse);
       this.beaconGraphics.fillStyle(0x38bdf8, 0.16);
       this.beaconGraphics.fillCircle(p.x, p.y, 14 * pulse);
+    } else if (this.phase === 'free_roam') {
+      for (const loc of Object.values(PORTER_LOCATIONS)) {
+        if (loc.requiredZone && !this.career.unlockedZones.includes(loc.requiredZone)) continue;
+        const hasJobs = this.getJobsOfferedByNpc(loc.id).length > 0;
+        const isTracked = this.trackedLeadLocationId === loc.id;
+        if (!hasJobs && !isTracked) continue;
+
+        const p = this.map.gridToScreen(loc.npcPos.x, loc.npcPos.y);
+        if (isTracked) {
+          this.beaconGraphics.lineStyle(3, 0x34d399, 0.95);
+          this.beaconGraphics.strokeCircle(p.x, p.y, 22 * pulse);
+          this.beaconGraphics.fillStyle(0x34d399, 0.18);
+          this.beaconGraphics.fillCircle(p.x, p.y, 15 * pulse);
+        } else {
+          this.beaconGraphics.lineStyle(2, 0xfbbf24, 0.8);
+          this.beaconGraphics.strokeCircle(p.x, p.y, 17 * pulse);
+        }
+      }
     }
 
     if (this.activeViolation !== 'none') {
@@ -1047,7 +1691,6 @@ export class PorterGameScene extends Phaser.Scene {
           this.beaconGraphics.lineBetween(x1, y1, x2, y2);
         }
 
-        // Subtle corner pivot dot for intermediate waypoints
         if (i > 0) {
           this.beaconGraphics.fillStyle(0xfbbf24, 0.55);
           this.beaconGraphics.fillCircle(ax, ay, 3);
@@ -1088,6 +1731,46 @@ export class PorterGameScene extends Phaser.Scene {
     });
   }
 
+  public buildMinimapTerrain(): MinimapTerrainSnapshot {
+    const rm = this.map.getRealmManager();
+    const bounds = rm.getWorldBounds();
+    const cells: MinimapCellKind[][] = [];
+
+    for (let gy = bounds.minY; gy <= bounds.maxY; gy++) {
+      const row: MinimapCellKind[] = [];
+      for (let gx = bounds.minX; gx <= bounds.maxX; gx++) {
+        const cell = rm.resolveCellAt(gx, gy);
+        const tok = cell.token ?? '...';
+        let kind: MinimapCellKind = 'lawn';
+        if (tok === '#cn' || tok === '=bz') {
+          kind = 'barricade';
+        } else if (tok === '=cw' || tok === '=ce') {
+          kind = 'crosswalk';
+        } else if (tok === '=rd' || tok === '=in') {
+          kind = 'road';
+        } else if (tok === '---') {
+          kind = 'sidewalk';
+        } else if (tok.startsWith('+')) {
+          kind = 'door';
+        } else if (tok.startsWith('|') || tok.startsWith('#') || tok.startsWith('_')) {
+          kind = 'building';
+        } else if (tok.startsWith('^') || tok === 'XXX') {
+          kind = 'tree';
+        }
+        row.push(kind);
+      }
+      cells.push(row);
+    }
+
+    return {
+      bounds: { ...bounds },
+      cells,
+      shadedCols: [...this.scenario.shadedCols],
+      sunnyCols: [...this.scenario.sunnyCols],
+      unlockedZones: [...this.career.unlockedZones]
+    };
+  }
+
   private pushTelemetry(force: boolean) {
     if (!this.hud?.onTelemetry && !force) return;
     const gridPos = this.map.screenToGrid(this.playerX, this.playerY);
@@ -1099,19 +1782,68 @@ export class PorterGameScene extends Phaser.Scene {
 
     const nextInter = this.traffic.getNearestIntersectionAhead(gridPos.y);
     const nextSignalText = nextInter
-      ? `${nextInter.streetName}: N/S ${nextInter.nsColor} · E/W ${nextInter.ewColor} (${nextInter.secondsToNextChange.toFixed(0)}s)`
+      ? nextInter.broken
+        ? `${nextInter.streetName}: ⚠️ BROKEN (Flashing Yellow)`
+        : `${nextInter.streetName}: N/S ${nextInter.nsColor} · E/W ${nextInter.ewColor} (${nextInter.secondsToNextChange.toFixed(0)}s)`
       : 'Clear';
 
     const payment = this.computePaymentBreakdown();
+    const originLoc = this.getOriginLocation();
+    const destLoc = this.getDestinationLocation();
+
+    const availableNpcPins: MinimapDynamicSnapshot['availableNpcPins'] = [];
+    for (const loc of Object.values(PORTER_LOCATIONS)) {
+      if (loc.requiredZone && !this.career.unlockedZones.includes(loc.requiredZone)) continue;
+      const hasJobs = this.getJobsOfferedByNpc(loc.id).length > 0;
+      const isTrackedLead = this.trackedLeadLocationId === loc.id;
+      if (hasJobs || isTrackedLead) {
+        availableNpcPins.push({
+          locationId: loc.id,
+          x: loc.npcPos.x,
+          y: loc.npcPos.y,
+          label: loc.shortLabel,
+          isTrackedLead
+        });
+      }
+    }
+
+    const trackedLoc = this.trackedLeadLocationId ? PORTER_LOCATIONS[this.trackedLeadLocationId] : null;
+    const trackedLeadPos = trackedLoc
+      ? { x: trackedLoc.npcPos.x, y: trackedLoc.npcPos.y, label: `${trackedLoc.npcName} (${trackedLoc.buildingName})` }
+      : null;
+
+    const minimapDynamic: MinimapDynamicSnapshot = {
+      playerGrid: { x: this.playerX / this.tileSize, y: this.playerY / this.tileSize },
+      pickupPos: { ...originLoc.npcPos },
+      dropoffPos: { ...destLoc.npcPos },
+      originLocationId: originLoc.id,
+      destinationLocationId: destLoc.id,
+      phase: this.phase,
+      waypoints: this.moveWaypoints.map(wp => ({ x: wp.x / this.tileSize, y: wp.y / this.tileSize })),
+      signals: this.traffic.getIntersections().map(inter => ({
+        x: (this.scenario.southboundLaneCol + this.scenario.northboundLaneCol + 1) / 2,
+        y: (inter.westboundRow + inter.eastboundRow + 1) / 2,
+        nsColor: inter.nsColor,
+        ewColor: inter.ewColor,
+        broken: inter.broken
+      })),
+      availableNpcPins,
+      trackedLeadPos
+    };
 
     this.hud?.onTelemetry?.({
       dayLoop: this.dayLoop,
+      activeJob: this.activeJob,
       phase: this.phase,
+      trackedLeadLabel: trackedLeadPos ? trackedLeadPos.label : null,
       elapsedSec: this.elapsedSec,
+      health: Math.round(this.health),
+      healthRate: this.lastHealthRate,
       stamina: Math.round(this.stamina),
       staminaRate: this.lastStaminaRate,
       inPenaltyZone: this.weatherShade.isPenaltyZone(exposure),
       packageCondition: this.packageCondition,
+      bankBalance: this.career.bankBalance,
       liveTip: payment.tip,
       trafficFines: payment.fines,
       activeViolation: this.activeViolation,
@@ -1124,7 +1856,11 @@ export class PorterGameScene extends Phaser.Scene {
       nearMisses: this.nearMisses,
       nextSignalText,
       playerGrid: { x: gridPos.x, y: gridPos.y },
-      bestRecord: this.bestRecord
+      bestRecord: this.career.recordsByJob[this.activeJob.id] ?? null,
+      unlockedZones: [...this.career.unlockedZones],
+      unlockedJobs: [...this.career.unlockedJobs],
+      recordsByJob: { ...this.career.recordsByJob },
+      minimapDynamic
     });
   }
 
@@ -1142,18 +1878,43 @@ export class PorterGameScene extends Phaser.Scene {
     return this.gradeRank(a) >= this.gradeRank(b) ? a : b;
   }
 
-  private loadBestRecord(): PorterBestRecord | null {
+  private loadCareerState(): PorterCareerState {
+    const fallback: PorterCareerState = {
+      bankBalance: 0,
+      unlockedZones: [],
+      unlockedJobs: [PORTER_JOBS[0].id],
+      recordsByJob: {}
+    };
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? (JSON.parse(raw) as PorterBestRecord) : null;
+      const raw = localStorage.getItem(CAREER_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<PorterCareerState>;
+        const unlockedJobs = Array.isArray(parsed.unlockedJobs) && parsed.unlockedJobs.length > 0
+          ? parsed.unlockedJobs
+          : [PORTER_JOBS[0].id];
+        return {
+          bankBalance: typeof parsed.bankBalance === 'number' ? Math.round(parsed.bankBalance * 100) / 100 : 0,
+          unlockedZones: Array.isArray(parsed.unlockedZones) ? parsed.unlockedZones : [],
+          unlockedJobs,
+          recordsByJob: parsed.recordsByJob ?? {}
+        };
+      }
+
+      // Seamless migration from single-scenario V1 personal best record
+      const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (legacy) {
+        const legacyRec = JSON.parse(legacy) as PorterBestRecord;
+        fallback.recordsByJob[PORTER_JOBS[0].id] = legacyRec;
+      }
     } catch {
-      return null;
+      // Ignore storage errors
     }
+    return fallback;
   }
 
-  private saveBestRecord(record: PorterBestRecord) {
+  private saveCareerState() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(record));
+      localStorage.setItem(CAREER_STORAGE_KEY, JSON.stringify(this.career));
     } catch {
       // Ignore storage errors
     }

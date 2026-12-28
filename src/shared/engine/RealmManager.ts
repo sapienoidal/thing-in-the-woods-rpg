@@ -46,6 +46,12 @@ export interface RegionPlacement {
   origin: { x: number; y: number };
   precedence: number;
   condition?: string;
+  /**
+   * When true, all cells in this region (including default ground '...') replace
+   * lower-precedence regions underneath—useful for map expansions that clear old
+   * barricades, trees, or buffer structures.
+   */
+  overrideAll?: boolean;
 }
 
 export type PortalVariant = 'portal' | 'stairs_up' | 'stairs_down';
@@ -398,15 +404,18 @@ export class RealmManager {
       }
     }
 
-    const specificCandidates = candidates.filter(c => c.isSpecific);
+    candidates.sort((a, b) => b.placement.precedence - a.placement.precedence);
     let chosen: CandidateTile | null = null;
 
-    if (specificCandidates.length > 0) {
-      specificCandidates.sort((a, b) => b.placement.precedence - a.placement.precedence);
-      chosen = specificCandidates[0];
-    } else if (candidates.length > 0) {
-      candidates.sort((a, b) => b.placement.precedence - a.placement.precedence);
+    if (candidates.length > 0 && candidates[0].placement.overrideAll) {
       chosen = candidates[0];
+    } else {
+      const specificCandidates = candidates.filter(c => c.isSpecific);
+      if (specificCandidates.length > 0) {
+        chosen = specificCandidates[0];
+      } else if (candidates.length > 0) {
+        chosen = candidates[0];
+      }
     }
 
     if (chosen) {
@@ -525,9 +534,32 @@ export class RealmManager {
     const aggregated: BuildingInstance[] = [];
 
     for (const cached of this.cachedSegments) {
-      const { worldOrigin, parsed } = cached;
+      const { worldOrigin, parsed, placement } = cached;
 
       for (const b of parsed.buildings) {
+        const worldCells = b.cells
+          .map(c => ({
+            x: c.x + worldOrigin.x,
+            y: c.y + worldOrigin.y,
+            code: c.code,
+            role: c.role
+          }))
+          .filter(
+            cell =>
+              !this.cachedSegments.some(
+                other =>
+                  other !== cached &&
+                  other.placement.overrideAll &&
+                  other.placement.precedence > placement.precedence &&
+                  cell.x >= other.worldOrigin.x &&
+                  cell.x < other.worldOrigin.x + other.parsed.width &&
+                  cell.y >= other.worldOrigin.y &&
+                  cell.y < other.worldOrigin.y + other.parsed.height
+              )
+          );
+
+        if (worldCells.length === 0) continue;
+
         aggregated.push({
           id: `${b.id}_w_${worldOrigin.x}_${worldOrigin.y}`,
           family: b.family,
@@ -539,12 +571,7 @@ export class RealmManager {
             width: b.bounds.width,
             height: b.bounds.height
           },
-          cells: b.cells.map(c => ({
-            x: c.x + worldOrigin.x,
-            y: c.y + worldOrigin.y,
-            code: c.code,
-            role: c.role
-          })),
+          cells: worldCells,
           doorPositions: b.doorPositions.map(d => ({
             x: d.x + worldOrigin.x,
             y: d.y + worldOrigin.y

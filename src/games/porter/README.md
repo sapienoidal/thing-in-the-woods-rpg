@@ -8,21 +8,25 @@ For platform setup, shared engine documentation, and CLI tooling, see the root [
 
 ---
 
-## 1. Scenario 1 POC: Maple Avenue Morning
+## 1. Expanding Neighborhood & Hybrid Job Loop
 
-- **Start:** Inside the lobby of **Maple Dispatch** (SE corner, **Sunny East Side** of Maple Avenue). Speak with **Mina** (`Space` / `E` / click) to pick up the fragile *Botanical Print Tube* and start the clock.
-- **Route:** Travel north three blocks across **Cedar St**, **Birch St**, and **Elm St** through a leafy neighborhood with slow-moving cars and friendly pedestrians walking dogs.
-- **Destination:** Enter **Shady Pines Studio** (NW corner, **Shaded West Side** of Maple Avenue) and deliver the parcel to **Arthur**.
-- **Optimal Strategy:** Because you start on the sunny East side and finish on the shaded West side, crossing Maple Avenue **exactly once** when you hit a red light (taking the perpendicular E/W green light instead of waiting or zig-zagging) minimizes wasted East/West travel and preserves stamina on hot days.
-- **Groundhog Day Loop:** Press **`R`** (or click **Restart Day**) at any time to reset traffic light phases, vehicles, dog walkers, and timers deterministically while tracking your persisted Best & Worst records (`Time`, `Payout`, `Tip`, `Fines`, `Grade: S / A / B / C / F`), with a one-click **Clear** button. Delivery results present bucketed NPC feedback (**Excellent**, **Good**, **Fair**, **Poor**, **Abysmal**), an **Expected vs. Actual** duration summary, and an itemized payout breakdown (`Base Fee + Tip − Condition Penalty − Traffic Fines = Total`).
+Porter combines **in-world job chaining** with **Groundhog Day time-attack replays**:
+
+- **Starting Run — Maple Avenue Morning:** Begin inside **Maple Dispatch** (SE corner, Sunny East Side). Speak with **Mina** (`Space` / `E` / click) to pick up the fragile *Botanical Print Tube* and deliver north across **Cedar St**, **Birch St**, and **Elm St** to **Arthur** at **Shady Pines Studio** (NW corner, Shaded West Side).
+- **In-Person NPC Job Dialogs & Free Roam:** Full job details (parcel, destination, expected duration, base pay + tip, hazards, and live `A → B` minimap route preview) are only presented when standing next to the NPC offering that job. Upon completing a delivery, the recipient shows your receipt alongside:
+  - **📦 Outbound Parcel (Available Here):** Since you are already standing next to this NPC, you see full contract details and can accept directly (e.g., Arthur hands off **East Elm Express** to **Clara** at **Elm Street Bakery**).
+  - **💡 Word on the Street (Hot Tips):** Rumors about jobs offered by *other* NPCs elsewhere in town—selecting one drops you into **Free Roam** with a tracked waypoint on your minimap so you physically navigate there and talk to that NPC in person to hear full details and accept.
+  - **🚶 Free Roam & 📋 Past Runs:** Step out into Free Roam anytime (no clock ticking) to visit any NPC marked with a gold beacon, or open **Past Runs & Leads** to deterministically replay completed runs and chase per-job **Best & Worst** records (`Time`, `Payout`, `Tip`, `Fines`, `Grade: S–F`).
+- **Expanding Universe:** Accepting jobs in new areas clears the contradicted perimeter barricades (`#cn` / `=bz`) using higher-precedence `RealmManager` expansion regions (`east_elm_annex.segment.txt` and `west_birch_annex.segment.txt`), permanently opening those blocks on your map while keeping vehicle spawn/despawn buffers off-screen.
+- **Live Minimap & Route Previews:** A collapsible top-right minimap renders your currently unlocked blocks, live traffic lights, active navigation path, and objective beacons. Hovering any **Outbound Parcel**, **Hot Tip**, or **Job Board** card previews the `A → B` route and highlights any `NEW ZONE` that accepting it will unlock.
 
 ---
 
 ## 2. Core Mechanics
 
 - **Smooth Continuous Grid-Constrained Movement (Keyboard + Click/Tap Pathfinding):** Run fluidly with **`WASD`** / **Arrow Keys**, or **click/tap (or hold & drag)** any tile to pathfind efficiently around walls, doorways, trees, and furniture using `GridMap.findPath` + line-of-sight smoothing. Pathfinding intentionally treats all streets, red-light crosswalks, and open asphalt as equally walkable—so players must choose waypoints carefully if they want to obey lights, stay in shade, and avoid traffic. Tap your current tile to stop and rest; keyboard input immediately overrides tap navigation.
-- **Real-Time Traffic & Near-Miss Retreat:** Slow-moving cars obey intersection lights. Stepping into moving traffic triggers a **Near Miss**—rapidly retreating you back to the sidewalk you crossed from and docking `-35%` parcel condition (reducing your tip and ruining delivery at `0%`).
-- **Traffic Violation Fines:** Crossing a crosswalk against a **RED** light accrues a **`$0.50/s`** citation, and **jaywalking** (crossing open asphalt outside crosswalks or cutting through intersection centers) accrues **`$0.75/s`**—deducted directly from your net tip and blocking an `S` grade. Green & yellow clearing lights incur no fine.
+- **Real-Time Traffic, Health & Near-Miss Retreat:** Slow-moving cars obey intersection lights (except at broken flashing-yellow signals). Stepping into moving traffic triggers a **Near Miss**—rapidly retreating you to the curb, docking **`-28` Health** in every mode (including Free Roam), `-12` Stamina, and **`-35%` parcel condition** while carrying a delivery (ruining delivery at `0%`). Health recovers slowly over time (`+0.55/s` moving, `+1.3/s` resting outdoors, `+2.4/s` indoors), low health (`< 50%`) introduces a slight limp, and hitting `0%` Health sidelines you for a `-$5.00` first-aid charge from your bank.
+- **Universal Bank Balance & Traffic Fines:** All completed delivery payouts accumulate in a persisted **Bank Balance** (`💵 Bank`). Crossing a crosswalk against a **RED** light accrues **`$0.50/s`** and **jaywalking** accrues **`$0.75/s`**—deducted on the delivery receipt during active runs, and deducted **directly from your Bank Balance in real time** during Free Roam. Green & yellow clearing lights and broken intersections incur no fine.
 - **Weather & Sun-vs-Shade Stamina:** Moving always drains stamina (base `-6.5/s`, slowing your jog as fatigue builds), while standing still replenishes it (`+10.5/s` in favorable zones, `+14/s` indoors). Unfavorable exposure zones—sunny sidewalks on **Hot** days, shaded sidewalks on **Cold** days, and exposed roadways—sharply increase movement drain (`-12.0` to `-15.5/s`) and throttle rest recovery (`+1.5` to `+2.5/s`).
 - **Modular Indoor Cutaways & NPC Handoffs:** Stepping into `+d1` or `+o1` doorways smoothly fades building roofs to reveal lobbies and NPCs.
 

@@ -5,17 +5,20 @@ export function getPorterTemplate(): string {
       <div class="pt-title-group">
         <div class="pt-title-row">
           <h1 class="pt-title">PORTER</h1>
-          <span id="pt-day-loop" class="pt-loop-pill">Day Loop #1</span>
+          <span id="pt-day-loop" class="pt-loop-pill">Loop #1</span>
+          <span id="pt-bank-pill" class="pt-bank-pill" title="Universal career bank balance">💵 Bank: $0.00</span>
+          <span id="pt-zones-pill" class="pt-zone-pill">1 / 3 Zones Open</span>
         </div>
-        <span class="pt-subtitle">Scenario 1: Maple Avenue Morning — Sunny Lobby → Shady Pines Studio</span>
+        <span id="pt-job-subtitle" class="pt-subtitle">Maple Avenue Morning — Maple Dispatch → Shady Pines Studio</span>
       </div>
       <div class="pt-controls">
+        <button type="button" id="pt-open-jobs" class="pt-btn pt-btn-jobs">📋 Past Runs &amp; Leads</button>
         <div class="pt-weather-group" role="group" aria-label="Weather Mode">
           <button type="button" class="pt-btn active" data-pt-weather="hot">☀️ Hot</button>
           <button type="button" class="pt-btn" data-pt-weather="mild">🌤️ Mild</button>
           <button type="button" class="pt-btn" data-pt-weather="cold">❄️ Cold</button>
         </div>
-        <button type="button" id="pt-restart-day" class="pt-btn pt-btn-primary">🔁 Restart Day (R)</button>
+        <button type="button" id="pt-restart-day" class="pt-btn pt-btn-primary">🔁 Restart (R)</button>
       </div>
     </header>
 
@@ -23,7 +26,23 @@ export function getPorterTemplate(): string {
       <section class="pt-viewport">
         <div id="pt-game-container" class="pt-canvas-frame"></div>
 
-        <!-- Floating Indoor NPC Dialogue / Run Result Overlay -->
+        <!-- Live Neighborhood Minimap + Job Route Preview -->
+        <div id="pt-minimap-card" class="pt-minimap-card">
+          <div class="pt-minimap-head">
+            <span id="pt-minimap-title">Neighborhood Map</span>
+            <button type="button" id="pt-minimap-toggle" class="pt-minimap-toggle" title="Toggle minimap">−</button>
+          </div>
+          <div id="pt-minimap-body" class="pt-minimap-body">
+            <canvas id="pt-minimap-canvas" width="176" height="204"></canvas>
+            <div id="pt-minimap-legend" class="pt-minimap-legend">
+              <span><i class="pt-dot player"></i>You</span>
+              <span><i class="pt-dot dest"></i>Drop-off</span>
+              <span><i class="pt-dot barrier"></i>Closed</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Floating Indoor NPC Dialogue / Delivery Receipt & Next-Job Overlay -->
         <div id="pt-dialogue-overlay" class="pt-dialogue-overlay" style="display: none;">
           <div class="pt-dialogue-card">
             <div class="pt-dialogue-head">
@@ -35,7 +54,26 @@ export function getPorterTemplate(): string {
             </div>
             <p id="pt-dialogue-text" class="pt-dialogue-text"></p>
             <div id="pt-dialogue-summary" class="pt-delivery-summary" style="display: none;"></div>
+            <div id="pt-dialogue-offers" class="pt-job-offers" style="display: none;"></div>
             <div id="pt-dialogue-actions" class="pt-dialogue-actions"></div>
+          </div>
+        </div>
+
+        <!-- Job Board / Past Runs Drawer Modal -->
+        <div id="pt-job-board-overlay" class="pt-job-board-overlay" style="display: none;">
+          <div class="pt-job-board-card">
+            <div class="pt-job-board-head">
+              <div>
+                <h3>Past Runs &amp; Neighborhood Leads</h3>
+                <p class="pt-job-board-sub">Replay completed runs anytime, or set a Free Roam waypoint to visit an NPC in person for new job details.</p>
+              </div>
+              <button type="button" id="pt-close-jobs" class="pt-btn">✕ Close</button>
+            </div>
+            <div id="pt-job-board-list" class="pt-job-board-list"></div>
+            <div class="pt-job-board-foot">
+              <span id="pt-career-summary" class="pt-career-summary"></span>
+              <button type="button" id="pt-reset-career" class="pt-btn-clear" title="Clear all records and restore neighborhood barricades">Reset Universe</button>
+            </div>
           </div>
         </div>
       </section>
@@ -56,6 +94,14 @@ export function getPorterTemplate(): string {
               <span class="pt-kpi-label">Crossings</span>
               <strong id="pt-crossings" class="pt-kpi-val">0</strong>
             </div>
+          </div>
+
+          <div class="pt-meter-block">
+            <div class="pt-meter-label">
+              <span>Health</span>
+              <strong id="pt-health-val" class="pt-health-val">100%</strong>
+            </div>
+            <div class="pt-bar-track"><div id="pt-health-bar" class="pt-bar-fill health" style="width: 100%;"></div></div>
           </div>
 
           <div class="pt-meter-block">
@@ -94,8 +140,8 @@ export function getPorterTemplate(): string {
 
         <div class="pt-card">
           <div class="pt-card-head">
-            <h3>Groundhog Day Personal Best</h3>
-            <button type="button" id="pt-clear-best" class="pt-btn-clear" title="Clear saved personal best &amp; worst scores" disabled>Clear</button>
+            <h3 id="pt-records-title">Job Best &amp; Worst</h3>
+            <button type="button" id="pt-clear-best" class="pt-btn-clear" title="Clear saved best &amp; worst records for this job" disabled>Clear</button>
           </div>
           <div class="pt-records-table">
             <div class="pt-records-row pt-records-head">
@@ -143,7 +189,7 @@ export function getPorterTemplate(): string {
       <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Smooth Run</span>
       <span><kbd>Click</kbd> / <kbd>Tap Tile</kbd> Navigate (Tap Self to Stop)</span>
       <span><kbd>Space</kbd> / <kbd>E</kbd> Talk / Pick Up</span>
-      <span><kbd>R</kbd> Restart Day Loop</span>
+      <span><kbd>R</kbd> Restart Run</span>
     </footer>
   </div>
   `;

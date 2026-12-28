@@ -46,8 +46,10 @@ export class TrafficSystem {
   private scene: Phaser.Scene;
   private scenario: PorterScenarioConfig;
   private tileSize: number;
-  private mapCols: number;
-  private mapRows: number;
+  private minGridCol: number;
+  private maxGridCol: number;
+  private minGridRow: number;
+  private maxGridRow: number;
 
   private intersections: IntersectionRuntime[] = [];
   private vehicles: Vehicle[] = [];
@@ -65,13 +67,29 @@ export class TrafficSystem {
     this.scene = scene;
     this.scenario = scenario;
     this.tileSize = tileSize;
-    this.mapCols = mapCols;
-    this.mapRows = mapRows;
+    this.minGridCol = 0;
+    this.maxGridCol = mapCols - 1;
+    this.minGridRow = 0;
+    this.maxGridRow = mapRows - 1;
 
     this.signalGraphics = scene.add.graphics().setDepth(1600);
     this.initIntersections();
     this.createStreetLabels();
     this.reset();
+  }
+
+  public setWorldBounds(bounds: { minX: number; maxX: number; minY: number; maxY: number }) {
+    this.minGridCol = bounds.minX;
+    this.maxGridCol = bounds.maxX;
+    this.minGridRow = bounds.minY;
+    this.maxGridRow = bounds.maxY;
+  }
+
+  public setBrokenIntersections(brokenIds: string[]) {
+    const brokenSet = new Set(brokenIds);
+    for (const inter of this.intersections) {
+      inter.broken = brokenSet.has(inter.id);
+    }
   }
 
   private initIntersections() {
@@ -129,10 +147,17 @@ export class TrafficSystem {
     const colors = ['pt_car_blue', 'pt_car_cream', 'pt_car_sage', 'pt_car_coral'];
     let idx = 0;
 
-    // 1. Slow neighborhood East-West vehicles spaced across the extended 36-tile off-screen corridor
+    // 1. Slow neighborhood East-West vehicles spaced cleanly across the active world corridor
+    const ewMin = this.minGridCol - 4;
+    const ewMax = this.maxGridCol + 5;
+    const ewSpan = ewMax - ewMin;
+    const ewCount = Math.max(4, Math.round(ewSpan / 8.5));
+    const ewSpacing = ewSpan / ewCount;
+
     for (const inter of this.intersections) {
       // Westbound lane (dir = -1, moving left)
-      for (const startCol of [2.0, 11.5, 21.0, 29.0]) {
+      for (let k = 0; k < ewCount; k++) {
+        const startCol = ewMin + 2.0 + k * ewSpacing;
         this.spawnVehicle({
           id: `car_${idx}`,
           axis: 'ew',
@@ -147,7 +172,8 @@ export class TrafficSystem {
       }
 
       // Eastbound lane (dir = +1, moving right)
-      for (const startCol of [-2.0, 7.5, 17.0, 25.5]) {
+      for (let k = 0; k < ewCount; k++) {
+        const startCol = ewMin + 5.5 + k * ewSpacing;
         this.spawnVehicle({
           id: `car_${idx}`,
           axis: 'ew',
@@ -281,12 +307,12 @@ export class TrafficSystem {
 
   private updateVehicles(deltaSec: number) {
     const s = this.tileSize;
-    // Wrap vehicles 5 full tiles beyond the extended neighborhood edges so spawn/despawn is always off-screen
+    // Wrap vehicles 5 full tiles beyond the active neighborhood edges so spawn/despawn is always off-screen
     const offscreenPad = 5 * s;
-    const minX = -offscreenPad;
-    const maxX = this.mapCols * s + offscreenPad;
-    const minY = -offscreenPad;
-    const maxY = this.mapRows * s + offscreenPad;
+    const minX = this.minGridCol * s - offscreenPad;
+    const maxX = (this.maxGridCol + 1) * s + offscreenPad;
+    const minY = this.minGridRow * s - offscreenPad;
+    const maxY = (this.maxGridRow + 1) * s + offscreenPad;
 
     const westStopCol = this.scenario.westSidewalkCol - 0.65;
     const eastStopCol = this.scenario.eastSidewalkCol + 1.65;
@@ -362,8 +388,9 @@ export class TrafficSystem {
     const eCol = this.scenario.eastSidewalkCol;
 
     for (const inter of this.intersections) {
-      const nsHex = colorHex(inter.nsColor);
-      const ewHex = colorHex(inter.ewColor);
+      const blinkOn = !inter.broken || Math.floor(this.elapsedSec * 2.6) % 2 === 0;
+      const nsHex = inter.broken ? (blinkOn ? 0xf59e0b : 0x451a03) : colorHex(inter.nsColor);
+      const ewHex = inter.broken ? (blinkOn ? 0xf59e0b : 0x451a03) : colorHex(inter.ewColor);
 
       const topY = inter.westboundRow * s;
       const botY = (inter.eastboundRow + 1) * s;

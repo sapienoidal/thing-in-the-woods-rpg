@@ -67,6 +67,28 @@ export function createPorterBiomes(): BiomeRegistry {
         roofFrame: 'pt_roof_brownstone',
         facadeFrame: 'pt_roof_brownstone_edge',
         doorFrame: 'pt_glass_door'
+      },
+      // East Elm Expansion: Elm Street Bakery (warm honey-amber roof)
+      b1: {
+        family: 'b1',
+        renderMode: 'modular',
+        floorFrame: 'pt_bakery_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_brick_wall',
+        roofFrame: 'pt_roof_bakery',
+        facadeFrame: 'pt_roof_bakery_edge',
+        doorFrame: 'pt_glass_door'
+      },
+      // West Birch Expansion: Birch Street Florist (plum-rose greenhouse roof)
+      f1: {
+        family: 'f1',
+        renderMode: 'modular',
+        floorFrame: 'pt_florist_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_slate_wall',
+        roofFrame: 'pt_roof_florist',
+        facadeFrame: 'pt_roof_florist_edge',
+        doorFrame: 'pt_glass_door'
       }
     },
     proceduralFill: {

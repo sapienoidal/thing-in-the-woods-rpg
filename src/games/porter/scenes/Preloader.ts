@@ -172,6 +172,26 @@ export class PorterPreloader extends Phaser.Scene {
       g.strokeRect(0.5, 0.5, s - 1, s - 1);
     });
 
+    this.makeTile('pt_bakery_floor', s, s, g => {
+      g.fillStyle(0xfef3c7, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0xfde68a, 0.6);
+      g.fillRect(0, 0, 24, 24);
+      g.fillRect(24, 24, 24, 24);
+      g.lineStyle(1, 0xd97706, 0.25);
+      g.strokeRect(0.5, 0.5, s - 1, s - 1);
+    });
+
+    this.makeTile('pt_florist_floor', s, s, g => {
+      g.fillStyle(0xd1fae5, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0xa7f3d0, 0.55);
+      g.fillRect(0, 0, 24, 24);
+      g.fillRect(24, 24, 24, 24);
+      g.lineStyle(1, 0x059669, 0.28);
+      g.strokeRect(0.5, 0.5, s - 1, s - 1);
+    });
+
     this.makeTile('pt_wall_footing', s, s, g => {
       g.fillStyle(0x2c2623, 1);
       g.fillRect(0, 0, s, s);
@@ -219,6 +239,10 @@ export class PorterPreloader extends Phaser.Scene {
     this.makeRoof('pt_roof_slate_edge', 0x115e59, 0x0d9488, 0x042f2e);
     this.makeRoof('pt_roof_brownstone', 0x57534e, 0x6b655f, 0x292524);
     this.makeRoof('pt_roof_brownstone_edge', 0x3b3733, 0x4a4540, 0x1c1917);
+    this.makeRoof('pt_roof_bakery', 0xd97706, 0xf59e0b, 0x92400e);
+    this.makeRoof('pt_roof_bakery_edge', 0x92400e, 0xb45309, 0x451a03);
+    this.makeRoof('pt_roof_florist', 0x9d174d, 0xdb2777, 0x500724);
+    this.makeRoof('pt_roof_florist_edge', 0x701a3c, 0x9d174d, 0x3b0719);
 
     // 5. Slow-Moving Neighborhood Cars (drawn facing East, 44x26)
     this.makeCar('pt_car_blue', 0x2563eb, 0x60a5fa);
@@ -230,6 +254,8 @@ export class PorterPreloader extends Phaser.Scene {
     this.makePerson('pt_courier', 0xf59e0b, 0xfef3c7, true);
     this.makePerson('pt_npc_mina', 0xec4899, 0xfce7f3, false);
     this.makePerson('pt_npc_arthur', 0x0ea5e9, 0xe0f2fe, false);
+    this.makePerson('pt_npc_clara', 0xf97316, 0xffedd5, false);
+    this.makePerson('pt_npc_leo', 0x22c55e, 0xdcfce7, false);
     this.makePerson('pt_ped_1', 0x8b5cf6, 0xede9fe, false);
     this.makePerson('pt_ped_2', 0x10b981, 0xd1fae5, false);
 

@@ -1,0 +1,20 @@
+# ==============================================================================
+# Segment: Porter Expansion — East Elm Annex (17x11 Orthographic 2D Grid)
+# Placed at origin (15, 4) -> covers world cols 15..31, world rows 4..14
+# Removes East Elm St barricade at col 16, opens Elm Street Bakery (cols 20..24),
+# and pushes the East Elm perimeter barricade out to col 25 with 6-tile buffer.
+# ==============================================================================
+PROJECTION: orthographic
+BIOME: maple-avenue
+
+^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ... ^t1 ... ^t1 ... ^t1
+^t1 *fl ... ^t1 ... |b1 |b1 |b1 |b1 #b1 ^t1 ... ^t1 ... *fl ... ^t1
+|h1 |h1 |h1 #h1 ... |b1 _b1 _b1 _b1 #b1 ^t1 |h1 |h1 #h1 ... ^t1 ...
+|h1 _h1 _h1 #h1 *fl |b1 _b1 _b1 _b1 #b1 ^t1 |h1 _h1 #h1 ^t1 ... ^t1
+#h1 #h1 #h1 #h1 ... |b1 _b1 _b1 _b1 #b1 ^t1 #h1 #h1 #h1 ... ^t1 ...
+... *b1 ... ... *b1 #b1 #b1 +b1 #b1 #b1 ^t1 ... ^t1 ... *fl ... ^t1
+--- --- --- --- --- --- --- --- --- --- #cn --- --- --- --- --- ---
+=cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =rd =rd =rd =rd =rd =rd
+=cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =rd =rd =rd =rd =rd =rd
+--- --- --- --- --- --- --- --- --- --- #cn --- --- --- --- --- ---
+... ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ... ^t1 ... ^t1 ...
