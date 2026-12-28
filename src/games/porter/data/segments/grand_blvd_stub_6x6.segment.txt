@@ -1,0 +1,13 @@
+# ==============================================================================
+# Segment: Reusable 6x6 Scenic Continuation for 4-Lane Grand Blvd
+# Placed along cols -6..-1 (rows -6..-1) when both North Grand & West Birch open.
+# ==============================================================================
+PROJECTION: orthographic
+BIOME: maple-avenue
+
+--- --- --- --- --- ---
+=rd =rd =rd =rd =rd =rd
+=rd =rd =rd =rd =rd =rd
+=rd =rd =rd =rd =rd =rd
+=rd =rd =rd =rd =rd =rd
+--- --- --- --- --- ---

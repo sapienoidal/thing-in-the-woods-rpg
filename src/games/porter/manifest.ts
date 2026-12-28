@@ -171,6 +171,7 @@ export const porterGame: GameDefinition = {
     const dialogueTabResultBtn = rootEl.querySelector('[data-pt-dialog-tab="result"]') as HTMLButtonElement | null;
     const dialogueTabNextBtn = rootEl.querySelector('[data-pt-dialog-tab="next"]') as HTMLButtonElement | null;
     const dialogueSummary = rootEl.querySelector('#pt-dialogue-summary') as HTMLElement | null;
+    const dialogueMenu = rootEl.querySelector('#pt-dialogue-menu') as HTMLElement | null;
     const dialogueOffers = rootEl.querySelector('#pt-dialogue-offers') as HTMLElement | null;
     const dialogueActions = rootEl.querySelector('#pt-dialogue-actions') as HTMLElement | null;
 
@@ -189,6 +190,7 @@ export const porterGame: GameDefinition = {
     let userTopTab: 'status' | 'map' = 'status';
     let activeBottomTab: 'records' | 'log' = 'records';
     let activeDialogTab: 'result' | 'next' = 'result';
+    let dialogPrimaryMode: 'summary' | 'menu' = 'summary';
     let unreadLogs = 0;
 
     const formatTime = (sec: number) => {
@@ -251,7 +253,12 @@ export const porterGame: GameDefinition = {
         dialogueTabNextBtn.classList.toggle('active', tab === 'next');
         dialogueTabNextBtn.setAttribute('aria-selected', String(tab === 'next'));
       }
-      if (dialogueSummary) dialogueSummary.style.display = tab === 'result' ? 'flex' : 'none';
+      if (dialogueSummary) {
+        dialogueSummary.style.display = tab === 'result' && dialogPrimaryMode === 'summary' ? 'flex' : 'none';
+      }
+      if (dialogueMenu) {
+        dialogueMenu.style.display = tab === 'result' && dialogPrimaryMode === 'menu' ? 'flex' : 'none';
+      }
       if (dialogueOffers) dialogueOffers.style.display = tab === 'next' ? 'flex' : 'none';
     };
 
@@ -632,6 +639,7 @@ export const porterGame: GameDefinition = {
         const offers = payload.jobOffers ?? [];
         const dinerMenu = payload.dinerMenu ?? [];
         const hasBothResultAndNext = Boolean(summary) && offers.length > 0;
+        const hasBothMenuAndJobs = !summary && dinerMenu.length > 0 && offers.length > 0;
 
         const makePbStar = (title: string = 'New Personal Best!') => {
           const star = document.createElement('span');
@@ -830,16 +838,16 @@ export const porterGame: GameDefinition = {
           }
         }
 
-        // 2. Build Diner Menu OR Available Jobs / Tips panel
-        if (dialogueOffers) {
-          dialogueOffers.innerHTML = '';
+        // 2. Build Food Counter Menu panel (if applicable)
+        if (dialogueMenu) {
+          dialogueMenu.innerHTML = '';
 
           if (dinerMenu.length > 0) {
             const menuHeader = document.createElement('div');
             menuHeader.className = 'pt-summary-title';
             const bankStr = latestTelemetry ? formatMoney(latestTelemetry.bankBalance) : '$0.00';
             menuHeader.textContent = `${payload.dinerMenuTitle ?? 'Counter Menu'} (Bank: ${bankStr})`;
-            dialogueOffers.appendChild(menuHeader);
+            dialogueMenu.appendChild(menuHeader);
 
             for (const entry of dinerMenu) {
               const btn = document.createElement('button');
@@ -880,9 +888,16 @@ export const porterGame: GameDefinition = {
 
               btn.append(head, specs, desc);
               btn.addEventListener('click', () => entry.callback());
-              dialogueOffers.appendChild(btn);
+              dialogueMenu.appendChild(btn);
             }
-          } else if (offers.length > 0) {
+          }
+        }
+
+        // 3. Build Available Jobs / Tips panel (if applicable)
+        if (dialogueOffers) {
+          dialogueOffers.innerHTML = '';
+
+          if (offers.length > 0) {
             const hasOnlyLocal = offers.every(o => o.isLocalNpc);
             const offersHeader = document.createElement('div');
             offersHeader.className = 'pt-summary-title';
@@ -981,15 +996,26 @@ export const porterGame: GameDefinition = {
           }
         }
 
-        // 3. Configure Dialog Tabs: tabbed only when BOTH Delivery Result and What's Next exist
+        // 4. Configure Dialog Tabs: tabbed for (Delivery Result + What's Next) OR (Diner Menu + Lunch Jobs)
         if (hasBothResultAndNext) {
+          dialogPrimaryMode = 'summary';
           if (dialogueTabsEl) dialogueTabsEl.style.display = 'grid';
+          if (dialogueTabResultBtn) dialogueTabResultBtn.textContent = '📦 Delivery Result';
           if (dialogueTabNextBtn) dialogueTabNextBtn.textContent = `🗺️ What’s Next (${offers.length})`;
-          applyDialogTab('result');
+          applyDialogTab(payload.defaultDialogTab ?? 'result');
+        } else if (hasBothMenuAndJobs) {
+          dialogPrimaryMode = 'menu';
+          if (dialogueTabsEl) dialogueTabsEl.style.display = 'grid';
+          if (dialogueTabResultBtn) dialogueTabResultBtn.textContent = '🍽️ Counter Menu';
+          if (dialogueTabNextBtn) {
+            dialogueTabNextBtn.textContent = `${payload.secondaryTabLabel ?? '🥡 Deliveries'} (${offers.length})`;
+          }
+          applyDialogTab(payload.defaultDialogTab ?? 'result');
         } else {
           if (dialogueTabsEl) dialogueTabsEl.style.display = 'none';
           if (dialogueSummary) dialogueSummary.style.display = summary ? 'flex' : 'none';
-          if (dialogueOffers) dialogueOffers.style.display = offers.length > 0 || dinerMenu.length > 0 ? 'flex' : 'none';
+          if (dialogueMenu) dialogueMenu.style.display = dinerMenu.length > 0 ? 'flex' : 'none';
+          if (dialogueOffers) dialogueOffers.style.display = offers.length > 0 ? 'flex' : 'none';
         }
 
         dialogueActions.innerHTML = '';

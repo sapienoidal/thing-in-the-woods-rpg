@@ -1,0 +1,39 @@
+# ==============================================================================
+# Segment: Porter Expansion — North Grand Blvd & Metro Commerce Tower (32x27)
+# Placed at origin (0, -22) -> covers world cols 0..31, world rows -22..4
+# - Clears old North Maple barricade at row 4
+# - Adds 4-lane fast Grand Blvd (rows -5..-2) with 4-way signal at Maple Ave
+# - Adds 12x12 Metro Commerce Tower (cols 15..26, rows -19..-8) with 5 suites:
+#     Suite 101 (16,-11), Suite 102 (25,-11),
+#     Suite 201 (16,-17), Suite 202 (20,-17), Suite 203 (25,-17)
+# ==============================================================================
+PROJECTION: orthographic
+BIOME: maple-avenue
+
+^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 --- =rd =rd --- ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1
+... ^t1 ... *fl ... ^t1 ... ^t1 ... *fl ... --- =rd =rd --- ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... *fl ... ^t1 ...
+^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 --- =rd =rd --- ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ... ^t1 ... ^t1
+... ^t1 |h1 |h1 #h1 ... |h1 |h1 |h1 #h1 ^t1 --- =rd =rd --- |t1 |t1 |t1 |t1 |t1 |t1 |t1 |t1 |t1 |t1 |t1 #t1 ^t1 ... ^t1 ... ^t1
+^t1 ... |h1 _h1 #h1 ... |h1 _h1 _h1 #h1 ... --- =rd =rd --- |t1 _t1 _t1 |t1 _t1 _t1 _t1 _t1 |t1 _t1 _t1 #t1 ^t1 |h1 |h1 #h1 ...
+... ^t1 #h1 #h1 #h1 ... #h1 #h1 #h1 #h1 ^t1 --- =rd =rd --- |t1 _t1 _t1 |t1 _t1 _t1 _t1 _t1 |t1 _t1 _t1 #t1 ^t1 |h1 _h1 #h1 ^t1
+^t1 ... ^t1 ... *fl ... ... *b1 ... ^t1 ... --- =rd =rd --- |t1 |t1 +t1 |t1 |t1 +t1 +t1 |t1 |t1 +t1 |t1 #t1 ^t1 #h1 #h1 #h1 ...
+... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... --- =rd =rd --- |t1 _t1 _t1 _t1 _t1 _t1 _t1 _t1 _t1 _t1 _t1 #t1 ^t1 ... *fl ... ^t1
+^t1 ... |h1 |h1 #h1 ... |h1 |h1 |h1 #h1 ^t1 --- =rd =rd --- |t1 _t1 _t1 _t1 _t1 _t1 _t1 _t1 _t1 _t1 _t1 #t1 ^t1 ... ^t1 ... ...
+... ^t1 |h1 _h1 #h1 ... |h1 _h1 _h1 #h1 ... --- =rd =rd --- |t1 |t1 +t1 |t1 |t1 _t1 _t1 |t1 |t1 +t1 |t1 #t1 ^t1 |h1 |h1 #h1 ^t1
+^t1 ... #h1 #h1 #h1 ... #h1 #h1 #h1 #h1 ^t1 --- =rd =rd --- |t1 _t1 _t1 _t1 |t1 _t1 _t1 |t1 _t1 _t1 _t1 #t1 ^t1 |h1 _h1 #h1 ...
+... ^t1 ... *fl ... ^t1 ... *b1 ... ^t1 ... --- =rd =rd --- |t1 _t1 _t1 _t1 |t1 _t1 _t1 |t1 _t1 _t1 _t1 #t1 ^t1 #h1 #h1 #h1 ^t1
+^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 --- =rd =rd --- |t1 |t1 |t1 |t1 |t1 _t1 _t1 |t1 |t1 |t1 |t1 #t1 ^t1 ... *b1 ... ...
+... ^t1 ... *b1 ... ^t1 ... *fl ... ^t1 ... --- =rd =rd --- |t1 _t1 _t1 _t1 _t1 _t1 _t1 _t1 _t1 _t1 _t1 #t1 ^t1 ... ^t1 ... ^t1
+^t1 ... ^t1 ... ^t1 ... ^t1 ^t1 ^t1 ^t1 ^t1 --- =rd =rd --- #t1 #t1 #t1 #t1 #t1 +t1 +t1 #t1 #t1 #t1 #t1 #t1 ^t1 ... *fl ... ...
+... ^t1 ... ^t1 ... ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 #cn =bz =bz #cn --- --- *fl --- --- --- --- --- --- *fl --- --- ^t1 ... ^t1 ... ^t1
+--- --- --- --- --- --- --- --- --- #cn --- --- =ce =ce --- --- --- --- --- --- --- --- --- --- --- --- --- #cn --- --- --- ---
+=rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =cw =cw =in =in =cw =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =rd =rd =rd =rd
+=rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =cw =cw =in =in =cw =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =rd =rd =rd =rd
+=rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =cw =cw =in =in =cw =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =rd =rd =rd =rd
+=rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =cw =cw =in =in =cw =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =rd =rd =rd =rd
+--- --- --- --- --- --- --- --- --- #cn --- --- =ce =ce --- --- #cn --- --- --- --- --- --- --- --- --- --- --- --- --- --- ---
+^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ^t1 ... --- =rd =rd --- ... ^t1 ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1
+... ^t1 ... *fl ... ^t1 |h1 |h1 |h1 #h1 ... --- =rd =rd --- ... |h1 |h1 |h1 #h1 ... ^t1 ... *fl ... ^t1 ... ^t1 ... *fl ... ^t1
+^t1 ... |h1 |h1 #h1 ... |h1 _h1 _h1 #h1 ... --- =rd =rd --- ... |h1 _h1 _h1 #h1 ... |h1 |h1 #h1 ... ^t1 ... |h1 |h1 #h1 ... ^t1
+... ^t1 #h1 #h1 #h1 ... #h1 #h1 #h1 #h1 ... --- =rd =rd --- ... #h1 #h1 #h1 #h1 ... #h1 #h1 #h1 ^t1 ... ... #h1 #h1 #h1 ^t1 ...
+^t1 ... ^t1 ... ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 --- =rd =rd --- ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ... ^t1 ... ^t1 ... ^t1

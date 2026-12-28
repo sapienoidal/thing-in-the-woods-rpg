@@ -177,6 +177,8 @@ export interface PorterDialoguePayload {
   jobOffers?: PorterJobOffer[];
   dinerMenu?: PorterDinerMenuOffer[];
   dinerMenuTitle?: string;
+  defaultDialogTab?: 'result' | 'next';
+  secondaryTabLabel?: string;
   actions: Array<{ label: string; primary?: boolean; callback: () => void }>;
 }
 
@@ -190,6 +192,7 @@ export interface PorterHUDCallbacks {
 
 const LEGACY_STORAGE_KEY = 'PORTER_SCENARIO1_BEST_V1';
 const CAREER_STORAGE_KEY = 'PORTER_CAREER_V2';
+const INITIAL_UNLOCKED_JOBS = [PORTER_JOBS[0].id, 'diner-lunch-101'];
 
 /**
  * Porter Scene — Expanding Maple Avenue Neighborhood
@@ -213,6 +216,8 @@ export class PorterGameScene extends Phaser.Scene {
   private npcSprites: Map<PorterLocationId, Phaser.GameObjects.Image> = new Map();
   private foodNpcSprites: Map<PorterFoodCounterId, Phaser.GameObjects.Image> = new Map();
   private bakeryCounterLabels: Phaser.GameObjects.Text[] = [];
+  private metroTowerLabels: Phaser.GameObjects.Text[] = [];
+  private metroTowerExteriorLabel?: Phaser.GameObjects.Text;
   private beaconGraphics!: Phaser.GameObjects.Graphics;
 
   private hud?: PorterHUDCallbacks;
@@ -232,7 +237,7 @@ export class PorterGameScene extends Phaser.Scene {
     bankBalance: 0,
     health: 100,
     unlockedZones: [],
-    unlockedJobs: [PORTER_JOBS[0].id],
+    unlockedJobs: [...INITIAL_UNLOCKED_JOBS],
     recordsByJob: {}
   };
   private activeJob: PorterJobConfig = PORTER_JOBS[0];
@@ -273,6 +278,7 @@ export class PorterGameScene extends Phaser.Scene {
   private trackedLeadJobId: string | null = null;
   private suppressAutoTalkId: string | null = null;
   private activeConversationSingleAccept: (() => void) | null = null;
+  private wrongSuiteAlertCooldownMs: number = 0;
 
   constructor() {
     super('PorterGameScene');
@@ -412,6 +418,8 @@ export class PorterGameScene extends Phaser.Scene {
       bounds.height * this.tileSize
     );
     this.traffic.setWorldBounds(bounds);
+    this.traffic.setUnlockedZones(this.career.unlockedZones);
+    this.weatherShade.setVerticalBounds(bounds.minY, bounds.maxY);
 
     // Ensure every unlocked location's NPC sprite exists (and remove any locked ones on career reset)
     for (const loc of Object.values(PORTER_LOCATIONS)) {
@@ -484,6 +492,81 @@ export class PorterGameScene extends Phaser.Scene {
         makeTag(claraPos.x, claraPos.y, 'JOBS', '#fcd34d'),
         makeTag(bennyPos.x, bennyPos.y, 'PASTRIES', '#fda4af')
       );
+    }
+
+    // Metro Commerce Tower indoor suite plaques + exterior entrance sign (when Grand Blvd is open)
+    for (const lbl of this.metroTowerLabels) {
+      lbl.destroy();
+    }
+    this.metroTowerLabels = [];
+    if (this.metroTowerExteriorLabel) {
+      this.metroTowerExteriorLabel.destroy();
+      this.metroTowerExteriorLabel = undefined;
+    }
+
+    if (this.career.unlockedZones.includes('zone_north_grand')) {
+      const makePlaque = (gx: number, gy: number, text: string, color: string, offsetY = 0) => {
+        const pos = this.map.gridToScreen(gx, gy);
+        return this.add
+          .text(pos.x, pos.y + offsetY, text, {
+            fontFamily: 'Outfit, sans-serif',
+            fontSize: '9px',
+            fontStyle: 'bold',
+            color,
+            backgroundColor: 'rgba(15, 23, 42, 0.88)',
+            padding: { x: 4, y: 1.5 }
+          })
+          .setOrigin(0.5)
+          .setDepth(1438)
+          .setVisible(false);
+      };
+
+      // Suite doorway plaques so the player navigates by room number inside the office interior
+      const s202Door = this.map.gridToScreen(20, -16);
+      const lobbyDir = this.map.gridToScreen(20, -10);
+      this.metroTowerLabels.push(
+        makePlaque(17, -13, 'SUITE 101', '#93c5fd', -14),
+        makePlaque(24, -13, 'SUITE 102', '#93c5fd', -14),
+        makePlaque(17, -16, 'SUITE 201', '#93c5fd', -14),
+        this.add
+          .text(s202Door.x + this.tileSize / 2, s202Door.y - 14, 'SUITE 202', {
+            fontFamily: 'Outfit, sans-serif',
+            fontSize: '9px',
+            fontStyle: 'bold',
+            color: '#93c5fd',
+            backgroundColor: 'rgba(15, 23, 42, 0.88)',
+            padding: { x: 4, y: 1.5 }
+          })
+          .setOrigin(0.5)
+          .setDepth(1438)
+          .setVisible(false),
+        makePlaque(24, -16, 'SUITE 203', '#93c5fd', -14),
+        this.add
+          .text(lobbyDir.x + this.tileSize / 2, lobbyDir.y + 4, 'LOBBY · 101–102 / 201–203 ↑', {
+            fontFamily: 'Outfit, sans-serif',
+            fontSize: '8.5px',
+            fontStyle: 'bold',
+            color: '#cbd5e1',
+            backgroundColor: 'rgba(15, 23, 42, 0.86)',
+            padding: { x: 5, y: 1.5 }
+          })
+          .setOrigin(0.5)
+          .setDepth(1438)
+          .setVisible(false)
+      );
+
+      const extPos = this.map.gridToScreen(20, -8);
+      this.metroTowerExteriorLabel = this.add
+        .text(extPos.x + this.tileSize / 2, extPos.y - 26, 'METRO COMMERCE TOWER', {
+          fontFamily: 'Outfit, sans-serif',
+          fontSize: '10px',
+          fontStyle: 'bold',
+          color: '#e0f2fe',
+          backgroundColor: 'rgba(15, 23, 42, 0.88)',
+          padding: { x: 6, y: 2 }
+        })
+        .setOrigin(0.5)
+        .setDepth(1700);
     }
 
     this.hud?.onMapChanged?.(this.buildMinimapTerrain());
@@ -638,7 +721,7 @@ export class PorterGameScene extends Phaser.Scene {
       bankBalance: 0,
       health: 100,
       unlockedZones: [],
-      unlockedJobs: [PORTER_JOBS[0].id],
+      unlockedJobs: [...INITIAL_UNLOCKED_JOBS],
       recordsByJob: {}
     };
     this.health = 100;
@@ -667,6 +750,9 @@ export class PorterGameScene extends Phaser.Scene {
       this.saveCareerState();
       this.map.loadRealm(this.scenario.realmId);
       this.syncWorldBoundsAndNpcs();
+      if (this.phase === 'free_roam') {
+        this.traffic.reset();
+      }
       for (const z of newlyUnlocked) {
         this.hud?.onLog?.(
           `🚧 Barricades cleared! ${PORTER_ZONES[z].name} is now open on your neighborhood map.`,
@@ -877,7 +963,7 @@ export class PorterGameScene extends Phaser.Scene {
    */
   public openNpcConversation(locationId: PorterLocationId, highlightJobId?: string) {
     if (locationId === 'cedar_diner') {
-      this.openFoodCounterDialog('cedar_diner');
+      this.openFoodCounterDialog('cedar_diner', highlightJobId ? 'next' : undefined);
       return;
     }
 
@@ -959,8 +1045,9 @@ export class PorterGameScene extends Phaser.Scene {
   /**
    * Opens a food counter dialog (Cedar Corner Diner or Elm Street Bakery Pastry Counter)
    * where the player buys food from their universal bank balance to heal HP & stamina.
+   * At Cedar Corner Diner, Gus also dispatches hot lunch delivery jobs to Metro Commerce Tower!
    */
-  public openFoodCounterDialog(counterId: PorterFoodCounterId) {
+  public openFoodCounterDialog(counterId: PorterFoodCounterId, preferredTab?: 'result' | 'next') {
     const counter = PORTER_FOOD_COUNTERS[counterId];
     this.isDialogueOpen = true;
     this.activeConversationSingleAccept = null;
@@ -984,6 +1071,42 @@ export class PorterGameScene extends Phaser.Scene {
       };
     });
 
+    // At Cedar Corner Diner (when not already carrying a parcel), Gus also offers lunch delivery runs!
+    let jobOffers: PorterJobOffer[] = [];
+    if (counterId === 'cedar_diner' && this.phase !== 'in_transit') {
+      if (this.trackedLeadLocationId === 'cedar_diner') {
+        this.trackedLeadLocationId = null;
+        this.trackedLeadJobId = null;
+      }
+      const dinerLoc = PORTER_LOCATIONS.cedar_diner;
+      const offeredJobs = this.getJobsOfferedByNpc('cedar_diner');
+      jobOffers = offeredJobs.map(job => {
+        const unlocksNewZones = job.requiredZones.filter(z => !this.career.unlockedZones.includes(z));
+        return {
+          kind: 'outbound',
+          isLocalNpc: true,
+          job,
+          originNpcName: dinerLoc.npcName,
+          originBuildingName: dinerLoc.buildingName,
+          pitch: `${job.pickupGreeting} (${job.packageNote})`,
+          unlocksNewZones,
+          bestRecord: this.career.recordsByJob[job.id] ?? null,
+          callback: () => {
+            this.activeConversationSingleAccept = null;
+            if (this.phase === 'awaiting_pickup' && job.id === this.activeJob.id) {
+              this.acceptPickup();
+            } else {
+              this.startJob(job.id, {
+                keepPosition: true,
+                autoAccept: true,
+                resetLoopCount: job.id !== this.activeJob.id
+              });
+            }
+          }
+        };
+      });
+    }
+
     const hpInt = Math.round(this.health);
     const greeting =
       this.health < 50
@@ -998,10 +1121,13 @@ export class PorterGameScene extends Phaser.Scene {
       text: greeting,
       dinerMenu,
       dinerMenuTitle: `${counter.valueTag} Menu`,
+      jobOffers: jobOffers.length > 0 ? jobOffers : undefined,
+      defaultDialogTab: jobOffers.length > 0 ? preferredTab ?? (this.health >= 100 ? 'next' : 'result') : undefined,
+      secondaryTabLabel: '🥡 Lunch Deliveries',
       actions: [
         {
           label: this.phase === 'in_transit' ? '🏃 Back to Delivery' : '🚶 Back to the Street',
-          primary: true,
+          primary: jobOffers.length === 0,
           callback: () => {
             this.isDialogueOpen = false;
             this.suppressAutoTalkId = counterId;
@@ -1041,7 +1167,7 @@ export class PorterGameScene extends Phaser.Scene {
       'success'
     );
 
-    this.openFoodCounterDialog(counterId);
+    this.openFoodCounterDialog(counterId, 'result');
   }
 
   private handleFoodCounterClick(counterId: PorterFoodCounterId) {
@@ -1078,14 +1204,33 @@ export class PorterGameScene extends Phaser.Scene {
       return;
     }
 
-    if (this.phase === 'in_transit' && locationId === this.activeJob.destinationLocationId && dist < 76) {
-      this.completeDelivery();
-      return;
+    if (this.phase === 'in_transit' && dist < 76) {
+      if (locationId === this.activeJob.destinationLocationId) {
+        this.completeDelivery();
+        return;
+      }
+      if (loc.buildingGroup === 'metro_tower') {
+        this.notifyWrongSuite(loc, this.time.now, true);
+        return;
+      }
     }
 
     if ((this.phase === 'free_roam' || this.phase === 'awaiting_pickup') && dist < 76) {
       this.openNpcConversation(locationId);
     }
+  }
+
+  private notifyWrongSuite(loc: PorterLocationConfig, nowMs: number, force: boolean = false) {
+    if (!force && nowMs < this.wrongSuiteAlertCooldownMs) return;
+    this.wrongSuiteAlertCooldownMs = nowMs + 2200;
+    const destLoc = this.getDestinationLocation();
+    const pos = this.map.gridToScreen(loc.npcPos.x, loc.npcPos.y);
+    const targetHint = destLoc.suiteNumber ? `Try Suite ${destLoc.suiteNumber}!` : `Try ${destLoc.buildingName}!`;
+    this.spawnFloatingAlert(pos.x, pos.y - 22, `Suite ${loc.suiteNumber}: Not mine—${targetHint}`, '#fbbf24');
+    this.hud?.onLog?.(
+      `🏢 ${loc.npcName} (Suite ${loc.suiteNumber}): "Wrong suite! That order is for ${destLoc.npcName} in ${destLoc.buildingName}."`,
+      'warning'
+    );
   }
 
   private findNearestUnlockedNpc(maxDistPx: number): PorterLocationConfig | null {
@@ -1398,6 +1543,18 @@ export class PorterGameScene extends Phaser.Scene {
       }
     }
 
+    // Show Metro Commerce Tower suite number plaques only while inside the office building
+    if (this.metroTowerLabels.length > 0) {
+      const r = PORTER_LOCATIONS.metro_101.buildingRect;
+      const inTower = gridPos.x >= r.minX && gridPos.x <= r.maxX && gridPos.y >= r.minY && gridPos.y <= r.maxY;
+      for (const lbl of this.metroTowerLabels) {
+        lbl.setVisible(inTower);
+      }
+      if (this.metroTowerExteriorLabel) {
+        this.metroTowerExteriorLabel.setVisible(!inTower);
+      }
+    }
+
     // 7. Auto-trigger destination handoff, Food Counter (Diner/Bakery), or NPC job conversation
     if (!this.isDialogueOpen) {
       if (this.suppressAutoTalkId) {
@@ -1420,6 +1577,10 @@ export class PorterGameScene extends Phaser.Scene {
         if (Phaser.Math.Distance.Between(this.playerX, this.playerY, destPos.x, destPos.y) < 38) {
           this.completeDelivery();
         } else {
+          const nearNpc = this.findNearestUnlockedNpc(38);
+          if (nearNpc && nearNpc.buildingGroup === 'metro_tower' && nearNpc.id !== destLoc.id) {
+            this.notifyWrongSuite(nearNpc, time, false);
+          }
           const nearCounter = this.findNearestUnlockedFoodCounter(38);
           if (nearCounter && nearCounter.id !== this.suppressAutoTalkId) {
             this.openFoodCounterDialog(nearCounter.id);
@@ -1627,6 +1788,11 @@ export class PorterGameScene extends Phaser.Scene {
       const pos = this.map.gridToScreen(destLoc.npcPos.x, destLoc.npcPos.y);
       if (Phaser.Math.Distance.Between(this.playerX, this.playerY, pos.x, pos.y) < 76) {
         this.completeDelivery();
+        return;
+      }
+      const nearNpc = this.findNearestUnlockedNpc(76);
+      if (nearNpc && nearNpc.buildingGroup === 'metro_tower' && nearNpc.id !== destLoc.id) {
+        this.notifyWrongSuite(nearNpc, this.time.now, true);
         return;
       }
       const nearCounter = this.findNearestUnlockedFoodCounter(76);
@@ -1930,11 +2096,26 @@ export class PorterGameScene extends Phaser.Scene {
       this.beaconGraphics.strokeCircle(p.x, p.y, 18 * pulse);
     } else if (this.phase === 'in_transit') {
       const destLoc = this.getDestinationLocation();
-      const p = this.map.gridToScreen(destLoc.npcPos.x, destLoc.npcPos.y);
-      this.beaconGraphics.lineStyle(2.5, 0x38bdf8, 0.95);
-      this.beaconGraphics.strokeCircle(p.x, p.y, 20 * pulse);
-      this.beaconGraphics.fillStyle(0x38bdf8, 0.16);
-      this.beaconGraphics.fillCircle(p.x, p.y, 14 * pulse);
+      if (destLoc.buildingGroup === 'metro_tower' && destLoc.entrancePos) {
+        // Guide courier to Metro Commerce Tower's front double doors while outdoors;
+        // once indoors, rely on the suite plaques so finding the room number is part of the challenge!
+        const r = destLoc.buildingRect;
+        const g = this.map.screenToGrid(this.playerX, this.playerY);
+        const inTower = g.x >= r.minX && g.x <= r.maxX && g.y >= r.minY && g.y <= r.maxY;
+        if (!inTower) {
+          const ep = this.map.gridToScreen(destLoc.entrancePos.x, destLoc.entrancePos.y);
+          this.beaconGraphics.lineStyle(2.5, 0x38bdf8, 0.95);
+          this.beaconGraphics.strokeCircle(ep.x + this.tileSize / 2, ep.y, 22 * pulse);
+          this.beaconGraphics.fillStyle(0x38bdf8, 0.16);
+          this.beaconGraphics.fillCircle(ep.x + this.tileSize / 2, ep.y, 15 * pulse);
+        }
+      } else {
+        const p = this.map.gridToScreen(destLoc.npcPos.x, destLoc.npcPos.y);
+        this.beaconGraphics.lineStyle(2.5, 0x38bdf8, 0.95);
+        this.beaconGraphics.strokeCircle(p.x, p.y, 20 * pulse);
+        this.beaconGraphics.fillStyle(0x38bdf8, 0.16);
+        this.beaconGraphics.fillCircle(p.x, p.y, 14 * pulse);
+      }
     } else if (this.phase === 'free_roam') {
       for (const loc of Object.values(PORTER_LOCATIONS)) {
         if (loc.requiredZone && !this.career.unlockedZones.includes(loc.requiredZone)) continue;
@@ -2125,14 +2306,14 @@ export class PorterGameScene extends Phaser.Scene {
     const minimapDynamic: MinimapDynamicSnapshot = {
       playerGrid: { x: this.playerX / this.tileSize, y: this.playerY / this.tileSize },
       pickupPos: { ...originLoc.npcPos },
-      dropoffPos: { ...destLoc.npcPos },
+      dropoffPos: destLoc.entrancePos ? { ...destLoc.entrancePos } : { ...destLoc.npcPos },
       originLocationId: originLoc.id,
       destinationLocationId: destLoc.id,
       phase: this.phase,
       waypoints: this.moveWaypoints.map(wp => ({ x: wp.x / this.tileSize, y: wp.y / this.tileSize })),
       signals: this.traffic.getIntersections().map(inter => ({
         x: (this.scenario.southboundLaneCol + this.scenario.northboundLaneCol + 1) / 2,
-        y: (inter.westboundRow + inter.eastboundRow + 1) / 2,
+        y: (inter.minRow + inter.maxRow + 1) / 2,
         nsColor: inter.nsColor,
         ewColor: inter.ewColor,
         broken: inter.broken
@@ -2202,16 +2383,18 @@ export class PorterGameScene extends Phaser.Scene {
       bankBalance: 0,
       health: 100,
       unlockedZones: [],
-      unlockedJobs: [PORTER_JOBS[0].id],
+      unlockedJobs: [...INITIAL_UNLOCKED_JOBS],
       recordsByJob: {}
     };
     try {
       const raw = localStorage.getItem(CAREER_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<PorterCareerState>;
-        const unlockedJobs = Array.isArray(parsed.unlockedJobs) && parsed.unlockedJobs.length > 0
-          ? parsed.unlockedJobs
-          : [PORTER_JOBS[0].id];
+        const rawJobs =
+          Array.isArray(parsed.unlockedJobs) && parsed.unlockedJobs.length > 0
+            ? parsed.unlockedJobs
+            : [...INITIAL_UNLOCKED_JOBS];
+        const unlockedJobs = Array.from(new Set([...rawJobs, ...INITIAL_UNLOCKED_JOBS]));
         return {
           bankBalance: typeof parsed.bankBalance === 'number' ? Math.round(parsed.bankBalance * 100) / 100 : 0,
           health:

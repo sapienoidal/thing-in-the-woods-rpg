@@ -9,11 +9,23 @@ import {
 import mapleAvenueRaw from '../data/segments/maple_avenue.segment.txt?raw';
 import eastElmAnnexRaw from '../data/segments/east_elm_annex.segment.txt?raw';
 import westBirchAnnexRaw from '../data/segments/west_birch_annex.segment.txt?raw';
+import northGrandTowerRaw from '../data/segments/north_grand_tower.segment.txt?raw';
 import streetStubRaw from '../data/segments/street_stub_6x4.segment.txt?raw';
+import grandBlvdStubRaw from '../data/segments/grand_blvd_stub_6x6.segment.txt?raw';
 
 export type DeliveryRatingTier = 'excellent' | 'good' | 'fair' | 'poor' | 'abysmal';
-export type PorterZoneId = 'zone_east_elm' | 'zone_west_birch';
-export type PorterLocationId = 'maple_dispatch' | 'shady_pines' | 'elm_bakery' | 'birch_florist' | 'cedar_diner';
+export type PorterZoneId = 'zone_east_elm' | 'zone_west_birch' | 'zone_north_grand';
+export type PorterLocationId =
+  | 'maple_dispatch'
+  | 'shady_pines'
+  | 'elm_bakery'
+  | 'birch_florist'
+  | 'cedar_diner'
+  | 'metro_101'
+  | 'metro_102'
+  | 'metro_201'
+  | 'metro_202'
+  | 'metro_203';
 
 export type PorterFoodCounterId = 'cedar_diner' | 'elm_bakery_pastry';
 
@@ -131,7 +143,7 @@ export const PORTER_FOOD_COUNTERS: Record<PorterFoodCounterId, PorterFoodCounter
         `"Whoa, rough run out there! You look bruised up (${hp}% HP). Grab a stool and get a hot meal in you before heading back into traffic."`,
       injured: hp =>
         `"Welcome to Cedar Corner Diner! You're at ${hp}% Health—order something off the griddle to patch yourself back up."`,
-      full: `"Welcome to Cedar Corner Diner! You're looking healthy at 100% HP—feel free to grab a coffee or swing back anytime Maple Ave traffic clips you."`
+      full: `"Welcome to Cedar Corner Diner! You're looking healthy at 100% HP—grab a coffee, or switch to Lunch Deliveries if you're up for running hot orders across 4-lane Grand Blvd to Metro Commerce Tower!"`
     }
   },
   elm_bakery_pastry: {
@@ -177,6 +189,12 @@ export interface PorterLocationConfig {
   spawnPos: { x: number; y: number };
   /** Grid footprint of the building for minimap landmark rendering. */
   buildingRect: { minX: number; minY: number; maxX: number; maxY: number };
+  /** Optional shared building identifier for multi-suite offices (deduplicates minimap footprint). */
+  buildingGroup?: string;
+  /** Optional suite/room number inside a multi-room office building (e.g. '101', '202'). */
+  suiteNumber?: string;
+  /** Optional main exterior entrance cell (used for outdoor guidance before stepping inside a large building). */
+  entrancePos?: { x: number; y: number };
   markerColor: string;
   requiredZone?: PorterZoneId;
   deliveryResponses: Record<DeliveryRatingTier, string[]>;
@@ -232,12 +250,14 @@ export interface PorterScenarioConfig {
     id: string;
     streetName: string;
     centerY: number;
-    westboundRow: number;
-    eastboundRow: number;
+    westboundRows: number[];
+    eastboundRows: number[];
     initialPhaseOffsetSec: number;
     nsGreenDurationSec: number;
     ewGreenDurationSec: number;
     yellowDurationSec: number;
+    speedMultiplier?: number;
+    requiredZone?: PorterZoneId;
     broken?: boolean;
   }>;
 }
@@ -254,6 +274,13 @@ export const PORTER_ZONES: Record<PorterZoneId, PorterZoneConfig> = {
     name: 'West Birch Street',
     description: 'Clears the West Birch barricade, opening the leafy stretch to Birch Street Florist.',
     highlightRect: { minX: 0, minY: 14, maxX: 9, maxY: 22 }
+  },
+  zone_north_grand: {
+    id: 'zone_north_grand',
+    name: 'Grand Blvd & Metro Tower',
+    description:
+      'Clears the North Maple barricade, opening the fast 4-lane Grand Blvd crossing and Metro Commerce Tower office suites.',
+    highlightRect: { minX: 10, minY: -19, maxX: 26, maxY: 4 }
   }
 };
 
@@ -434,6 +461,181 @@ export const PORTER_LOCATIONS: Record<PorterLocationId, PorterLocationConfig> = 
       poor: ['Rough shift out there, huh?'],
       abysmal: ['Grab a booth and catch your breath!']
     }
+  },
+  metro_101: {
+    id: 'metro_101',
+    buildingName: 'Metro Tower · Suite 101',
+    shortLabel: 'Metro Tower',
+    buildingGroup: 'metro_tower',
+    suiteNumber: '101',
+    entrancePos: { x: 20, y: -8 },
+    npcName: 'Diane',
+    npcRole: 'Suite 101 · Accounting Lead',
+    npcTexture: 'pt_npc_diane',
+    npcPos: { x: 16, y: -11 },
+    spawnPos: { x: 17, y: -11 },
+    buildingRect: { minX: 15, minY: -19, maxX: 26, maxY: -8 },
+    markerColor: '#3b82f6',
+    requiredZone: 'zone_north_grand',
+    deliveryResponses: {
+      excellent: [
+        'Piping hot right to Suite 101 and you beat Grand Blvd traffic! Best lunch courier in the district.',
+        'Still crispy! Navigating four express lanes and the lobby maze that fast deserves a serious tip.',
+        'Spot-on room number and ahead of the clock—Gus definitely picked the right runner!'
+      ],
+      good: [
+        'Awesome, Suite 101 right on cue! Still warm and everything stayed upright.',
+        'Nice hustle across Grand Blvd—just what I needed between spreadsheets.',
+        'Good delivery! Shave a couple seconds off the crossing and that is perfection.'
+      ],
+      fair: [
+        'Made it to Suite 101 in decent shape—lukewarm, though I know Grand Blvd traffic is brutal.',
+        'Passable lunch run! The lobby hallways can slow you down until you memorize the suite numbers.',
+        'Not bad—still edible, even if the fries cooled off a bit.'
+      ],
+      poor: [
+        'Oof, cold fries and a squashed container—Grand Blvd gave you a rough time, huh?',
+        'Pretty late to Suite 101 and the bag looks like it took a tumble.',
+        'I will still eat it, barely, though Gus is going to hear about the bumpy ride.'
+      ],
+      abysmal: [
+        'Yikes! My patty melt is cold, flattened, and lunch hour is practically over!',
+        'Abysmal delivery—looks like Grand Blvd traffic won this round.',
+        'Rough crossing out there. Catch your breath at Gus’s counter and try again!'
+      ]
+    }
+  },
+  metro_102: {
+    id: 'metro_102',
+    buildingName: 'Metro Tower · Suite 102',
+    shortLabel: 'Metro Tower',
+    buildingGroup: 'metro_tower',
+    suiteNumber: '102',
+    entrancePos: { x: 20, y: -8 },
+    npcName: 'Devon',
+    npcRole: 'Suite 102 · Product Design Lab',
+    npcTexture: 'pt_npc_devon',
+    npcPos: { x: 25, y: -11 },
+    spawnPos: { x: 24, y: -11 },
+    buildingRect: { minX: 15, minY: -19, maxX: 26, maxY: -8 },
+    markerColor: '#3b82f6',
+    requiredZone: 'zone_north_grand',
+    deliveryResponses: {
+      excellent: ['Spotless delivery right to Suite 102!'],
+      good: ['Nice work finding Suite 102!'],
+      fair: ['Made it to Suite 102!'],
+      poor: ['Rough crossing across Grand Blvd!'],
+      abysmal: ['That lunch saw some things on Grand Blvd!']
+    }
+  },
+  metro_201: {
+    id: 'metro_201',
+    buildingName: 'Metro Tower · Suite 201',
+    shortLabel: 'Metro Tower',
+    buildingGroup: 'metro_tower',
+    suiteNumber: '201',
+    entrancePos: { x: 20, y: -8 },
+    npcName: 'Priya',
+    npcRole: 'Suite 201 · Legal & Contracts',
+    npcTexture: 'pt_npc_priya',
+    npcPos: { x: 16, y: -17 },
+    spawnPos: { x: 17, y: -17 },
+    buildingRect: { minX: 15, minY: -19, maxX: 26, maxY: -8 },
+    markerColor: '#3b82f6',
+    requiredZone: 'zone_north_grand',
+    deliveryResponses: {
+      excellent: ['Punctual and spotless right to Suite 201!'],
+      good: ['Great hustle down the north corridor!'],
+      fair: ['Arrived in Suite 201—acceptable timing.'],
+      poor: ['Quite overdue and a bit battered.'],
+      abysmal: ['This parcel has suffered damages in transit!']
+    }
+  },
+  metro_202: {
+    id: 'metro_202',
+    buildingName: 'Metro Tower · Suite 202',
+    shortLabel: 'Metro Tower',
+    buildingGroup: 'metro_tower',
+    suiteNumber: '202',
+    entrancePos: { x: 20, y: -8 },
+    npcName: 'Marcus',
+    npcRole: 'Suite 202 · Executive Boardroom',
+    npcTexture: 'pt_npc_marcus',
+    npcPos: { x: 20, y: -17 },
+    spawnPos: { x: 21, y: -17 },
+    buildingRect: { minX: 15, minY: -19, maxX: 26, maxY: -8 },
+    markerColor: '#3b82f6',
+    requiredZone: 'zone_north_grand',
+    deliveryResponses: {
+      excellent: [
+        'Executive precision! Straight through the double doors into Suite 202 ahead of the board meeting!',
+        'Immaculate platter and blistering pace across Grand Blvd—you earned every cent of that tip.',
+        'Not a single toothpick out of place! Best courier service Metro Tower has ever seen.'
+      ],
+      good: [
+        'Solid arrival in Suite 202—just in time for the noon briefing and looking crisp.',
+        'Nice work threading Grand Blvd and finding the boardroom quickly.',
+        'Good run! A few seconds quicker on the approach and that is top-tier.'
+      ],
+      fair: [
+        'Made it to the boardroom in one piece, though the directors were starting to check their watches.',
+        'Passable lunch delivery—Grand Blvd and the north corridor can chew up the clock fast.',
+        'Decent effort, just a bit slower or bumpier than the boardroom likes.'
+      ],
+      poor: [
+        'Oof... late for the briefing and the club sandwiches look thoroughly scrambled.',
+        'Rough crossing out on Grand Blvd—the platter definitely took a hit.',
+        'We will salvage what we can, though the board is not thrilled with the delay.'
+      ],
+      abysmal: [
+        'Good grief! The board meeting already adjourned and the platter looks like it fought a commuter bus!',
+        'Abysmal arrival in Suite 202—cold, crushed, and way behind schedule.',
+        'Definitely rewind that run before Gus sees the feedback!'
+      ]
+    }
+  },
+  metro_203: {
+    id: 'metro_203',
+    buildingName: 'Metro Tower · Suite 203',
+    shortLabel: 'Metro Tower',
+    buildingGroup: 'metro_tower',
+    suiteNumber: '203',
+    entrancePos: { x: 20, y: -8 },
+    npcName: 'Sam',
+    npcRole: 'Suite 203 · IT & Server Ops',
+    npcTexture: 'pt_npc_sam',
+    npcPos: { x: 25, y: -17 },
+    spawnPos: { x: 24, y: -17 },
+    buildingRect: { minX: 15, minY: -19, maxX: 26, maxY: -8 },
+    markerColor: '#3b82f6',
+    requiredZone: 'zone_north_grand',
+    deliveryResponses: {
+      excellent: [
+        'NO WAY! You Frogger-crossed a broken 4-lane Grand Blvd in freezing air and still got espresso here steaming hot?! Legend!',
+        'Absolute mastery! Fastest Suite 203 crunch-time rescue on record—and zero spills!',
+        'Server room is saved! Blazing speed across four express lanes and straight into Suite 203.'
+      ],
+      good: [
+        'Clutch delivery to Suite 203! Still piping hot after dodging that broken Grand Blvd signal.',
+        'Seriously impressive navigating four fast lanes and the far corner office that cleanly.',
+        'Solid save! A couple ticks faster and that is hall-of-fame courier work.'
+      ],
+      fair: [
+        'Made it to Suite 203 in one piece—that broken 4-lane signal is no joke in this cold.',
+        'Passable rescue! The chili needs a quick nuke, but the espresso still kicks.',
+        'Not bad for a blinking Grand Blvd crossing—stay on the sunny sidewalk to beat the chill!'
+      ],
+      poor: [
+        'Oof, spilled half the espresso and the chili is lukewarm—rough gauntlet out on Grand Blvd!',
+        'Way behind schedule reaching Suite 203, and the bag looks pretty beat up.',
+        'Barely made it before our deployment window—give those express lanes more breathing room.'
+      ],
+      abysmal: [
+        'Total outage! Cold chili, crushed cups, and half the afternoon vanished out on Grand Blvd!',
+        'Abysmal run—those four express lanes chewed up the order completely.',
+        'Warm up at Cedar Corner Diner and take another swing at that crossing!'
+      ]
+    }
   }
 };
 
@@ -464,6 +666,11 @@ export const PORTER_JOBS: PorterJobConfig[] = [
         jobId: 'birch-cold-snap',
         pitch:
           'Tip: Leo at Birch Street Florist (west down Birch St) just called Maple Dispatch for a cold-snap rush—the Birch signal is out, so expect Frogger traffic!'
+      },
+      {
+        jobId: 'diner-lunch-101',
+        pitch:
+          'Tip: Gus at Cedar Corner Diner (west down Cedar St) is hiring runners for high-tip office lunches across 4-lane Grand Blvd to Metro Commerce Tower!'
       }
     ]
   },
@@ -582,6 +789,83 @@ export const PORTER_JOBS: PorterJobConfig[] = [
         pitch: 'Tip: Clara at Elm Street Bakery always pays top dollar for the Cross-Town Pastry Run to Birch Florist.'
       }
     ]
+  },
+  {
+    id: 'diner-lunch-101',
+    title: 'Diner Lunch: Suite 101',
+    subtitle: 'Cedar Corner Diner → Metro Tower · Suite 101',
+    originLocationId: 'cedar_diner',
+    destinationLocationId: 'metro_101',
+    requiredZones: ['zone_north_grand'],
+    defaultWeather: 'hot',
+    parTimeSec: 40,
+    basePay: 5.5,
+    maxTip: 18,
+    packageName: 'Hot Patty Melt & Fries (Suite 101)',
+    packageNote: 'Cross 4-lane Grand Blvd north of Elm St, enter Metro Commerce Tower, and find Suite 101 (Diane)!',
+    pickupGreeting:
+      'Order up! Rush this hot patty melt north up Maple Ave and across busy 4-lane Grand Blvd to Metro Commerce Tower—Diane is waiting inside Suite 101. Watch the express lanes!',
+    hazardTags: ['☀️ Hot 88°F (Prefer Shade)', '🏎️ 4-Lane Grand Blvd', '🏢 Find Suite 101', '🔓 Opens Grand Blvd'],
+    jobTips: [
+      {
+        jobId: 'diner-lunch-202',
+        pitch:
+          'Tip: Marcus in Suite 202 (Executive Boardroom) just phoned Cedar Corner Diner for a big club platter—swing back to Gus to take the order!'
+      },
+      {
+        jobId: 'east-elm-express',
+        pitch:
+          'Tip: Arthur just south at Shady Pines Studio also has a framed print ready to rush east down Elm Street.'
+      }
+    ]
+  },
+  {
+    id: 'diner-lunch-202',
+    title: 'Boardroom Lunch: Suite 202',
+    subtitle: 'Cedar Corner Diner → Metro Tower · Suite 202',
+    originLocationId: 'cedar_diner',
+    destinationLocationId: 'metro_202',
+    requiredZones: ['zone_north_grand'],
+    defaultWeather: 'mild',
+    parTimeSec: 44,
+    basePay: 6,
+    maxTip: 22,
+    packageName: 'Boardroom Club Platter (Suite 202)',
+    packageNote: 'Cross 4-lane Grand Blvd, head straight through Metro Tower’s center hall to the north wing double doors: Suite 202!',
+    pickupGreeting:
+      'Big executive order for Marcus in Suite 202! Haul this club platter north across fast 4-lane Grand Blvd into Metro Commerce Tower, go past the 100-wing, and deliver straight to the center boardroom (Suite 202).',
+    hazardTags: ['🌤️ Mild 68°F', '🏎️ 4-Lane Grand Blvd', '🏢 Find Suite 202'],
+    jobTips: [
+      {
+        jobId: 'diner-lunch-203',
+        pitch:
+          'Tip: Sam over in Suite 203 (IT & Server Ops) just ordered a crunch-time chili & espresso rescue from Gus—heads up, the Grand Blvd signal just started blinking out!'
+      }
+    ]
+  },
+  {
+    id: 'diner-lunch-203',
+    title: 'Crunch-Time Lunch: Suite 203',
+    subtitle: 'Cedar Corner Diner → Metro Tower · Suite 203',
+    originLocationId: 'cedar_diner',
+    destinationLocationId: 'metro_203',
+    requiredZones: ['zone_north_grand'],
+    defaultWeather: 'cold',
+    parTimeSec: 46,
+    basePay: 6.5,
+    maxTip: 26,
+    packageName: 'Double Espresso & Chili Bowl (Suite 203)',
+    packageNote: 'Cold snap + BROKEN 4-lane Grand Blvd signal! Time the express lanes carefully and find Suite 203 (NE corner office)!',
+    pickupGreeting:
+      'Emergency IT lunch for Sam in Suite 203! The Grand Blvd signal just went out—four lanes of fast traffic with no red lights—and it is freezing out there. Hug the sunny East sidewalk up Maple Ave and thread the gap!',
+    hazardTags: ['❄️ Cold 28°F (Prefer Sun)', '⚠️ Broken 4-Lane Grand Blvd', '🏢 Find Suite 203'],
+    brokenIntersections: ['grand_blvd'],
+    jobTips: [
+      {
+        jobId: 'diner-lunch-101',
+        pitch: 'Tip: Gus back at Cedar Corner Diner always has fresh lunch tickets rolling off the griddle.'
+      }
+    ]
   }
 ];
 
@@ -611,8 +895,8 @@ export const MAPLE_AVENUE_SCENARIO: PorterScenarioConfig = {
       id: 'cedar_st',
       streetName: 'Cedar St',
       centerY: 29.5,
-      westboundRow: 29,
-      eastboundRow: 30,
+      westboundRows: [29],
+      eastboundRows: [30],
       initialPhaseOffsetSec: 5.5,
       nsGreenDurationSec: 6.5,
       ewGreenDurationSec: 6.0,
@@ -622,8 +906,8 @@ export const MAPLE_AVENUE_SCENARIO: PorterScenarioConfig = {
       id: 'birch_st',
       streetName: 'Birch St',
       centerY: 20.5,
-      westboundRow: 20,
-      eastboundRow: 21,
+      westboundRows: [20],
+      eastboundRows: [21],
       initialPhaseOffsetSec: 0.5,
       nsGreenDurationSec: 6.5,
       ewGreenDurationSec: 6.0,
@@ -633,12 +917,25 @@ export const MAPLE_AVENUE_SCENARIO: PorterScenarioConfig = {
       id: 'elm_st',
       streetName: 'Elm St',
       centerY: 11.5,
-      westboundRow: 11,
-      eastboundRow: 12,
+      westboundRows: [11],
+      eastboundRows: [12],
       initialPhaseOffsetSec: 9.0,
       nsGreenDurationSec: 6.5,
       ewGreenDurationSec: 6.0,
       yellowDurationSec: 1.5
+    },
+    {
+      id: 'grand_blvd',
+      streetName: 'Grand Blvd',
+      centerY: -3.5,
+      westboundRows: [-5, -4],
+      eastboundRows: [-3, -2],
+      initialPhaseOffsetSec: 2.5,
+      nsGreenDurationSec: 5.0,
+      ewGreenDurationSec: 8.0,
+      yellowDurationSec: 1.5,
+      speedMultiplier: 2.15,
+      requiredZone: 'zone_north_grand'
     }
   ]
 };
@@ -652,7 +949,9 @@ export function createPorterRealmManager(
   manager.registerSegment(['maple-avenue', 'maple_avenue.segment.txt'], mapleAvenueRaw);
   manager.registerSegment(['east-elm-annex', 'east_elm_annex.segment.txt'], eastElmAnnexRaw);
   manager.registerSegment(['west-birch-annex', 'west_birch_annex.segment.txt'], westBirchAnnexRaw);
+  manager.registerSegment(['north-grand-tower', 'north_grand_tower.segment.txt'], northGrandTowerRaw);
   manager.registerSegment(['street-stub-6x4', 'street_stub_6x4.segment.txt'], streetStubRaw);
+  manager.registerSegment(['grand-blvd-stub-6x6', 'grand_blvd_stub_6x6.segment.txt'], grandBlvdStubRaw);
 
   const mapleRegion: RegionDefinition = {
     id: 'maple_avenue_region',
@@ -682,10 +981,40 @@ export function createPorterRealmManager(
       { id: 'west_cedar_cont', file: 'street_stub_6x4.segment.txt', x: 0, y: 14, biome: 'maple-avenue' }
     ]
   };
+  const northGrandRegion: RegionDefinition = {
+    id: 'north_grand_region',
+    name: 'North Grand Blvd & Metro Commerce Tower',
+    biome: 'maple-avenue',
+    segments: [
+      { id: 'north_grand_seg', file: 'north_grand_tower.segment.txt', x: 0, y: 0, biome: 'maple-avenue' }
+    ]
+  };
+  const northGrandEastStubsRegion: RegionDefinition = {
+    id: 'north_grand_east_stubs',
+    name: 'East Buffer Street Continuations (for North Grand expansion)',
+    biome: 'maple-avenue',
+    segments: [
+      // Continue Elm (10..13), Birch (19..22), and Cedar (28..31) through cols 26..31 when North Grand widens maxX before East Elm opens
+      { id: 'ng_east_elm_cont', file: 'street_stub_6x4.segment.txt', x: 0, y: 0, biome: 'maple-avenue' },
+      { id: 'ng_east_birch_cont', file: 'street_stub_6x4.segment.txt', x: 0, y: 9, biome: 'maple-avenue' },
+      { id: 'ng_east_cedar_cont', file: 'street_stub_6x4.segment.txt', x: 0, y: 18, biome: 'maple-avenue' }
+    ]
+  };
+  const westGrandStubRegion: RegionDefinition = {
+    id: 'west_grand_stub_region',
+    name: 'West Grand Blvd Scenic Continuation',
+    biome: 'maple-avenue',
+    segments: [
+      { id: 'west_grand_cont', file: 'grand_blvd_stub_6x6.segment.txt', x: 0, y: 0, biome: 'maple-avenue' }
+    ]
+  };
 
   manager.registerRegion(mapleRegion);
   manager.registerRegion(eastElmRegion);
   manager.registerRegion(westBirchRegion);
+  manager.registerRegion(northGrandRegion);
+  manager.registerRegion(northGrandEastStubsRegion);
+  manager.registerRegion(westGrandStubRegion);
 
   const mapleRealm: RealmDefinition = {
     id: 'maple-avenue-realm',
@@ -696,6 +1025,14 @@ export function createPorterRealmManager(
     portals: [],
     regions: [
       { id: 'maple_corridor', region: mapleRegion, origin: { x: 0, y: 0 }, precedence: 10, condition: 'true' },
+      {
+        id: 'north_grand_east_cont',
+        region: northGrandEastStubsRegion,
+        origin: { x: 26, y: 10 },
+        precedence: 15,
+        condition: 'zone_north_grand',
+        overrideAll: true
+      },
       {
         id: 'east_elm_expansion',
         region: eastElmRegion,
@@ -710,6 +1047,22 @@ export function createPorterRealmManager(
         origin: { x: -6, y: 14 },
         precedence: 20,
         condition: 'zone_west_birch',
+        overrideAll: true
+      },
+      {
+        id: 'north_grand_expansion',
+        region: northGrandRegion,
+        origin: { x: 0, y: -22 },
+        precedence: 25,
+        condition: 'zone_north_grand',
+        overrideAll: true
+      },
+      {
+        id: 'west_grand_continuation',
+        region: westGrandStubRegion,
+        origin: { x: -6, y: -6 },
+        precedence: 25,
+        condition: 'zone_north_grand && zone_west_birch',
         overrideAll: true
       }
     ]

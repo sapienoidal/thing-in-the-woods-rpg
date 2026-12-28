@@ -79,9 +79,9 @@ export class PorterMinimapRenderer {
     // and expand view automatically if previewing a job that unlocks a new zone!
     const unlocked = new Set<PorterZoneId>(terrain.unlockedZones);
     let viewMinX = unlocked.has('zone_west_birch') ? -1 : 3;
-    let viewMaxX = unlocked.has('zone_east_elm') ? 26 : 20;
-    const viewMinY = 3;
-    const viewMaxY = 39;
+    let viewMaxX = unlocked.has('zone_east_elm') || unlocked.has('zone_north_grand') ? 27 : 20;
+    let viewMinY = unlocked.has('zone_north_grand') ? -20 : 3;
+    let viewMaxY = 39;
 
     const previewNewZones: PorterZoneId[] = [];
     if (this.previewJob) {
@@ -91,6 +91,8 @@ export class PorterMinimapRenderer {
           const rect = PORTER_ZONES[z].highlightRect;
           viewMinX = Math.min(viewMinX, rect.minX - 1);
           viewMaxX = Math.max(viewMaxX, rect.maxX + 1);
+          viewMinY = Math.min(viewMinY, rect.minY - 1);
+          viewMaxY = Math.max(viewMaxY, rect.maxY + 1);
         }
       }
     } else if (this.previewLocationId) {
@@ -100,6 +102,8 @@ export class PorterMinimapRenderer {
         const rect = PORTER_ZONES[loc.requiredZone].highlightRect;
         viewMinX = Math.min(viewMinX, rect.minX - 1);
         viewMaxX = Math.max(viewMaxX, rect.maxX + 1);
+        viewMinY = Math.min(viewMinY, rect.minY - 1);
+        viewMaxY = Math.max(viewMaxY, rect.maxY + 1);
       }
     }
 
@@ -164,9 +168,8 @@ export class PorterMinimapRenderer {
         : []
     );
 
-    const drawLocation = (loc: PorterLocationConfig) => {
+    const drawLocation = (loc: PorterLocationConfig, isPreviewed: boolean) => {
       const isUnlocked = !loc.requiredZone || unlocked.has(loc.requiredZone);
-      const isPreviewed = previewLocIds.has(loc.id);
       if (!isUnlocked && !isPreviewed) return;
 
       const r = loc.buildingRect;
@@ -190,8 +193,20 @@ export class PorterMinimapRenderer {
       ctx.fillText(loc.shortLabel, rx + rw / 2, ry + rh / 2 + 2.5, Math.max(12, rw - 2));
     };
 
-    for (const loc of Object.values(PORTER_LOCATIONS)) {
-      drawLocation(loc);
+    // Deduplicate multi-suite office buildings so Metro Tower draws once cleanly
+    const drawnGroups = new Set<string>();
+    const allLocs = Object.values(PORTER_LOCATIONS);
+    for (const loc of allLocs) {
+      if (loc.buildingGroup) {
+        if (drawnGroups.has(loc.buildingGroup)) continue;
+        drawnGroups.add(loc.buildingGroup);
+        const groupPreviewed = allLocs.some(
+          l => l.buildingGroup === loc.buildingGroup && previewLocIds.has(l.id)
+        );
+        drawLocation(loc, groupPreviewed);
+      } else {
+        drawLocation(loc, previewLocIds.has(loc.id));
+      }
     }
 
     // 5. Live intersection signal dots
@@ -216,10 +231,12 @@ export class PorterMinimapRenderer {
     if (this.previewJob) {
       const orig = PORTER_LOCATIONS[this.previewJob.originLocationId];
       const dest = PORTER_LOCATIONS[this.previewJob.destinationLocationId];
-      const ox = toPxX(orig.npcPos.x + 0.5);
-      const oy = toPxY(orig.npcPos.y + 0.5);
-      const dx = toPxX(dest.npcPos.x + 0.5);
-      const dy = toPxY(dest.npcPos.y + 0.5);
+      const origPt = orig.entrancePos ?? orig.npcPos;
+      const destPt = dest.entrancePos ?? dest.npcPos;
+      const ox = toPxX(origPt.x + 0.5);
+      const oy = toPxY(origPt.y + 0.5);
+      const dx = toPxX(destPt.x + 0.5);
+      const dy = toPxY(destPt.y + 0.5);
 
       ctx.save();
       ctx.setLineDash([4, 3]);

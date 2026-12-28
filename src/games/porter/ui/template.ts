@@ -38,7 +38,7 @@ export function getPorterTemplate(): string {
             </div>
             <p id="pt-dialogue-text" class="pt-dialogue-text"></p>
 
-            <!-- Dialog Tabs (shown when both Delivery Result and What's Next apply) -->
+            <!-- Dialog Tabs (shown when both Delivery Result + What's Next, or Diner Menu + Lunch Jobs apply) -->
             <div id="pt-dialogue-tabs" class="pt-tab-bar pt-dialogue-tabs" role="tablist" style="display: none;">
               <button type="button" class="pt-tab-btn active" data-pt-dialog-tab="result" role="tab" aria-selected="true">
                 📦 Delivery Result
@@ -49,6 +49,7 @@ export function getPorterTemplate(): string {
             </div>
 
             <div id="pt-dialogue-summary" class="pt-delivery-summary" style="display: none;"></div>
+            <div id="pt-dialogue-menu" class="pt-job-offers" style="display: none;"></div>
             <div id="pt-dialogue-offers" class="pt-job-offers" style="display: none;"></div>
             <div id="pt-dialogue-actions" class="pt-dialogue-actions"></div>
           </div>

@@ -11,7 +11,8 @@ export type ExposureZone = 'indoors' | 'shaded' | 'sunny' | 'road';
 export class WeatherShadeSystem {
   private scenario: PorterScenarioConfig;
   private tileSize: number;
-  private mapRows: number;
+  private minRow: number = 0;
+  private maxRow: number;
   private weather: WeatherMode;
   private overlayGraphics: Phaser.GameObjects.Graphics;
 
@@ -23,9 +24,15 @@ export class WeatherShadeSystem {
   ) {
     this.scenario = scenario;
     this.tileSize = tileSize;
-    this.mapRows = mapRows;
+    this.maxRow = mapRows - 1;
     this.weather = scenario.defaultWeather;
     this.overlayGraphics = scene.add.graphics().setDepth(950);
+    this.renderOverlay();
+  }
+
+  public setVerticalBounds(minRow: number, maxRow: number) {
+    this.minRow = minRow;
+    this.maxRow = maxRow;
     this.renderOverlay();
   }
 
@@ -117,25 +124,26 @@ export class WeatherShadeSystem {
   private renderOverlay() {
     this.overlayGraphics.clear();
     const s = this.tileSize;
-    const totalH = this.mapRows * s;
+    const topY = this.minRow * s;
+    const totalH = (this.maxRow - this.minRow + 1) * s;
     const wCol = this.scenario.westSidewalkCol;
     const eCol = this.scenario.eastSidewalkCol;
 
     // West Sidewalk & Building Shadow Strip
     const shadeAlpha = this.weather === 'hot' ? 0.24 : this.weather === 'cold' ? 0.28 : 0.16;
     this.overlayGraphics.fillStyle(0x1e293b, shadeAlpha);
-    this.overlayGraphics.fillRect(wCol * s, 0, s + 10, totalH);
+    this.overlayGraphics.fillRect(wCol * s, topY, s + 10, totalH);
 
     // Subtle cool edge highlight on shaded sidewalk
     this.overlayGraphics.lineStyle(2, 0x38bdf8, 0.28);
-    this.overlayGraphics.lineBetween(wCol * s + 1, 0, wCol * s + 1, totalH);
+    this.overlayGraphics.lineBetween(wCol * s + 1, topY, wCol * s + 1, topY + totalH);
 
     // East Sidewalk Warm Sunlight Strip
     const sunAlpha = this.weather === 'hot' ? 0.16 : this.weather === 'cold' ? 0.14 : 0.08;
     this.overlayGraphics.fillStyle(0xfef08a, sunAlpha);
-    this.overlayGraphics.fillRect(eCol * s - 6, 0, s + 6, totalH);
+    this.overlayGraphics.fillRect(eCol * s - 6, topY, s + 6, totalH);
 
     this.overlayGraphics.lineStyle(2, 0xfbbf24, 0.3);
-    this.overlayGraphics.lineBetween((eCol + 1) * s - 1, 0, (eCol + 1) * s - 1, totalH);
+    this.overlayGraphics.lineBetween((eCol + 1) * s - 1, topY, (eCol + 1) * s - 1, topY + totalH);
   }
 }

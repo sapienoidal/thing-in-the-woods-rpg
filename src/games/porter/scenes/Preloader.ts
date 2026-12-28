@@ -206,6 +206,26 @@ export class PorterPreloader extends Phaser.Scene {
       g.strokeRect(0.5, 0.5, s - 1, s - 1);
     });
 
+    // Metro Commerce Tower modern office carpet & interior partition wall
+    this.makeTile('pt_office_floor', s, s, g => {
+      g.fillStyle(0xdbeafe, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0xbfdbfe, 0.6);
+      g.fillRect(0, 0, 24, 24);
+      g.fillRect(24, 24, 24, 24);
+      g.lineStyle(1, 0x93c5fd, 0.35);
+      g.strokeRect(0.5, 0.5, s - 1, s - 1);
+    });
+
+    this.makeTile('pt_office_wall', s, s, g => {
+      g.fillStyle(0x1e293b, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0x334155, 1);
+      g.fillRect(3, 3, s - 6, s - 6);
+      g.lineStyle(1.5, 0x60a5fa, 0.35);
+      g.strokeRect(4, 4, s - 8, s - 8);
+    });
+
     this.makeTile('pt_wall_footing', s, s, g => {
       g.fillStyle(0x2c2623, 1);
       g.fillRect(0, 0, s, s);
@@ -259,14 +279,18 @@ export class PorterPreloader extends Phaser.Scene {
     this.makeRoof('pt_roof_florist_edge', 0x701a3c, 0x9d174d, 0x3b0719);
     this.makeRoof('pt_roof_diner', 0xb91c1c, 0xef4444, 0x7f1d1d);
     this.makeRoof('pt_roof_diner_edge', 0x7f1d1d, 0x991b1b, 0x450a0a);
+    this.makeRoof('pt_roof_office', 0x1d4ed8, 0x3b82f6, 0x1e3a8a);
+    this.makeRoof('pt_roof_office_edge', 0x1e3a8a, 0x2563eb, 0x172554);
 
-    // 5. Slow-Moving Neighborhood Cars (drawn facing East, 44x26)
+    // 5. Slow-Moving Neighborhood Cars (drawn facing East, 44x26) & High-Speed Grand Blvd Flyers (52x24)
     this.makeCar('pt_car_blue', 0x2563eb, 0x60a5fa);
     this.makeCar('pt_car_cream', 0xd6d3d1, 0xf5f5f4);
     this.makeCar('pt_car_sage', 0x15803d, 0x4ade80);
     this.makeCar('pt_car_coral', 0xe11d48, 0xfb7185);
+    this.makeSportsCar('pt_car_speedster_red', 0xdc2626, 0xfef08a);
+    this.makeSportsCar('pt_car_speedster_yellow', 0xeab308, 0x0f172a);
 
-    // 6. Courier, Lobby NPCs, Pedestrians & Dogs
+    // 6. Courier, Lobby NPCs, Office Workers, Pedestrians & Dogs
     this.makePerson('pt_courier', 0xf59e0b, 0xfef3c7, true);
     this.makePerson('pt_npc_mina', 0xec4899, 0xfce7f3, false);
     this.makePerson('pt_npc_arthur', 0x0ea5e9, 0xe0f2fe, false);
@@ -274,6 +298,11 @@ export class PorterPreloader extends Phaser.Scene {
     this.makePerson('pt_npc_benny', 0xd97706, 0xfef3c7, false);
     this.makePerson('pt_npc_leo', 0x22c55e, 0xdcfce7, false);
     this.makePerson('pt_npc_gus', 0xdc2626, 0xfef2f2, false);
+    this.makePerson('pt_npc_diane', 0x6366f1, 0xe0e7ff, false);
+    this.makePerson('pt_npc_devon', 0x14b8a6, 0xccfbf1, false);
+    this.makePerson('pt_npc_priya', 0xa855f7, 0xf3e8ff, false);
+    this.makePerson('pt_npc_marcus', 0x334155, 0xf1f5f9, false);
+    this.makePerson('pt_npc_sam', 0x0284c7, 0xe0f2fe, false);
     this.makePerson('pt_ped_1', 0x8b5cf6, 0xede9fe, false);
     this.makePerson('pt_ped_2', 0x10b981, 0xd1fae5, false);
 
@@ -328,6 +357,40 @@ export class PorterPreloader extends Phaser.Scene {
       g.fillStyle(0xef4444, 1);
       g.fillRect(2, 4, 2, 4);
       g.fillRect(2, 16, 2, 4);
+    });
+  }
+
+  private makeSportsCar(key: string, bodyColor: number, stripeColor: number) {
+    this.makeTile(key, 52, 24, g => {
+      // Subtle high-beam headlight glow cone (front = right side)
+      g.fillStyle(0xfef08a, 0.24);
+      g.fillTriangle(42, 4, 52, 0, 52, 10);
+      g.fillTriangle(42, 20, 52, 14, 52, 24);
+      // Shadow
+      g.fillStyle(0x000000, 0.4);
+      g.fillRoundedRect(2, 3, 42, 20, 7);
+      // Sleek tapered coupe body
+      g.fillStyle(bodyColor, 1);
+      g.fillRoundedRect(2, 2, 41, 18, 7);
+      // Twin racing stripes
+      g.fillStyle(stripeColor, 0.92);
+      g.fillRect(4, 8, 37, 2);
+      g.fillRect(4, 12, 37, 2);
+      // Rear spoiler
+      g.fillStyle(0x0f172a, 0.95);
+      g.fillRect(2, 3, 4, 16);
+      // Low-slung tinted cockpit
+      g.fillStyle(0x0f172a, 0.9);
+      g.fillRoundedRect(14, 5, 16, 12, 4);
+      g.fillStyle(0x38bdf8, 0.35);
+      g.fillRoundedRect(22, 6, 7, 10, 2);
+      // Bright headlights & neon taillights
+      g.fillStyle(0xffffff, 1);
+      g.fillRect(41, 4, 2, 4);
+      g.fillRect(41, 14, 2, 4);
+      g.fillStyle(0xf43f5e, 1);
+      g.fillRect(2, 4, 2, 4);
+      g.fillRect(2, 14, 2, 4);
     });
   }
 

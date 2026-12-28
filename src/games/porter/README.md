@@ -17,7 +17,8 @@ Porter combines **in-world job chaining** with **Groundhog Day time-attack repla
   - **📦 Outbound Parcel (Available Here):** Since you are already standing next to this NPC, you see full contract details and can accept directly (e.g., Arthur hands off **East Elm Express** to **Clara** at **Elm Street Bakery**).
   - **💡 Word on the Street (Hot Tips):** Rumors about jobs offered by *other* NPCs elsewhere in town—selecting one drops you into **Free Roam** with a tracked waypoint on your minimap so you physically navigate there and talk to that NPC in person to hear full details and accept.
   - **🚶 Free Roam & 📋 Past Runs:** Step out into Free Roam anytime (no clock ticking) to visit any NPC marked with a gold beacon, or open **Past Runs & Leads** to deterministically replay completed runs and chase per-job **Best & Worst** records (`Time`, `Payout`, `Tip`, `Fines`, `Grade: S–F`).
-- **Expanding Universe:** Accepting jobs in new areas clears the contradicted perimeter barricades (`#cn` / `=bz`) using higher-precedence `RealmManager` expansion regions (`east_elm_annex.segment.txt` and `west_birch_annex.segment.txt`), permanently opening those blocks on your map while keeping vehicle spawn/despawn buffers off-screen.
+- **Expanding Universe:** Accepting jobs in new areas clears the contradicted perimeter barricades (`#cn` / `=bz`) using higher-precedence `RealmManager` expansion regions (`east_elm_annex.segment.txt`, `west_birch_annex.segment.txt`, and `north_grand_tower.segment.txt`), permanently opening those blocks on your map while keeping vehicle spawn/despawn buffers off-screen.
+- **Diner Lunch Runs, 4-Lane Grand Blvd & Metro Commerce Tower:** **Gus** at **Cedar Corner Diner** runs a tabbed counter (**🍽️ Counter Menu** ↔ **🥡 Lunch Deliveries**) dispatching hot lunch orders north across **Grand Blvd**—a busy **4-lane express boulevard** (two westbound lanes + two eastbound lanes moving ~2.1–2.5× faster than neighborhood traffic, plus unpredictable **high-speed sports-car flyers** that blast through green windows after the piled-up throng clears, punishing reckless red-light Frogger dashes)—to **Metro Commerce Tower**, a large 12×12 multi-room office interior with reception lobby, corridors, doorway plaques, and **5 numbered suites (`101`, `102`, `201`, `202`, `203`)** where you must locate the right room number (stepping up to the wrong suite prompts a friendly redirect).
 - **Tabbed Dialogs & Spacious Sidebar HUD:**
   - **NPC Dialog Tabs:** Post-delivery dialogs separate **📦 Delivery Result** (duration, payout breakdown, improvement notes) and **🗺️ What's Next** (outbound parcels & street tips) into clean tabs; when talking to an NPC outside of a delivery handoff, available jobs/tips or counter menus appear directly as the primary content.
   - **Top Sidebar Card (`Active Delivery` / `Free Roam` ↔ `Map`):** Shows live delivery metrics during a run or universal courier details (`Bank`, `Zones`, `Leads`, `Health`, `Stamina`) in Free Roam, paired with a full-width **Neighborhood Map** tab (which auto-peeks route previews and `NEW ZONE` highlights when hovering any job offer or lead).
@@ -37,10 +38,14 @@ Porter combines **in-world job chaining** with **Groundhog Day time-attack repla
 
 ## 3. Previewing the Neighborhood Segment in Terminal
 
+# Preview the North Grand Blvd 4-lane boulevard & Metro Commerce Tower interior
+npm run preview:map -- --cutaway --game porter north_grand_tower.segment.txt
 ```bash
 # Preview the 14x36 Maple Avenue corridor
 npm run preview:map -- --game porter maple_avenue.segment.txt
 
 # Preview with building roofs cut away to inspect lobbies
 npm run preview:map -- --cutaway --game porter maple_avenue.segment.txt
+# Preview the North Grand Blvd 4-lane boulevard & Metro Commerce Tower interior
+npm run preview:map -- --cutaway --game porter north_grand_tower.segment.txt
 ```

@@ -100,6 +100,17 @@ export function createPorterBiomes(): BiomeRegistry {
         roofFrame: 'pt_roof_diner',
         facadeFrame: 'pt_roof_diner_edge',
         doorFrame: 'pt_glass_door'
+      },
+      // North Grand Blvd Expansion: Metro Commerce Tower (modern steel-blue office building)
+      t1: {
+        family: 't1',
+        renderMode: 'modular',
+        floorFrame: 'pt_office_floor',
+        facadeFloorFrame: 'pt_office_wall',
+        backWallFrame: 'pt_slate_wall',
+        roofFrame: 'pt_roof_office',
+        facadeFrame: 'pt_roof_office_edge',
+        doorFrame: 'pt_glass_door'
       }
     },
     proceduralFill: {

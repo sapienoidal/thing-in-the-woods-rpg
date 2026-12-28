@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { PorterScenarioConfig } from '../config/realms';
+import { PorterScenarioConfig, PorterZoneId } from '../config/realms';
 
 export type SignalColor = 'GREEN' | 'YELLOW' | 'RED';
 export type TrafficViolationKind = 'none' | 'jaywalking' | 'red_light';
@@ -12,8 +12,12 @@ export interface TrafficViolationCheck {
 export interface IntersectionRuntime {
   id: string;
   streetName: string;
-  westboundRow: number;
-  eastboundRow: number;
+  westboundRows: number[];
+  eastboundRows: number[];
+  minRow: number;
+  maxRow: number;
+  speedMultiplier: number;
+  requiredZone?: PorterZoneId;
   initialPhaseOffsetSec: number;
   nsGreenDurationSec: number;
   ewGreenDurationSec: number;
@@ -35,6 +39,8 @@ export interface Vehicle {
   currentSpeed: number;
   halfW: number;
   halfH: number;
+  /** Transient high-speed boulevard flyer that shoots through post-throng green windows and despawns off-screen. */
+  isFlyer?: boolean;
   sprite: Phaser.GameObjects.Image;
 }
 
@@ -52,10 +58,14 @@ export class TrafficSystem {
   private maxGridRow: number;
 
   private intersections: IntersectionRuntime[] = [];
+  private unlockedZones: Set<PorterZoneId> = new Set();
   private vehicles: Vehicle[] = [];
   private signalGraphics: Phaser.GameObjects.Graphics;
-  private streetLabels: Phaser.GameObjects.Text[] = [];
+  private streetLabels: Map<string, Phaser.GameObjects.Text> = new Map();
   private elapsedSec: number = 0;
+  private flyerSeq: number = 0;
+  private ewGreenElapsedByInter: Map<string, number> = new Map();
+  private flyerCooldownByInter: Map<string, number> = new Map();
   private roadChecker?: (gx: number, gy: number) => boolean;
 
   constructor(
@@ -88,6 +98,18 @@ export class TrafficSystem {
     this.maxGridRow = bounds.maxY;
   }
 
+  public setUnlockedZones(zones: PorterZoneId[]) {
+    this.unlockedZones = new Set(zones);
+    for (const inter of this.intersections) {
+      const lbl = this.streetLabels.get(inter.id);
+      if (lbl) lbl.setVisible(this.isIntersectionActive(inter));
+    }
+  }
+
+  private isIntersectionActive(inter: IntersectionRuntime): boolean {
+    return !inter.requiredZone || this.unlockedZones.has(inter.requiredZone);
+  }
+
   public setBrokenIntersections(brokenIds: string[]) {
     const brokenSet = new Set(brokenIds);
     for (const inter of this.intersections) {
@@ -96,42 +118,54 @@ export class TrafficSystem {
   }
 
   private initIntersections() {
-    this.intersections = this.scenario.intersections.map(cfg => ({
-      id: cfg.id,
-      streetName: cfg.streetName,
-      westboundRow: cfg.westboundRow,
-      eastboundRow: cfg.eastboundRow,
-      initialPhaseOffsetSec: cfg.initialPhaseOffsetSec,
-      nsGreenDurationSec: cfg.nsGreenDurationSec,
-      ewGreenDurationSec: cfg.ewGreenDurationSec,
-      yellowDurationSec: cfg.yellowDurationSec,
-      broken: Boolean(cfg.broken),
-      nsColor: 'GREEN',
-      ewColor: 'RED',
-      secondsToNextChange: cfg.nsGreenDurationSec
-    }));
+    this.intersections = this.scenario.intersections.map(cfg => {
+      const allRows = [...cfg.westboundRows, ...cfg.eastboundRows];
+      return {
+        id: cfg.id,
+        streetName: cfg.streetName,
+        westboundRows: [...cfg.westboundRows],
+        eastboundRows: [...cfg.eastboundRows],
+        minRow: Math.min(...allRows),
+        maxRow: Math.max(...allRows),
+        speedMultiplier: cfg.speedMultiplier ?? 1,
+        requiredZone: cfg.requiredZone,
+        initialPhaseOffsetSec: cfg.initialPhaseOffsetSec,
+        nsGreenDurationSec: cfg.nsGreenDurationSec,
+        ewGreenDurationSec: cfg.ewGreenDurationSec,
+        yellowDurationSec: cfg.yellowDurationSec,
+        broken: Boolean(cfg.broken),
+        nsColor: 'GREEN',
+        ewColor: 'RED',
+        secondsToNextChange: cfg.nsGreenDurationSec
+      };
+    });
   }
 
   private createStreetLabels() {
     const labelX = (this.scenario.westSidewalkCol - 2.6) * this.tileSize;
     for (const inter of this.intersections) {
-      const y = (inter.westboundRow + 1) * this.tileSize;
+      const midY = ((inter.minRow + inter.maxRow + 1) / 2) * this.tileSize;
+      const isExpress = inter.speedMultiplier > 1.3;
       const label = this.scene.add
-        .text(labelX, y - 34, inter.streetName.toUpperCase(), {
+        .text(labelX, midY - 34, isExpress ? `${inter.streetName.toUpperCase()} · 4-LANE` : inter.streetName.toUpperCase(), {
           fontFamily: 'Outfit, sans-serif',
           fontSize: '10px',
           fontStyle: 'bold',
-          color: '#e2e8f0',
-          backgroundColor: 'rgba(15, 23, 42, 0.78)',
+          color: isExpress ? '#fde047' : '#e2e8f0',
+          backgroundColor: isExpress ? 'rgba(127, 29, 29, 0.86)' : 'rgba(15, 23, 42, 0.78)',
           padding: { x: 5, y: 2 }
         })
-        .setDepth(1700);
-      this.streetLabels.push(label);
+        .setDepth(1700)
+        .setVisible(this.isIntersectionActive(inter));
+      this.streetLabels.set(inter.id, label);
     }
   }
 
   public reset() {
     this.elapsedSec = 0;
+    this.flyerSeq = 0;
+    this.ewGreenElapsedByInter.clear();
+    this.flyerCooldownByInter.clear();
     this.clearVehicles();
     this.spawnInitialVehicles();
     this.updateSignals(0);
@@ -150,53 +184,75 @@ export class TrafficSystem {
     const colors = ['pt_car_blue', 'pt_car_cream', 'pt_car_sage', 'pt_car_coral'];
     let idx = 0;
 
-    // 1. Slow neighborhood East-West vehicles spaced cleanly across the active world corridor
+    // 1. East-West vehicles across all active cross-streets (supports multi-lane express boulevards!)
     const ewMin = this.minGridCol - 4;
     const ewMax = this.maxGridCol + 5;
     const ewSpan = ewMax - ewMin;
-    const ewCount = Math.max(4, Math.round(ewSpan / 8.5));
-    const ewSpacing = ewSpan / ewCount;
 
     for (const inter of this.intersections) {
-      // Westbound lane (dir = -1, moving left)
-      for (let k = 0; k < ewCount; k++) {
-        const startCol = ewMin + 2.0 + k * ewSpacing;
-        this.spawnVehicle({
-          id: `car_${idx}`,
-          axis: 'ew',
-          dir: -1,
-          laneIndex: inter.westboundRow,
-          x: startCol * s,
-          y: (inter.westboundRow + 0.5) * s,
-          baseSpeed: 76 + (idx % 3) * 6,
-          textureKey: colors[idx % colors.length]
-        });
-        idx++;
-      }
+      if (!this.isIntersectionActive(inter)) continue;
 
-      // Eastbound lane (dir = +1, moving right)
-      for (let k = 0; k < ewCount; k++) {
-        const startCol = ewMin + 5.5 + k * ewSpacing;
-        this.spawnVehicle({
-          id: `car_${idx}`,
-          axis: 'ew',
-          dir: 1,
-          laneIndex: inter.eastboundRow,
-          x: startCol * s,
-          y: (inter.eastboundRow + 0.5) * s,
-          baseSpeed: 74 + (idx % 3) * 6,
-          textureKey: colors[idx % colors.length]
-        });
-        idx++;
-      }
+      const isMultiLane = inter.westboundRows.length + inter.eastboundRows.length >= 4;
+      const laneSpacingTarget = isMultiLane ? 6.6 : 8.5;
+      const ewCount = Math.max(4, Math.round(ewSpan / laneSpacingTarget));
+      const ewSpacing = ewSpan / ewCount;
+
+      // Westbound lanes (dir = -1, moving left)
+      inter.westboundRows.forEach((row, laneIdx) => {
+        // Inner express lane (higher index in westboundRows) travels slightly faster than outer curb lane
+        const expressBoost = laneIdx > 0 ? 1.15 : 1.0;
+        const lanePhaseShift = laneIdx * 3.1;
+        for (let k = 0; k < ewCount; k++) {
+          const startCol = ewMin + 2.0 + lanePhaseShift + k * ewSpacing;
+          const wrappedCol = ewMin + (((startCol - ewMin) % ewSpan) + ewSpan) % ewSpan;
+          this.spawnVehicle({
+            id: `car_${idx}`,
+            axis: 'ew',
+            dir: -1,
+            laneIndex: row,
+            x: wrappedCol * s,
+            y: (row + 0.5) * s,
+            baseSpeed: Math.round((76 + (idx % 3) * 6) * inter.speedMultiplier * expressBoost),
+            textureKey: colors[idx % colors.length]
+          });
+          idx++;
+        }
+      });
+
+      // Eastbound lanes (dir = +1, moving right)
+      inter.eastboundRows.forEach((row, laneIdx) => {
+        // Inner express lane (laneIdx === 0 on eastbound side, closest to center divider) travels slightly faster
+        const expressBoost = inter.eastboundRows.length > 1 && laneIdx === 0 ? 1.15 : 1.0;
+        const lanePhaseShift = laneIdx * 3.4;
+        for (let k = 0; k < ewCount; k++) {
+          const startCol = ewMin + 5.5 + lanePhaseShift + k * ewSpacing;
+          const wrappedCol = ewMin + (((startCol - ewMin) % ewSpan) + ewSpan) % ewSpan;
+          this.spawnVehicle({
+            id: `car_${idx}`,
+            axis: 'ew',
+            dir: 1,
+            laneIndex: row,
+            x: wrappedCol * s,
+            y: (row + 0.5) * s,
+            baseSpeed: Math.round((74 + (idx % 3) * 6) * inter.speedMultiplier * expressBoost),
+            textureKey: colors[idx % colors.length]
+          });
+          idx++;
+        }
+      });
     }
 
-    // 2. Slow neighborhood North-South vehicles along Maple Ave
+    // 2. North-South vehicles along Maple Ave spanning the active vertical corridor
     const sbCol = this.scenario.southboundLaneCol;
     const nbCol = this.scenario.northboundLaneCol;
+    const nsMin = this.minGridRow - 2.5;
+    const nsMax = this.maxGridRow + 2.5;
+    const nsSpan = nsMax - nsMin;
+    const nsCount = Math.max(5, Math.round(nsSpan / 9.8));
+    const nsSpacing = nsSpan / nsCount;
 
-    const sbStartRows = [-2.0, 8.0, 18.0, 27.5, 37.5];
-    for (const r of sbStartRows) {
+    for (let k = 0; k < nsCount; k++) {
+      const r = nsMin + 0.5 + k * nsSpacing;
       this.spawnVehicle({
         id: `car_${idx}`,
         axis: 'ns',
@@ -210,15 +266,16 @@ export class TrafficSystem {
       idx++;
     }
 
-    const nbStartRows = [4.0, 14.5, 24.5, 34.0, 44.5];
-    for (const r of nbStartRows) {
+    for (let k = 0; k < nsCount; k++) {
+      const r = nsMin + 5.0 + k * nsSpacing;
+      const wrappedR = nsMin + (((r - nsMin) % nsSpan) + nsSpan) % nsSpan;
       this.spawnVehicle({
         id: `car_${idx}`,
         axis: 'ns',
         dir: -1,
         laneIndex: nbCol,
         x: (nbCol + 0.5) * s,
-        y: r * s,
+        y: wrappedR * s,
         baseSpeed: 84,
         textureKey: colors[idx % colors.length]
       });
@@ -235,8 +292,12 @@ export class TrafficSystem {
     y: number;
     baseSpeed: number;
     textureKey: string;
+    isFlyer?: boolean;
   }) {
-    const sprite = this.scene.add.image(cfg.x, cfg.y, cfg.textureKey).setOrigin(0.5, 0.5).setDepth(1450);
+    const sprite = this.scene.add
+      .image(cfg.x, cfg.y, cfg.textureKey)
+      .setOrigin(0.5, 0.5)
+      .setDepth(cfg.isFlyer ? 1455 : 1450);
 
     // Orient car texture (drawn facing East by default)
     if (cfg.axis === 'ew') {
@@ -255,8 +316,9 @@ export class TrafficSystem {
       y: cfg.y,
       baseSpeed: cfg.baseSpeed,
       currentSpeed: cfg.baseSpeed,
-      halfW: isHorizontal ? 19 : 11,
-      halfH: isHorizontal ? 11 : 19,
+      halfW: isHorizontal ? (cfg.isFlyer ? 20 : 19) : 11,
+      halfH: isHorizontal ? (cfg.isFlyer ? 10 : 11) : 19,
+      isFlyer: cfg.isFlyer,
       sprite
     });
   }
@@ -264,8 +326,110 @@ export class TrafficSystem {
   public update(deltaSec: number) {
     this.elapsedSec += deltaSec;
     this.updateSignals(this.elapsedSec);
+    this.updateBoulevardFlyers(deltaSec);
     this.updateVehicles(deltaSec);
     this.drawSignals();
+  }
+
+  /**
+   * Spawns unpredictable high-speed sports-car flyers on active 4-lane boulevards (Grand Blvd)
+   * during green windows after the piled-up throng has cleared—punishing reckless red-light Frogger dashes.
+   */
+  private updateBoulevardFlyers(deltaSec: number) {
+    const s = this.tileSize;
+    const offscreenPad = 4 * s;
+    const spawnLeftX = this.minGridCol * s - offscreenPad;
+    const spawnRightX = (this.maxGridCol + 1) * s + offscreenPad;
+    const westStopX = (this.scenario.westSidewalkCol - 0.65) * s;
+    const eastStopX = (this.scenario.eastSidewalkCol + 1.65) * s;
+
+    for (const inter of this.intersections) {
+      if (!this.isIntersectionActive(inter)) continue;
+      const isFourLane = inter.westboundRows.length + inter.eastboundRows.length >= 4;
+      if (!isFourLane) continue;
+
+      if (!inter.broken && inter.ewColor !== 'GREEN') {
+        if ((this.ewGreenElapsedByInter.get(inter.id) ?? 0) > 0 || !this.flyerCooldownByInter.has(inter.id)) {
+          this.flyerCooldownByInter.set(inter.id, Math.random() * 0.65);
+        }
+        this.ewGreenElapsedByInter.set(inter.id, 0);
+        continue;
+      }
+
+      const greenElapsed = (this.ewGreenElapsedByInter.get(inter.id) ?? 0) + deltaSec;
+      this.ewGreenElapsedByInter.set(inter.id, greenElapsed);
+
+      // Wait until the piled-up throng has started clearing the intersection before sending flyers
+      if (!inter.broken && (greenElapsed < 1.1 || inter.secondsToNextChange < 0.7)) {
+        continue;
+      }
+
+      const nextCd = (this.flyerCooldownByInter.get(inter.id) ?? 0.4) - deltaSec;
+      if (nextCd > 0) {
+        this.flyerCooldownByInter.set(inter.id, nextCd);
+        continue;
+      }
+
+      // Schedule next randomized flyer check
+      const cdMin = inter.broken ? 2.4 : 0.95;
+      const cdSpan = inter.broken ? 2.2 : 1.15;
+      this.flyerCooldownByInter.set(inter.id, cdMin + Math.random() * cdSpan);
+
+      // Keep flyer timing genuinely unpredictable
+      if (Math.random() > (inter.broken ? 0.65 : 0.8)) continue;
+
+      // Cap simultaneous active flyers on this boulevard so they stay punchy and readable
+      const activeFlyers = this.vehicles.filter(
+        v => v.isFlyer && (inter.westboundRows.includes(v.laneIndex) || inter.eastboundRows.includes(v.laneIndex))
+      ).length;
+      if (activeFlyers >= 2) continue;
+
+      // Build shuffled list of all 4 lanes
+      const candidates: Array<{ row: number; dir: 1 | -1 }> = [
+        ...inter.westboundRows.map(row => ({ row, dir: -1 as const })),
+        ...inter.eastboundRows.map(row => ({ row, dir: 1 as const }))
+      ];
+      for (let i = candidates.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+      }
+
+      for (const cand of candidates) {
+        const spawnX = cand.dir === 1 ? spawnLeftX : spawnRightX;
+        const stopX = cand.dir === 1 ? westStopX : eastStopX;
+        const distToStop = Math.abs(stopX - spawnX);
+
+        // Verify the throng in this lane has cleared the approach so the flyer rips through at full speed
+        let laneClear = true;
+        for (const other of this.vehicles) {
+          if (other.axis !== 'ew' || other.laneIndex !== cand.row || other.dir !== cand.dir) continue;
+          const distAhead = (other.x - spawnX) * cand.dir;
+          if (distAhead < -80) continue;
+          // Reject if any car is stopped/crawling on the approach or close enough to slow the flyer before the intersection
+          if (distAhead < distToStop * 0.6 || (distAhead < distToStop + 48 && other.currentSpeed < 95)) {
+            laneClear = false;
+            break;
+          }
+        }
+        if (!laneClear) continue;
+
+        const flyerSpeed = Math.round(385 + Math.random() * 70); // 385–455 px/s — fastest cars in the game
+        const textureKey = Math.random() < 0.55 ? 'pt_car_speedster_red' : 'pt_car_speedster_yellow';
+        this.flyerSeq += 1;
+        this.spawnVehicle({
+          id: `flyer_${this.flyerSeq}`,
+          axis: 'ew',
+          dir: cand.dir,
+          laneIndex: cand.row,
+          x: spawnX,
+          y: (cand.row + 0.5) * s,
+          baseSpeed: flyerSpeed,
+          textureKey,
+          isFlyer: true
+        });
+        break;
+      }
+    }
   }
 
   private updateSignals(elapsed: number) {
@@ -320,28 +484,38 @@ export class TrafficSystem {
     const westStopCol = this.scenario.westSidewalkCol - 0.65;
     const eastStopCol = this.scenario.eastSidewalkCol + 1.65;
 
+    const expiredFlyers: Vehicle[] = [];
+
     for (const v of this.vehicles) {
       let mustStop = false;
+      const isFlyer = Boolean(v.isFlyer);
+      const isFast = v.baseSpeed > 120;
+      const stopLookahead = isFlyer ? 96 : isFast ? 56 : 38;
+      const followGap = isFlyer ? 88 : isFast ? 74 : 62;
 
-      // 1. Check upcoming red/yellow signal stop line
+      // 1. Check upcoming red/yellow signal stop line (high-speed flyers blast through yellow and only stop for full RED)
       if (v.axis === 'ew') {
         const inter = this.intersections.find(
-          i => i.westboundRow === v.laneIndex || i.eastboundRow === v.laneIndex
+          i =>
+            this.isIntersectionActive(i) &&
+            (i.westboundRows.includes(v.laneIndex) || i.eastboundRows.includes(v.laneIndex))
         );
-        if (inter && !inter.broken && inter.ewColor !== 'GREEN') {
+        const signalBlocks = isFlyer ? inter?.ewColor === 'RED' : inter?.ewColor !== 'GREEN';
+        if (inter && !inter.broken && signalBlocks) {
           const stopX = v.dir === 1 ? westStopCol * s : eastStopCol * s;
           const distToStop = (stopX - v.x) * v.dir;
-          if (distToStop >= 0 && distToStop <= 38) {
+          const minStopDist = isFlyer ? 24 : 0;
+          if (distToStop >= minStopDist && distToStop <= stopLookahead) {
             mustStop = true;
           }
         }
       } else {
-        // NS car on Maple Ave: check every intersection ahead
+        // NS car on Maple Ave: check every active intersection ahead
         for (const inter of this.intersections) {
-          if (inter.broken || inter.nsColor === 'GREEN') continue;
-          const stopY = v.dir === 1 ? (inter.westboundRow - 1.1) * s : (inter.eastboundRow + 2.1) * s;
+          if (!this.isIntersectionActive(inter) || inter.broken || inter.nsColor === 'GREEN') continue;
+          const stopY = v.dir === 1 ? (inter.minRow - 1.1) * s : (inter.maxRow + 2.1) * s;
           const distToStop = (stopY - v.y) * v.dir;
-          if (distToStop >= 0 && distToStop <= 38) {
+          if (distToStop >= 0 && distToStop <= stopLookahead) {
             mustStop = true;
             break;
           }
@@ -355,7 +529,7 @@ export class TrafficSystem {
             continue;
           }
           const delta = v.axis === 'ew' ? (other.x - v.x) * v.dir : (other.y - v.y) * v.dir;
-          if (delta > 0 && delta < 62) {
+          if (delta > 0 && delta < followGap) {
             mustStop = true;
             break;
           }
@@ -363,12 +537,20 @@ export class TrafficSystem {
       }
 
       const targetSpeed = mustStop ? 0 : v.baseSpeed;
-      v.currentSpeed = Phaser.Math.Linear(v.currentSpeed, targetSpeed, Math.min(1, deltaSec * 8));
+      const accelRate = isFlyer ? 14 : isFast ? 10 : 8;
+      v.currentSpeed = Phaser.Math.Linear(v.currentSpeed, targetSpeed, Math.min(1, deltaSec * accelRate));
 
       if (v.axis === 'ew') {
         v.x += v.dir * v.currentSpeed * deltaSec;
-        if (v.dir === 1 && v.x > maxX) v.x = minX;
-        if (v.dir === -1 && v.x < minX) v.x = maxX;
+        if (isFlyer) {
+          if ((v.dir === 1 && v.x > maxX) || (v.dir === -1 && v.x < minX)) {
+            expiredFlyers.push(v);
+            continue;
+          }
+        } else {
+          if (v.dir === 1 && v.x > maxX) v.x = minX;
+          if (v.dir === -1 && v.x < minX) v.x = maxX;
+        }
       } else {
         v.y += v.dir * v.currentSpeed * deltaSec;
         if (v.dir === 1 && v.y > maxY) v.y = minY;
@@ -386,6 +568,14 @@ export class TrafficSystem {
         v.sprite.setVisible(!inBounds || this.roadChecker(gx, gy));
       }
     }
+
+    if (expiredFlyers.length > 0) {
+      const expiredSet = new Set(expiredFlyers);
+      for (const f of expiredFlyers) {
+        if (f.sprite?.active) f.sprite.destroy();
+      }
+      this.vehicles = this.vehicles.filter(v => !expiredSet.has(v));
+    }
   }
 
   private drawSignals() {
@@ -400,12 +590,24 @@ export class TrafficSystem {
     const eCol = this.scenario.eastSidewalkCol;
 
     for (const inter of this.intersections) {
+      if (!this.isIntersectionActive(inter)) continue;
+
       const blinkOn = !inter.broken || Math.floor(this.elapsedSec * 2.6) % 2 === 0;
       const nsHex = inter.broken ? (blinkOn ? 0xf59e0b : 0x451a03) : colorHex(inter.nsColor);
       const ewHex = inter.broken ? (blinkOn ? 0xf59e0b : 0x451a03) : colorHex(inter.ewColor);
 
-      const topY = inter.westboundRow * s;
-      const botY = (inter.eastboundRow + 1) * s;
+      const topY = inter.minRow * s;
+      const botY = (inter.maxRow + 1) * s;
+
+      // Double yellow center median line on 4-lane boulevards so fast express lanes read clearly
+      if (inter.westboundRows.length >= 2 && inter.eastboundRows.length >= 2) {
+        const medianY = (inter.westboundRows[inter.westboundRows.length - 1] + 1) * s;
+        this.signalGraphics.lineStyle(2, 0xfacc15, 0.85);
+        this.signalGraphics.lineBetween(this.minGridCol * s, medianY - 2, (wCol - 1) * s, medianY - 2);
+        this.signalGraphics.lineBetween(this.minGridCol * s, medianY + 2, (wCol - 1) * s, medianY + 2);
+        this.signalGraphics.lineBetween((eCol + 2) * s, medianY - 2, (this.maxGridCol + 1) * s, medianY - 2);
+        this.signalGraphics.lineBetween((eCol + 2) * s, medianY + 2, (this.maxGridCol + 1) * s, medianY + 2);
+      }
 
       // Pedestrians walking NORTH/SOUTH follow nsColor
       this.signalGraphics.fillStyle(nsHex, 0.85);
@@ -416,15 +618,15 @@ export class TrafficSystem {
 
       // Pedestrians crossing EAST/WEST across Maple Ave follow ewColor
       this.signalGraphics.fillStyle(ewHex, 0.85);
-      this.signalGraphics.fillRoundedRect(sbCol * s - 5, (inter.westboundRow - 1) * s + 8, 5, s - 16, 2);
-      this.signalGraphics.fillRoundedRect(eCol * s, (inter.westboundRow - 1) * s + 8, 5, s - 16, 2);
-      this.signalGraphics.fillRoundedRect(sbCol * s - 5, (inter.eastboundRow + 1) * s + 8, 5, s - 16, 2);
-      this.signalGraphics.fillRoundedRect(eCol * s, (inter.eastboundRow + 1) * s + 8, 5, s - 16, 2);
+      this.signalGraphics.fillRoundedRect(sbCol * s - 5, (inter.minRow - 1) * s + 8, 5, s - 16, 2);
+      this.signalGraphics.fillRoundedRect(eCol * s, (inter.minRow - 1) * s + 8, 5, s - 16, 2);
+      this.signalGraphics.fillRoundedRect(sbCol * s - 5, (inter.maxRow + 1) * s + 8, 5, s - 16, 2);
+      this.signalGraphics.fillRoundedRect(eCol * s, (inter.maxRow + 1) * s + 8, 5, s - 16, 2);
 
       // Corner signal lamp housings (NW and SE corners of intersection)
       const lampPositions = [
-        { x: (wCol + 0.85) * s, y: (inter.westboundRow - 0.15) * s },
-        { x: (eCol + 0.15) * s, y: (inter.eastboundRow + 1.15) * s }
+        { x: (wCol + 0.85) * s, y: (inter.minRow - 0.15) * s },
+        { x: (eCol + 0.15) * s, y: (inter.maxRow + 1.15) * s }
       ];
       for (const pos of lampPositions) {
         this.signalGraphics.fillStyle(0x0f172a, 0.95);
@@ -437,6 +639,18 @@ export class TrafficSystem {
         this.signalGraphics.fillStyle(ewHex, 1);
         this.signalGraphics.fillCircle(pos.x, pos.y + 3, 3.2);
       }
+    }
+
+    // Crisp speed-streak motion lines trailing behind high-speed Grand Blvd flyers
+    for (const v of this.vehicles) {
+      if (!v.isFlyer || !v.sprite.visible || v.currentSpeed < 260) continue;
+      const tailX = v.x - v.dir * 23;
+      const streakLen = 20 + Math.min(28, (v.currentSpeed - 260) * 0.14);
+      this.signalGraphics.lineStyle(1.6, 0xfef08a, 0.55);
+      this.signalGraphics.lineBetween(tailX, v.y - 5, tailX - v.dir * streakLen, v.y - 5);
+      this.signalGraphics.lineBetween(tailX, v.y + 5, tailX - v.dir * streakLen, v.y + 5);
+      this.signalGraphics.lineStyle(1.2, 0xffffff, 0.42);
+      this.signalGraphics.lineBetween(tailX - v.dir * 4, v.y, tailX - v.dir * (streakLen + 10), v.y);
     }
   }
 
@@ -453,14 +667,15 @@ export class TrafficSystem {
   }
 
   public getIntersections(): IntersectionRuntime[] {
-    return this.intersections;
+    return this.intersections.filter(i => this.isIntersectionActive(i));
   }
 
   public getNearestIntersectionAhead(playerGridY: number): IntersectionRuntime | undefined {
-    const ahead = this.intersections
-      .filter(i => i.eastboundRow <= playerGridY + 1)
-      .sort((a, b) => b.eastboundRow - a.eastboundRow);
-    return ahead[0] ?? this.intersections[0];
+    const active = this.getIntersections();
+    const ahead = active
+      .filter(i => i.maxRow <= playerGridY + 1)
+      .sort((a, b) => b.maxRow - a.maxRow);
+    return ahead[0] ?? active[0];
   }
 
   /**
@@ -477,7 +692,7 @@ export class TrafficSystem {
 
     if (token === '=cw') {
       const inter = this.intersections.find(
-        i => gy === i.westboundRow || gy === i.eastboundRow
+        i => this.isIntersectionActive(i) && (i.westboundRows.includes(gy) || i.eastboundRows.includes(gy))
       );
       if (inter && !inter.broken && inter.nsColor === 'RED') {
         return { kind: 'red_light', streetName: inter.streetName };
@@ -487,7 +702,7 @@ export class TrafficSystem {
 
     if (token === '=ce') {
       const inter = this.intersections.find(
-        i => gy === i.westboundRow - 1 || gy === i.eastboundRow + 1
+        i => this.isIntersectionActive(i) && (gy === i.minRow - 1 || gy === i.maxRow + 1)
       );
       if (inter && !inter.broken && inter.ewColor === 'RED') {
         return { kind: 'red_light', streetName: inter.streetName };
