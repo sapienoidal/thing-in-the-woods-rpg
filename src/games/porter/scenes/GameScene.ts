@@ -7,10 +7,13 @@ import {
   CHAPTER1_BUS_TICKET_COST,
   CHAPTER1_INITIAL_BANK,
   CHAPTER1_INITIAL_HEALTH,
+  CHAPTER2_MIN_PET_FEEDINGS,
+  CHAPTER2_RAIL_PASS_COST,
   createPorterRealmManager,
   DeliveryRatingTier,
   getPorterJob,
   MAPLE_AVENUE_SCENARIO,
+  METRO_MIDTOWN_SCENARIO,
   PORT_MERCER_SCENARIO,
   PORTER_FOOD_COUNTERS,
   PORTER_JOBS,
@@ -58,6 +61,7 @@ export interface PorterCareerState {
   openedChests?: string[];
   hasReadDispatchPoster?: boolean;
   chapter1Complete?: boolean;
+  chapter2Complete?: boolean;
   petFoodPacks?: number;
   petHunger?: number;
   petsFedCount?: number;
@@ -116,6 +120,9 @@ export interface PorterTelemetry {
   trackedLeadLabel: string | null;
   busTicketGoal: number;
   chapter1Complete: boolean;
+  railPassGoal: number;
+  minPetFeedings: number;
+  chapter2Complete: boolean;
   petFoodPacks: number;
   petHunger: number;
   petsFedCount: number;
@@ -357,7 +364,17 @@ export class PorterGameScene extends Phaser.Scene {
   }
 
   private isStreetRealm(realmId: string = this.currentRealmId): boolean {
-    return realmId === 'maple-avenue-realm' || realmId === 'port-mercer-realm';
+    return (
+      realmId === 'maple-avenue-realm' ||
+      realmId === 'port-mercer-realm' ||
+      realmId === 'metro-midtown-realm'
+    );
+  }
+
+  private getScenarioForChapter(chapter: PorterChapterId): PorterScenarioConfig {
+    if (chapter === 'chapter3') return METRO_MIDTOWN_SCENARIO;
+    if (chapter === 'chapter2') return PORT_MERCER_SCENARIO;
+    return MAPLE_AVENUE_SCENARIO;
   }
 
   private isInCurrentRealm(entity: { realmId?: string }): boolean {
@@ -365,20 +382,27 @@ export class PorterGameScene extends Phaser.Scene {
   }
 
   /**
-   * Travels by express bus between Chapter 1 (Maple Avenue) and Chapter 2 (Port Mercer).
-   * Requires the $100 Port Mercer bus ticket (chapter1Complete) to head to Port Mercer.
+   * Travels by express bus / rail between Chapter 1 (Maple Ave), Chapter 2 (Port Mercer),
+   * and Chapter 3 (Metro Midtown). Free & unlimited once each chapter's pass is unlocked.
    */
   public travelToChapter(chapter: PorterChapterId) {
     if (chapter === 'chapter2' && !this.career.chapter1Complete) {
       this.hud?.onLog?.(
-        `🚌 You need the $${CHAPTER1_BUS_TICKET_COST} Port Mercer Express ticket from Wanda at Cedar Bus Depot first!`,
+        `🚌 You need the $${CHAPTER1_BUS_TICKET_COST} Port Mercer Express pass from Wanda at Cedar Bus Depot first!`,
+        'warning'
+      );
+      return;
+    }
+    if (chapter === 'chapter3' && !this.career.chapter2Complete) {
+      this.hud?.onLog?.(
+        `🚇 Feed Toby's pets ${CHAPTER2_MIN_PET_FEEDINGS}× and buy the $${CHAPTER2_RAIL_PASS_COST} Metro Rail Pass from Hector in Port Mercer first!`,
         'warning'
       );
       return;
     }
 
     this.activeChapter = chapter;
-    this.scenario = chapter === 'chapter2' ? PORT_MERCER_SCENARIO : MAPLE_AVENUE_SCENARIO;
+    this.scenario = this.getScenarioForChapter(chapter);
     this.career.lastChapter = chapter;
 
     if (chapter === 'chapter2') {
@@ -399,6 +423,17 @@ export class PorterGameScene extends Phaser.Scene {
       if (typeof this.career.petFoodPacks !== 'number') {
         this.career.petFoodPacks = 0;
       }
+    } else if (chapter === 'chapter3') {
+      for (const mtJobId of [
+        'mt-toby-lease-501',
+        'mt-deli-pinnacle-403',
+        'mt-skyline-trading-502',
+        'mt-galleria-pinnacle-401'
+      ]) {
+        if (!this.career.unlockedJobs.includes(mtJobId)) {
+          this.career.unlockedJobs.push(mtJobId);
+        }
+      }
     }
     this.saveCareerState();
 
@@ -407,7 +442,12 @@ export class PorterGameScene extends Phaser.Scene {
     this.activeConversationSingleAccept = null;
     this.trackedLeadLocationId = null;
     this.trackedLeadJobId = null;
-    this.suppressAutoTalkId = chapter === 'chapter2' ? 'pm_bus_terminal' : 'cedar_bus_depot';
+    this.suppressAutoTalkId =
+      chapter === 'chapter3'
+        ? 'mt_rail_terminal'
+        : chapter === 'chapter2'
+        ? 'pm_bus_terminal'
+        : 'cedar_bus_depot';
     this.elapsedSec = 0;
     this.stamina = 100;
     this.packageCondition = 100;
@@ -422,7 +462,9 @@ export class PorterGameScene extends Phaser.Scene {
     this.parcelBadge.setVisible(false);
 
     const spawnPos =
-      chapter === 'chapter2'
+      chapter === 'chapter3'
+        ? PORTER_LOCATIONS.mt_rail_terminal.spawnPos
+        : chapter === 'chapter2'
         ? PORTER_LOCATIONS.pm_bus_terminal.spawnPos
         : PORTER_LOCATIONS.cedar_bus_depot.spawnPos;
 
@@ -431,18 +473,21 @@ export class PorterGameScene extends Phaser.Scene {
     this.loadPorterRealm(this.scenario.realmId, spawnPos);
     this.hud?.onDialogue?.(null);
 
-    if (chapter === 'chapter2') {
+    if (chapter === 'chapter3') {
+      this.spawnFloatingAlert(this.playerX, this.playerY - 24, '🚇 Arrived in Metro Midtown!', '#60a5fa');
+      this.hud?.onLog?.(
+        `🚇 Chapter 3 — Metro Midtown Downtown! Talk to Elena right here in Grand Central Terminal to pick up Cousin Toby's lease renewal for Vanguard Tower (Suite 501). Watch the 4-lane expressways & sports-car flyers—or duck into the corner Subway stairs!`,
+        'success'
+      );
+    } else if (chapter === 'chapter2') {
       this.spawnFloatingAlert(this.playerX, this.playerY - 24, '🚌 Arrived in Port Mercer!', '#c084fc');
       this.hud?.onLog?.(
-        `🚌 Chapter 2 — Port Mercer Harbor District! Toby's rundown 3-story walk-up is NW on Dock St, and Sal's Pet Food & Liquor is SW across Foundry St. Watch for mean dogs, corner thugs, cracked sidewalks, and red-light runners!`,
+        `🚌 Chapter 2 — Port Mercer Harbor District! Keep Toby's 3F pets fed (${this.career.petsFedCount ?? 0}/${CHAPTER2_MIN_PET_FEEDINGS} feedings) and save $${CHAPTER2_RAIL_PASS_COST} for the Metro Midtown Rail Pass!`,
         'success'
       );
     } else {
       this.spawnFloatingAlert(this.playerX, this.playerY - 24, '🚌 Back on Maple Ave!', '#fbbf24');
-      this.hud?.onLog?.(
-        `🚌 Returned to Cedar Street Bus Depot (Chapter 1 — Maple Avenue).`,
-        'system'
-      );
+      this.hud?.onLog?.(`🚌 Returned to Cedar Street Bus Depot (Chapter 1 — Maple Avenue).`, 'system');
     }
     this.pushTelemetry(true);
   }
@@ -645,8 +690,10 @@ export class PorterGameScene extends Phaser.Scene {
       this.setNavigationTarget(pointer, false);
     });
 
-    // Resume Chapter 2 if the player last saved in Port Mercer, otherwise start at Cedar Street Bus Depot
-    if (this.career.chapter1Complete && this.career.lastChapter === 'chapter2') {
+    // Resume last saved chapter if unlocked, otherwise start at Cedar Street Bus Depot
+    if (this.career.chapter2Complete && this.career.lastChapter === 'chapter3') {
+      this.travelToChapter('chapter3');
+    } else if (this.career.chapter1Complete && this.career.lastChapter === 'chapter2') {
       this.travelToChapter('chapter2');
     } else {
       this.startAtBusDepot();
@@ -754,7 +801,14 @@ export class PorterGameScene extends Phaser.Scene {
 
     // Spawn secondary food counter NPCs (e.g., Benny at Elm Street Bakery's pastry counter) in current realm
     for (const counter of Object.values(PORTER_FOOD_COUNTERS)) {
-      if (counter.id === 'cedar_diner' || counter.id === 'pm_pet_liquor' || counter.id === 'pm_food_cart') continue;
+      if (
+        counter.id === 'cedar_diner' ||
+        counter.id === 'pm_pet_liquor' ||
+        counter.id === 'pm_food_cart' ||
+        counter.id === 'mt_espresso_deli'
+      ) {
+        continue;
+      }
       const visibleHere =
         this.isInCurrentRealm(counter) &&
         (!counter.requiredZone || this.career.unlockedZones.includes(counter.requiredZone));
@@ -1007,6 +1061,44 @@ export class PorterGameScene extends Phaser.Scene {
         makePmLabel(TOBY_TERRARIUM_POS.x, TOBY_TERRARIUM_POS.y, '🦎 EXOTIC PETS', '#86efac', -24, 1700),
         makePmLabel(2, 7, '⬇️ 2F STAIRS', '#93c5fd', -20, 1700)
       );
+    } else if (this.currentRealmId === 'metro-midtown-realm') {
+      const p401 = makePmLabel(4, 7, 'SUITE 401', '#93c5fd', -14).setVisible(false);
+      const p402 = makePmLabel(7, 7, 'SUITE 402', '#93c5fd', -14).setVisible(false);
+      const p403 = makePmLabel(11, 7, 'SUITE 403', '#93c5fd', -14).setVisible(false);
+      const v501 = makePmLabel(22, 7, 'SUITE 501 · LANDLORD', '#fde047', -14).setVisible(false);
+      const v502 = makePmLabel(25, 7, 'SUITE 502', '#a5b4fc', -14).setVisible(false);
+      const v503 = makePmLabel(29, 7, 'SUITE 503', '#a5b4fc', -14).setVisible(false);
+      const railTag = makePmLabel(8, 38, 'ELENA · RAIL & LEASE', '#93c5fd', -21).setVisible(false);
+      const deliTag = makePmLabel(24, 38, 'DELI & TOWER RUNS', '#fda4af', -21).setVisible(false);
+
+      this.pmLabels.push(
+        { text: p401, rect: PORTER_LOCATIONS.mt_pinnacle_401.buildingRect },
+        { text: p402, rect: PORTER_LOCATIONS.mt_pinnacle_401.buildingRect },
+        { text: p403, rect: PORTER_LOCATIONS.mt_pinnacle_401.buildingRect },
+        { text: v501, rect: PORTER_LOCATIONS.mt_vanguard_501.buildingRect },
+        { text: v502, rect: PORTER_LOCATIONS.mt_vanguard_501.buildingRect },
+        { text: v503, rect: PORTER_LOCATIONS.mt_vanguard_501.buildingRect },
+        { text: railTag, rect: PORTER_LOCATIONS.mt_rail_terminal.buildingRect },
+        { text: deliTag, rect: PORTER_LOCATIONS.mt_espresso_deli.buildingRect },
+        { text: makePmLabel(7, 12, 'PINNACLE TOWER (401–403)', '#7dd3fc', -20, 1700) },
+        { text: makePmLabel(25, 12, 'VANGUARD TOWER (501–503)', '#a5b4fc', -20, 1700) },
+        { text: makePmLabel(8, 19, 'SKYLINE PRESS HUB', '#bae6fd', -4, 1700) },
+        { text: makePmLabel(24, 19, 'MIDTOWN GALLERIA', '#e9d5ff', -4, 1700) },
+        { text: makePmLabel(8, 35, 'GRAND CENTRAL RAIL', '#93c5fd', -4, 1700) },
+        { text: makePmLabel(24, 35, 'MIDTOWN DELI & ESPRESSO', '#fda4af', -4, 1700) },
+        { text: makePmLabel(13, 13, '🚇 SUBWAY ↓', '#fde047', -20, 1700) },
+        { text: makePmLabel(20, 13, '🚇 SUBWAY ↓', '#fde047', -20, 1700) },
+        { text: makePmLabel(13, 35, '🚇 SUBWAY ↓', '#fde047', -20, 1700) },
+        { text: makePmLabel(20, 35, '🚇 SUBWAY ↓', '#fde047', -20, 1700) }
+      );
+    } else if (this.currentRealmId === 'midtown-subway-realm') {
+      this.walkupLabels.push(
+        makePmLabel(10, 7, '🚇 MIDTOWN SUBWAY CONCOURSE (TRAFFIC-FREE)', '#fde047', -6, 1700),
+        makePmLabel(3, 3, '⬆️ NW · PINNACLE TOWER', '#7dd3fc', -20, 1700),
+        makePmLabel(18, 3, '⬆️ NE · VANGUARD TOWER', '#a5b4fc', -20, 1700),
+        makePmLabel(3, 18, '⬆️ SW · GRAND CENTRAL', '#93c5fd', -20, 1700),
+        makePmLabel(18, 18, '⬆️ SE · MIDTOWN DELI', '#fda4af', -20, 1700)
+      );
     }
 
     this.syncOpenedChests();
@@ -1251,6 +1343,7 @@ export class PorterGameScene extends Phaser.Scene {
       openedChests: [],
       hasReadDispatchPoster: false,
       chapter1Complete: false,
+      chapter2Complete: false,
       petFoodPacks: 0,
       petHunger: 35,
       petsFedCount: 0,
@@ -1417,7 +1510,7 @@ export class PorterGameScene extends Phaser.Scene {
   ) {
     const job = getPorterJob(jobId);
     const jobChapter: PorterChapterId = job.chapter ?? 'chapter1';
-    const targetScenario = jobChapter === 'chapter2' ? PORT_MERCER_SCENARIO : MAPLE_AVENUE_SCENARIO;
+    const targetScenario = this.getScenarioForChapter(jobChapter);
     let keepPos = opts.keepPosition;
 
     if (jobChapter !== this.activeChapter || this.currentRealmId !== targetScenario.realmId) {
@@ -1482,7 +1575,9 @@ export class PorterGameScene extends Phaser.Scene {
     } = {}
   ) {
     if (incrementLoop && this.phase === 'free_roam') {
-      if (this.activeChapter === 'chapter2') {
+      if (this.activeChapter === 'chapter3') {
+        this.travelToChapter('chapter3');
+      } else if (this.activeChapter === 'chapter2') {
         this.travelToChapter('chapter2');
       } else {
         this.startAtBusDepot();
@@ -1579,12 +1674,20 @@ export class PorterGameScene extends Phaser.Scene {
       this.openFoodCounterDialog('pm_pet_liquor', highlightJobId ? 'next' : undefined);
       return;
     }
+    if (locationId === 'mt_espresso_deli') {
+      this.openFoodCounterDialog('mt_espresso_deli', highlightJobId ? 'next' : undefined);
+      return;
+    }
     if (locationId === 'cedar_bus_depot') {
       this.openBusDepotDialog();
       return;
     }
     if (locationId === 'pm_bus_terminal') {
       this.openPortMercerTerminalDialog();
+      return;
+    }
+    if (locationId === 'mt_rail_terminal') {
+      this.openMidtownTerminalDialog();
       return;
     }
 
@@ -1799,7 +1902,9 @@ export class PorterGameScene extends Phaser.Scene {
   }
 
   /**
-   * Hector's Port Mercer Bus Terminal dialog: briefs Chapter 2 landmarks and lets you ride back to Maple Ave.
+   * Hector's Port Mercer Bus & Rail Terminal dialog:
+   * tracks the Chapter 2 objective (feed Toby's pets 3x + $250 Metro Midtown Rail Pass),
+   * sells the unlimited rail pass, and lets you ride free between unlocked chapters.
    */
   public openPortMercerTerminalDialog() {
     const term = PORTER_LOCATIONS.pm_bus_terminal;
@@ -1807,12 +1912,73 @@ export class PorterGameScene extends Phaser.Scene {
     this.activeConversationSingleAccept = null;
     this.clearNavigationPath();
 
+    const bank = this.career.bankBalance;
     const packs = this.career.petFoodPacks ?? 0;
     const hunger = Math.round(this.career.petHunger ?? 35);
+    const fedCount = this.career.petsFedCount ?? 0;
+    const hasFedEnough = fedCount >= CHAPTER2_MIN_PET_FEEDINGS;
+    const canAffordRail = bank + 0.0001 >= CHAPTER2_RAIL_PASS_COST;
+    const remaining = Math.max(0, Math.round((CHAPTER2_RAIL_PASS_COST - bank) * 100) / 100);
+
+    if (this.career.chapter2Complete) {
+      this.hud?.onDialogue?.({
+        speaker: term.npcName,
+        role: `${term.npcRole} · ${term.buildingName}`,
+        text: `"Your Metro Rail Pass & Bus Pass both cover unlimited free rides! Hop straight into Metro Midtown (big skyscrapers & 4-lane expressways) or head back to Maple Ave anytime—or keep running East–West Port Mercer hauls!"`,
+        actions: [
+          {
+            label: '🚌 Ride Free to Maple Ave (Ch. 1)',
+            callback: () => this.travelToChapter('chapter1')
+          },
+          {
+            label: '🚇 Ride Free to Metro Midtown (Ch. 3)',
+            primary: true,
+            callback: () => this.travelToChapter('chapter3')
+          },
+          {
+            label: '🚶 Stay in Port Mercer',
+            callback: () => {
+              this.isDialogueOpen = false;
+              this.suppressAutoTalkId = 'pm_bus_terminal';
+              this.hud?.onDialogue?.(null);
+              this.pushTelemetry(true);
+            }
+          }
+        ]
+      });
+      this.pushTelemetry(true);
+      return;
+    }
+
+    if (hasFedEnough && canAffordRail) {
+      this.hud?.onDialogue?.({
+        speaker: term.npcName,
+        role: `🚇 Metro Rail Pass Ready! · ${term.buildingName}`,
+        text: `"You kept Toby's exotic pets fed (${fedCount} feedings!) AND saved $${bank.toFixed(2)}! That covers the $${CHAPTER2_RAIL_PASS_COST.toFixed(2)} unlimited Metro Midtown Rail Pass—head downtown to deliver Toby's signed lease renewal straight to his landlord in Vanguard Tower and unlock unlimited rides across all 3 districts!"`,
+        actions: [
+          {
+            label: '🚌 Ride Free to Maple Ave (Ch. 1)',
+            callback: () => this.travelToChapter('chapter1')
+          },
+          {
+            label: `🚇 Buy Metro Midtown Rail Pass (-$${CHAPTER2_RAIL_PASS_COST.toFixed(2)})`,
+            primary: true,
+            callback: () => this.purchaseRailPass()
+          }
+        ]
+      });
+      this.pushTelemetry(true);
+      return;
+    }
+
+    const goalStatus = !hasFedEnough
+      ? `Feed Toby's 3F pets ${CHAPTER2_MIN_PET_FEEDINGS - fedCount} more time(s) (${fedCount}/${CHAPTER2_MIN_PET_FEEDINGS}) & save $${remaining.toFixed(2)} more for the $${CHAPTER2_RAIL_PASS_COST} Metro Midtown Rail Pass.`
+      : `Toby's pets are settled (${fedCount}/${CHAPTER2_MIN_PET_FEEDINGS} feedings ✓)! Just $${remaining.toFixed(2)} more for the $${CHAPTER2_RAIL_PASS_COST} unlimited Metro Midtown Rail Pass.`;
+
     this.hud?.onDialogue?.({
       speaker: term.npcName,
-      role: `${term.npcRole} · ${term.buildingName}`,
-      text: `"Welcome to Port Mercer Harbor District! Your commuter pass covers unlimited free rides back to Maple Ave anytime—just talk to me or use your Bus Pass button. Your cousin Toby's rundown 3-story walk-up is up at the NW corner of Dock St (climb to 3F to check on his exotic pets: ${hunger}% fed, carrying ${packs} chow), and Sal's Pet Food & Liquor is right across Foundry St for Critter Chow, snacks, or local hustles. Watch out for mean dogs, corner thugs, cracked sidewalks, and red-light runners!"`,
+      role: `Ch. 2 Goal: Pets ${fedCount}/${CHAPTER2_MIN_PET_FEEDINGS} · $${bank.toFixed(2)} / $${CHAPTER2_RAIL_PASS_COST}`,
+      text: `"Welcome to Port Mercer! ${goalStatus} Your Bus Pass lets you ride back to Maple Ave free anytime. Toby's 3F walk-up is NW on Dock St (${hunger}% fed, carrying ${packs} chow), Sal's Pet Food & Liquor is across Foundry St, Rusty's Junkyard is West, and Vince's smoggy Harbor Foundry is East—watch for Margo's rolling food cart on clean streets!"`,
       actions: [
         {
           label: '🚌 Ride Free to Maple Ave (Ch. 1)',
@@ -1835,6 +2001,108 @@ export class PorterGameScene extends Phaser.Scene {
           callback: () => {
             this.isDialogueOpen = false;
             this.suppressAutoTalkId = 'pm_bus_terminal';
+            this.hud?.onDialogue?.(null);
+            this.pushTelemetry(true);
+          }
+        }
+      ]
+    });
+    this.pushTelemetry(true);
+  }
+
+  private purchaseRailPass() {
+    if (
+      this.career.bankBalance + 0.0001 < CHAPTER2_RAIL_PASS_COST ||
+      (this.career.petsFedCount ?? 0) < CHAPTER2_MIN_PET_FEEDINGS
+    ) {
+      return;
+    }
+    this.career.bankBalance = Math.round((this.career.bankBalance - CHAPTER2_RAIL_PASS_COST) * 100) / 100;
+    this.career.chapter2Complete = true;
+    this.saveCareerState();
+
+    const term = PORTER_LOCATIONS.pm_bus_terminal;
+    const pos = this.map.gridToScreen(term.npcPos.x, term.npcPos.y);
+    this.spawnFloatingAlert(pos.x, pos.y - 24, '🚇 METRO RAIL PASS UNLOCKED!', '#60a5fa');
+    this.hud?.onLog?.(
+      `🚇 Chapter 2 Complete! Purchased the $${CHAPTER2_RAIL_PASS_COST.toFixed(2)} unlimited Metro Midtown Rail Pass! Remaining Bank: $${this.career.bankBalance.toFixed(2)}.`,
+      'success'
+    );
+
+    this.hud?.onDialogue?.({
+      speaker: 'Chapter 2 Complete — Metro Midtown Unlocked!',
+      role: `🚇 Unlimited Rail Pass · Bank: $${this.career.bankBalance.toFixed(2)}`,
+      text: `You punch your Metro Midtown Express Rail Pass! Chapter 3 awaits: towering glass skyscrapers (Pinnacle Tower & Vanguard Corporate Tower), triple 4-lane expressways packed with fast sports-car flyers, underground Subway Concourse shortcuts, and Toby's landlord waiting in Suite 501. Travel freely between Maple Ave, Port Mercer, and Metro Midtown anytime!`,
+      actions: [
+        {
+          label: '🚶 Stay in Port Mercer',
+          callback: () => {
+            this.isDialogueOpen = false;
+            this.suppressAutoTalkId = 'pm_bus_terminal';
+            this.hud?.onDialogue?.(null);
+            this.pushTelemetry(true);
+          }
+        },
+        {
+          label: '🚇 Board Express Rail → Metro Midtown (Ch. 3)',
+          primary: true,
+          callback: () => this.travelToChapter('chapter3')
+        }
+      ]
+    });
+    this.pushTelemetry(true);
+  }
+
+  /**
+   * Elena's Grand Central Rail Terminal dialog in Chapter 3 (Metro Midtown):
+   * offers Toby's Lease Renewal mission + free express rail/bus travel back to Chapters 1 & 2.
+   */
+  public openMidtownTerminalDialog() {
+    const loc = PORTER_LOCATIONS.mt_rail_terminal;
+    this.isDialogueOpen = true;
+    this.activeConversationSingleAccept = null;
+    this.clearNavigationPath();
+
+    const offeredJobs = this.getJobsOfferedByNpc('mt_rail_terminal');
+    const jobOffers: PorterJobOffer[] = offeredJobs.map(job => ({
+      kind: 'outbound',
+      isLocalNpc: true,
+      job,
+      originNpcName: loc.npcName,
+      originBuildingName: loc.buildingName,
+      pitch: `${job.pickupGreeting} (${job.packageNote})`,
+      unlocksNewZones: [],
+      bestRecord: this.career.recordsByJob[job.id] ?? null,
+      callback: () => {
+        this.activeConversationSingleAccept = null;
+        this.startJob(job.id, {
+          keepPosition: true,
+          autoAccept: true,
+          resetLoopCount: job.id !== this.activeJob.id
+        });
+      }
+    }));
+
+    this.hud?.onDialogue?.({
+      speaker: loc.npcName,
+      role: `${loc.npcRole} · ${loc.buildingName}`,
+      text: `"Welcome to Metro Midtown! Your unlimited Rail Pass covers free express trips back to Port Mercer or Maple Ave anytime. Midtown's 4-lane expressways move fast—remember the 4 corner Subway Concourse stairwells let you bypass surface gridlock completely!"`,
+      jobOffers: jobOffers.length > 0 ? jobOffers : undefined,
+      actions: [
+        {
+          label: '🚌 Maple Ave (Ch. 1)',
+          callback: () => this.travelToChapter('chapter1')
+        },
+        {
+          label: '🚌 Port Mercer (Ch. 2)',
+          callback: () => this.travelToChapter('chapter2')
+        },
+        {
+          label: '🚶 Explore Midtown',
+          primary: jobOffers.length === 0,
+          callback: () => {
+            this.isDialogueOpen = false;
+            this.suppressAutoTalkId = 'mt_rail_terminal';
             this.hud?.onDialogue?.(null);
             this.pushTelemetry(true);
           }
@@ -2007,9 +2275,12 @@ export class PorterGameScene extends Phaser.Scene {
       };
     });
 
-    // At Cedar Corner Diner & Sal's Pet Food & Liquor (when not carrying a parcel), offer local courier jobs too!
+    // At Cedar Corner Diner, Sal's Pet Food & Liquor, & Midtown Deli (when not carrying a parcel), offer local jobs too!
     let jobOffers: PorterJobOffer[] = [];
-    if ((counterId === 'cedar_diner' || counterId === 'pm_pet_liquor') && this.phase !== 'in_transit') {
+    if (
+      (counterId === 'cedar_diner' || counterId === 'pm_pet_liquor' || counterId === 'mt_espresso_deli') &&
+      this.phase !== 'in_transit'
+    ) {
       if (this.trackedLeadLocationId === counterId) {
         this.trackedLeadLocationId = null;
         this.trackedLeadJobId = null;
@@ -2069,7 +2340,12 @@ export class PorterGameScene extends Phaser.Scene {
       dinerMenuTitle: `${counter.valueTag} Menu`,
       jobOffers: jobOffers.length > 0 ? jobOffers : undefined,
       defaultDialogTab: defaultTab,
-      secondaryTabLabel: counterId === 'pm_pet_liquor' ? '📦 Port Mercer Runs' : '🥡 Lunch Deliveries',
+      secondaryTabLabel:
+        counterId === 'pm_pet_liquor'
+          ? '📦 Port Mercer Runs'
+          : counterId === 'mt_espresso_deli'
+          ? '🏢 Tower Deliveries'
+          : '🥡 Lunch Deliveries',
       actions: [
         {
           label: this.phase === 'in_transit' ? '🏃 Back to Delivery' : '🚶 Back to the Street',
@@ -2192,12 +2468,26 @@ export class PorterGameScene extends Phaser.Scene {
       return;
     }
 
+    if (locationId === 'mt_rail_terminal' && dist < 116) {
+      this.openMidtownTerminalDialog();
+      return;
+    }
+
+    if (locationId === 'mt_espresso_deli' && dist < 116) {
+      if (this.phase === 'in_transit' && this.activeJob.destinationLocationId === 'mt_espresso_deli') {
+        this.completeDelivery();
+        return;
+      }
+      this.openFoodCounterDialog('mt_espresso_deli');
+      return;
+    }
+
     if (this.phase === 'in_transit' && dist < 116) {
       if (locationId === this.activeJob.destinationLocationId) {
         this.completeDelivery();
         return;
       }
-      if (loc.buildingGroup === 'metro_tower') {
+      if (loc.buildingGroup) {
         this.notifyWrongSuite(loc, this.time.now, true);
         return;
       }
@@ -2390,7 +2680,12 @@ export class PorterGameScene extends Phaser.Scene {
 
       // Track East <-> West Avenue crossings
       if (this.phase === 'in_transit' && this.isStreetRealm()) {
-        const aveName = this.activeChapter === 'chapter2' ? 'Mercer Blvd' : 'Maple Ave';
+        const aveName =
+          this.activeChapter === 'chapter3'
+            ? 'Midtown Ave'
+            : this.activeChapter === 'chapter2'
+            ? 'Mercer Blvd'
+            : 'Maple Ave';
         if (gridPos.x <= this.scenario.westSidewalkCol && this.lastAvenueSide === 'east') {
           this.lastAvenueSide = 'west';
           this.avenueCrossings += 1;
@@ -2756,7 +3051,7 @@ export class PorterGameScene extends Phaser.Scene {
           this.completeDelivery();
         } else {
           const nearNpc = this.findNearestUnlockedNpc(38);
-          if (nearNpc && nearNpc.buildingGroup === 'metro_tower' && nearNpc.id !== destLoc.id) {
+          if (nearNpc && nearNpc.buildingGroup && nearNpc.id !== destLoc.id) {
             this.notifyWrongSuite(nearNpc, time, false);
           }
           const nearCounter = this.findNearestUnlockedFoodCounter(38);
@@ -2770,7 +3065,11 @@ export class PorterGameScene extends Phaser.Scene {
         if (
           nearCounter &&
           nearCounter.id !== this.suppressAutoTalkId &&
-          (!nearNpc || nearCounter.id === 'elm_bakery_pastry' || nearNpc.id === 'cedar_diner' || nearNpc.id === 'pm_pet_liquor')
+          (!nearNpc ||
+            nearCounter.id === 'elm_bakery_pastry' ||
+            nearNpc.id === 'cedar_diner' ||
+            nearNpc.id === 'pm_pet_liquor' ||
+            nearNpc.id === 'mt_espresso_deli')
         ) {
           this.openFoodCounterDialog(nearCounter.id);
         } else if (nearNpc && nearNpc.id !== this.suppressAutoTalkId) {
@@ -2778,6 +3077,8 @@ export class PorterGameScene extends Phaser.Scene {
             this.openBusDepotDialog();
           } else if (nearNpc.id === 'pm_bus_terminal') {
             this.openPortMercerTerminalDialog();
+          } else if (nearNpc.id === 'mt_rail_terminal') {
+            this.openMidtownTerminalDialog();
           } else {
             const hasJobs = this.getJobsOfferedByNpc(nearNpc.id).length > 0;
             if (hasJobs || this.trackedLeadLocationId === nearNpc.id) {
@@ -2883,14 +3184,19 @@ export class PorterGameScene extends Phaser.Scene {
     this.clearNavigationPath();
     this.parcelBadge.setVisible(false);
 
-    // If knocked out inside Toby's 2F/3F walk-up, return to Port Mercer street realm first
+    // If knocked out inside Toby's 2F/3F walk-up or Midtown Subway, return to the street realm first
+    const fallbackVendorId: PorterFoodCounterId =
+      this.activeChapter === 'chapter3'
+        ? 'mt_espresso_deli'
+        : this.activeChapter === 'chapter2'
+        ? 'pm_pet_liquor'
+        : 'cedar_diner';
     if (!this.isStreetRealm()) {
-      this.loadPorterRealm(this.scenario.realmId, PORTER_FOOD_COUNTERS.pm_pet_liquor.recoveryPos);
+      this.loadPorterRealm(this.scenario.realmId, PORTER_FOOD_COUNTERS[fallbackVendorId].recoveryPos);
     }
 
     // Transport player to the nearest unlocked food vendor in the current chapter
     const nearest = this.findNearestUnlockedFoodCounter(Number.POSITIVE_INFINITY);
-    const fallbackVendorId: PorterFoodCounterId = this.activeChapter === 'chapter2' ? 'pm_pet_liquor' : 'cedar_diner';
     const vendor = PORTER_FOOD_COUNTERS[nearest?.id ?? fallbackVendorId];
     const paidItems = vendor.menu
       .filter(item => !item.brokeFallback && !item.isPetFood)
@@ -3354,7 +3660,7 @@ export class PorterGameScene extends Phaser.Scene {
     } else if (this.phase === 'in_transit') {
       const destLoc = this.getDestinationLocation();
       if (this.isInCurrentRealm(destLoc)) {
-        if (destLoc.buildingGroup === 'metro_tower' && destLoc.entrancePos) {
+        if (destLoc.buildingGroup && destLoc.entrancePos) {
           const r = destLoc.buildingRect;
           const g = this.map.screenToGrid(this.playerX, this.playerY);
           const inTower = g.x >= r.minX && g.x <= r.maxX && g.y >= r.minY && g.y <= r.maxY;
@@ -3420,17 +3726,33 @@ export class PorterGameScene extends Phaser.Scene {
       }
     }
 
-    // Highlight Toby's walk-up stairs or 3F terrarium when Toby's pets need feeding
-    if (this.currentRealmId === 'port-mercer-realm' && this.phase === 'free_roam') {
-      const hunger = this.career.petHunger ?? 35;
-      const packs = this.career.petFoodPacks ?? 0;
-      if (hunger < 60 && packs > 0) {
-        const sp = this.map.gridToScreen(
-          PORTER_LOCATIONS.pm_toby_walkup.npcPos.x,
-          PORTER_LOCATIONS.pm_toby_walkup.npcPos.y
+    // Highlight Toby's walk-up stairs, Hector's Rail Pass counter, or 3F terrarium in Chapter 2
+    if (this.currentRealmId === 'port-mercer-realm') {
+      const canBuyRail =
+        !this.career.chapter2Complete &&
+        (this.career.petsFedCount ?? 0) >= CHAPTER2_MIN_PET_FEEDINGS &&
+        this.career.bankBalance + 0.0001 >= CHAPTER2_RAIL_PASS_COST;
+      if (canBuyRail) {
+        const hp = this.map.gridToScreen(
+          PORTER_LOCATIONS.pm_bus_terminal.npcPos.x,
+          PORTER_LOCATIONS.pm_bus_terminal.npcPos.y
         );
-        this.beaconGraphics.lineStyle(2.6, 0x4ade80, 0.95);
-        this.beaconGraphics.strokeCircle(sp.x, sp.y, 19 * pulse);
+        this.beaconGraphics.lineStyle(3, 0x60a5fa, 0.95);
+        this.beaconGraphics.strokeCircle(hp.x, hp.y, 21 * pulse);
+        this.beaconGraphics.fillStyle(0x60a5fa, 0.2);
+        this.beaconGraphics.fillCircle(hp.x, hp.y, 14 * pulse);
+      }
+      if (this.phase === 'free_roam') {
+        const hunger = this.career.petHunger ?? 35;
+        const packs = this.career.petFoodPacks ?? 0;
+        if (hunger < 60 && packs > 0) {
+          const sp = this.map.gridToScreen(
+            PORTER_LOCATIONS.pm_toby_walkup.npcPos.x,
+            PORTER_LOCATIONS.pm_toby_walkup.npcPos.y
+          );
+          this.beaconGraphics.lineStyle(2.6, 0x4ade80, 0.95);
+          this.beaconGraphics.strokeCircle(sp.x, sp.y, 19 * pulse);
+        }
       }
     } else if (this.currentRealmId === 'toby-floor3-realm') {
       const tp = this.map.gridToScreen(TOBY_TERRARIUM_POS.x, TOBY_TERRARIUM_POS.y);
@@ -3585,7 +3907,9 @@ export class PorterGameScene extends Phaser.Scene {
 
     const nextInter = this.traffic.getNearestIntersectionAhead(gridPos.y);
     const nextSignalText = !isStreet
-      ? this.currentRealmId === 'toby-floor3-realm'
+      ? this.currentRealmId === 'midtown-subway-realm'
+        ? '🚇 Subway Concourse (Traffic-Free)'
+        : this.currentRealmId === 'toby-floor3-realm'
         ? "Toby's Apt (3F)"
         : "Toby's Walk-Up (2F)"
       : nextInter
@@ -3661,6 +3985,11 @@ export class PorterGameScene extends Phaser.Scene {
         !this.career.chapter1Complete &&
         this.career.bankBalance + 0.0001 >= CHAPTER1_BUS_TICKET_COST
           ? { ...PORTER_LOCATIONS.cedar_bus_depot.npcPos }
+          : this.currentRealmId === 'port-mercer-realm' &&
+            !this.career.chapter2Complete &&
+            (this.career.petsFedCount ?? 0) >= CHAPTER2_MIN_PET_FEEDINGS &&
+            this.career.bankBalance + 0.0001 >= CHAPTER2_RAIL_PASS_COST
+          ? { ...PORTER_LOCATIONS.pm_bus_terminal.npcPos }
           : null
     };
 
@@ -3673,6 +4002,9 @@ export class PorterGameScene extends Phaser.Scene {
       trackedLeadLabel: trackedLeadPos ? trackedLeadPos.label : null,
       busTicketGoal: CHAPTER1_BUS_TICKET_COST,
       chapter1Complete: Boolean(this.career.chapter1Complete),
+      railPassGoal: CHAPTER2_RAIL_PASS_COST,
+      minPetFeedings: CHAPTER2_MIN_PET_FEEDINGS,
+      chapter2Complete: Boolean(this.career.chapter2Complete),
       petFoodPacks: this.career.petFoodPacks ?? 0,
       petHunger: Math.round(this.career.petHunger ?? 35),
       petsFedCount: this.career.petsFedCount ?? 0,
@@ -3728,6 +4060,7 @@ export class PorterGameScene extends Phaser.Scene {
       openedChests: [],
       hasReadDispatchPoster: false,
       chapter1Complete: false,
+      chapter2Complete: false,
       petFoodPacks: 0,
       petHunger: 35,
       petsFedCount: 0,
@@ -3757,10 +4090,16 @@ export class PorterGameScene extends Phaser.Scene {
           openedChests: Array.isArray(parsed.openedChests) ? parsed.openedChests : [],
           hasReadDispatchPoster: Boolean(parsed.hasReadDispatchPoster),
           chapter1Complete: Boolean(parsed.chapter1Complete),
+          chapter2Complete: Boolean(parsed.chapter2Complete),
           petFoodPacks: typeof parsed.petFoodPacks === 'number' ? Math.max(0, Math.round(parsed.petFoodPacks)) : 0,
           petHunger: typeof parsed.petHunger === 'number' ? Phaser.Math.Clamp(parsed.petHunger, 0, 100) : 35,
           petsFedCount: typeof parsed.petsFedCount === 'number' ? Math.max(0, Math.round(parsed.petsFedCount)) : 0,
-          lastChapter: parsed.lastChapter === 'chapter2' ? 'chapter2' : 'chapter1',
+          lastChapter:
+            parsed.lastChapter === 'chapter3'
+              ? 'chapter3'
+              : parsed.lastChapter === 'chapter2'
+              ? 'chapter2'
+              : 'chapter1',
           recordsByJob: parsed.recordsByJob ?? {}
         };
       }

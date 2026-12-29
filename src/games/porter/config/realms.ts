@@ -15,9 +15,11 @@ import grandBlvdStubRaw from '../data/segments/grand_blvd_stub_6x6.segment.txt?r
 import portMercerRaw from '../data/segments/port_mercer.segment.txt?raw';
 import tobyFloor2Raw from '../data/segments/toby_floor2.segment.txt?raw';
 import tobyFloor3Raw from '../data/segments/toby_floor3.segment.txt?raw';
+import metroMidtownRaw from '../data/segments/metro_midtown.segment.txt?raw';
+import midtownSubwayRaw from '../data/segments/midtown_subway.segment.txt?raw';
 
 export type DeliveryRatingTier = 'excellent' | 'good' | 'fair' | 'poor' | 'abysmal';
-export type PorterChapterId = 'chapter1' | 'chapter2';
+export type PorterChapterId = 'chapter1' | 'chapter2' | 'chapter3';
 export type PorterZoneId = 'zone_east_elm' | 'zone_west_birch' | 'zone_north_grand';
 export type PorterLocationId =
   | 'cedar_bus_depot'
@@ -36,16 +38,33 @@ export type PorterLocationId =
   | 'pm_pawn_shop'
   | 'pm_toby_walkup'
   | 'pm_junkyard'
-  | 'pm_factory';
+  | 'pm_factory'
+  | 'mt_rail_terminal'
+  | 'mt_espresso_deli'
+  | 'mt_skyline_hub'
+  | 'mt_galleria'
+  | 'mt_pinnacle_401'
+  | 'mt_pinnacle_402'
+  | 'mt_pinnacle_403'
+  | 'mt_vanguard_501'
+  | 'mt_vanguard_502'
+  | 'mt_vanguard_503';
 
 export const CHAPTER1_BUS_TICKET_COST = 100;
+export const CHAPTER2_RAIL_PASS_COST = 150;
+export const CHAPTER2_MIN_PET_FEEDINGS = 3;
 export const CHAPTER1_INITIAL_BANK = 1;
 export const CHAPTER1_INITIAL_HEALTH = 50;
 export const BUS_DEPOT_POSTER_POS = { x: 19, y: 25 };
 export const TOBY_TERRARIUM_POS = { x: 7, y: 2 };
 export const TOBY_PET_FEED_BONUS = 12;
 
-export type PorterFoodCounterId = 'cedar_diner' | 'elm_bakery_pastry' | 'pm_pet_liquor' | 'pm_food_cart';
+export type PorterFoodCounterId =
+  | 'cedar_diner'
+  | 'elm_bakery_pastry'
+  | 'pm_pet_liquor'
+  | 'pm_food_cart'
+  | 'mt_espresso_deli';
 
 export interface PorterDinerMenuItem {
   id: string;
@@ -219,6 +238,42 @@ export const FOOD_CART_MENU: PorterDinerMenuItem[] = [
   }
 ];
 
+export const MIDTOWN_DELI_MENU: PorterDinerMenuItem[] = [
+  {
+    id: 'double_espresso_mt',
+    name: '☕ Midtown Double Espresso',
+    description: 'High-octane espresso shot—instant full stamina for sprinting across 4-lane expressways.',
+    cost: 3.0,
+    healHp: 20,
+    restoreStamina: 100
+  },
+  {
+    id: 'pastrami_rye_mt',
+    name: '🥪 Hot Pastrami on Rye',
+    description: 'Midtown deli classic—solid HP recovery after brushing with fast downtown traffic.',
+    cost: 5.5,
+    healHp: 60,
+    restoreStamina: 90
+  },
+  {
+    id: 'executive_power_box',
+    name: '🍱 Executive Power Bento',
+    description: 'Full 100% Health & Stamina restoration for marathon skyscraper tower shifts.',
+    cost: 9.0,
+    healHp: 100,
+    restoreStamina: 100
+  },
+  {
+    id: 'deli_ice_water_mt',
+    name: '🧊 Sparkling Water & Ice',
+    description: '"Catch your breath, courier—Midtown traffic takes no prisoners." (Available when low on cash)',
+    cost: 0,
+    healHp: 25,
+    restoreStamina: 45,
+    brokeFallback: true
+  }
+];
+
 export const PORTER_FOOD_COUNTERS: Record<PorterFoodCounterId, PorterFoodCounterConfig> = {
   cedar_diner: {
     id: 'cedar_diner',
@@ -304,6 +359,27 @@ export const PORTER_FOOD_COUNTERS: Record<PorterFoodCounterId, PorterFoodCounter
         `"Fresh off the rolling griddle! You're at ${hp}% Health—want tacos, bao, or a ginger smog cooler before I push on to the next clean block?"`,
       full: `"Catching me on the move! I steer clear of the factory vapor clouds and Canal St thugs—grab a smog cooler or backup Critter Chow if you're heading up to Toby's!"`
     }
+  },
+  mt_espresso_deli: {
+    id: 'mt_espresso_deli',
+    realmId: 'metro-midtown-realm',
+    venueName: 'Midtown Deli & Espresso',
+    npcName: 'Nadia',
+    npcRole: 'Midtown Express Deli Owner',
+    npcTexture: 'pt_npc_nadia',
+    npcPos: { x: 24, y: 38 },
+    recoveryPos: { x: 24, y: 39 },
+    menu: MIDTOWN_DELI_MENU,
+    minPaidCost: 3.0,
+    allowBrokeFallback: true,
+    valueTag: 'Midtown Fuel',
+    greetings: {
+      low: hp =>
+        `"Whoa—4-lane Exchange Blvd clip you (${hp}% HP)? Grab a hot pastrami or power bento, and remember the Subway stairs right on the corner bypass the worst traffic!"`,
+      injured: hp =>
+        `"Welcome to Midtown Deli & Espresso! You're at ${hp}% Health—grab a quick bite or check our Tower Deliveries tab for big corporate tips!"`,
+      full: `"Welcome to Midtown Deli! Looking sharp at 100% HP—switch to Tower Deliveries if you're ready to run rush espresso up into Pinnacle Tower!"`
+    }
   }
 };
 
@@ -382,6 +458,10 @@ export interface PorterScenarioConfig {
   southboundLaneCol: number;
   northboundLaneCol: number;
   eastSidewalkCol: number;
+  /** Optional multi-lane N/S avenue overrides (e.g. 4-lane Midtown Express Ave). */
+  southboundCols?: number[];
+  northboundCols?: number[];
+  avenueSpeedMultiplier?: number;
   defaultWeather: 'hot' | 'mild' | 'cold';
   parTimeSec: number;
   basePay: number;
@@ -986,6 +1066,234 @@ export const PORTER_LOCATIONS: Record<PorterLocationId, PorterLocationConfig> = 
         'Abysmal haul—rest up out of the smog before trying that East-West run again.'
       ]
     }
+  },
+  mt_rail_terminal: {
+    id: 'mt_rail_terminal',
+    realmId: 'metro-midtown-realm',
+    buildingName: 'Grand Central Rail Terminal',
+    shortLabel: 'Rail Term.',
+    npcName: 'Elena',
+    npcRole: 'Midtown Express Stationmaster',
+    npcTexture: 'pt_npc_elena',
+    npcPos: { x: 8, y: 38 },
+    spawnPos: { x: 8, y: 39 },
+    buildingRect: { minX: 5, minY: 36, maxX: 12, maxY: 41 },
+    markerColor: '#3b82f6',
+    deliveryResponses: {
+      excellent: ['Right on schedule at Grand Central!'],
+      good: ['Smooth Midtown arrival!'],
+      fair: ['Made it past Exchange Blvd!'],
+      poor: ['Rough expressway traffic today!'],
+      abysmal: ['Those 4-lane flyers do not slow down!']
+    }
+  },
+  mt_espresso_deli: {
+    id: 'mt_espresso_deli',
+    realmId: 'metro-midtown-realm',
+    buildingName: 'Midtown Deli & Espresso',
+    shortLabel: 'Midtown Deli',
+    npcName: 'Nadia',
+    npcRole: 'Midtown Express Deli Owner',
+    npcTexture: 'pt_npc_nadia',
+    npcPos: { x: 24, y: 38 },
+    spawnPos: { x: 24, y: 39 },
+    buildingRect: { minX: 21, minY: 36, maxX: 28, maxY: 41 },
+    markerColor: '#e11d48',
+    deliveryResponses: {
+      excellent: ['Piping hot arrival at Midtown Deli!'],
+      good: ['Solid downtown hustle!'],
+      fair: ['Made it across Exchange Blvd!'],
+      poor: ['Rough crossing out there!'],
+      abysmal: ['Grab an espresso and catch your breath!']
+    }
+  },
+  mt_skyline_hub: {
+    id: 'mt_skyline_hub',
+    realmId: 'metro-midtown-realm',
+    buildingName: 'Skyline Press Hub',
+    shortLabel: 'Skyline Press',
+    npcName: 'Maya',
+    npcRole: 'Midtown Legal & Press Dispatcher',
+    npcTexture: 'pt_npc_maya',
+    npcPos: { x: 8, y: 23 },
+    spawnPos: { x: 10, y: 23 },
+    buildingRect: { minX: 5, minY: 20, maxX: 12, maxY: 27 },
+    markerColor: '#0284c7',
+    deliveryResponses: {
+      excellent: ['Before the closing bell! Immaculate Midtown courier work!'],
+      good: ['Crisp, fast, and spotless!'],
+      fair: ['Made it before deadline!'],
+      poor: ['Close call across Central Pkwy!'],
+      abysmal: ['The press went to print without us!']
+    }
+  },
+  mt_galleria: {
+    id: 'mt_galleria',
+    realmId: 'metro-midtown-realm',
+    buildingName: 'Midtown Galleria Atrium',
+    shortLabel: 'Galleria',
+    npcName: 'Julian',
+    npcRole: 'Galleria Executive Concierge',
+    npcTexture: 'pt_npc_julian',
+    npcPos: { x: 24, y: 23 },
+    spawnPos: { x: 22, y: 23 },
+    buildingRect: { minX: 21, minY: 20, maxX: 28, maxY: 27 },
+    markerColor: '#9333ea',
+    deliveryResponses: {
+      excellent: ['Five-star Galleria arrival!'],
+      good: ['Smooth crossing across Midtown Ave!'],
+      fair: ['Arrived intact!'],
+      poor: ['Busy afternoon on the expressway!'],
+      abysmal: ['Try the subway concourse next time!']
+    }
+  },
+  mt_pinnacle_401: {
+    id: 'mt_pinnacle_401',
+    realmId: 'metro-midtown-realm',
+    buildingName: 'Pinnacle Tower · Suite 401',
+    shortLabel: 'Pinnacle Twr',
+    buildingGroup: 'pinnacle_tower',
+    suiteNumber: '401',
+    entrancePos: { x: 7, y: 12 },
+    npcName: 'Claire',
+    npcRole: 'Suite 401 · Senior Audit Partner',
+    npcTexture: 'pt_npc_claire',
+    npcPos: { x: 4, y: 5 },
+    spawnPos: { x: 5, y: 5 },
+    buildingRect: { minX: 3, minY: 3, maxX: 12, maxY: 12 },
+    markerColor: '#0284c7',
+    deliveryResponses: {
+      excellent: ['Audit binder in Suite 401 ahead of schedule and spotless—top Midtown runner!'],
+      good: ['Solid hustle across Central Pkwy and straight into Suite 401!'],
+      fair: ['Made it to Pinnacle Tower—expressway traffic can eat minutes fast.'],
+      poor: ['Late to Suite 401 and the binder corners are scuffed.'],
+      abysmal: ['Abysmal run—those 4-lane sports cars really rattled this delivery!']
+    }
+  },
+  mt_pinnacle_402: {
+    id: 'mt_pinnacle_402',
+    realmId: 'metro-midtown-realm',
+    buildingName: 'Pinnacle Tower · Suite 402',
+    shortLabel: 'Pinnacle Twr',
+    buildingGroup: 'pinnacle_tower',
+    suiteNumber: '402',
+    entrancePos: { x: 7, y: 12 },
+    npcName: 'Victor',
+    npcRole: 'Suite 402 · Equity Research',
+    npcTexture: 'pt_npc_victor',
+    npcPos: { x: 7, y: 5 },
+    spawnPos: { x: 8, y: 5 },
+    buildingRect: { minX: 3, minY: 3, maxX: 12, maxY: 12 },
+    markerColor: '#0284c7',
+    deliveryResponses: {
+      excellent: ['Spotless delivery to Suite 402!'],
+      good: ['Nice work finding Suite 402!'],
+      fair: ['Arrived in Suite 402!'],
+      poor: ['Rough expressway crossing!'],
+      abysmal: ['That delivery saw some things on Central Pkwy!']
+    }
+  },
+  mt_pinnacle_403: {
+    id: 'mt_pinnacle_403',
+    realmId: 'metro-midtown-realm',
+    buildingName: 'Pinnacle Tower · Suite 403',
+    shortLabel: 'Pinnacle Twr',
+    buildingGroup: 'pinnacle_tower',
+    suiteNumber: '403',
+    entrancePos: { x: 7, y: 12 },
+    npcName: 'Sora',
+    npcRole: 'Suite 403 · Architecture Studio',
+    npcTexture: 'pt_npc_sora',
+    npcPos: { x: 11, y: 5 },
+    spawnPos: { x: 10, y: 5 },
+    buildingRect: { minX: 3, minY: 3, maxX: 12, maxY: 12 },
+    markerColor: '#0284c7',
+    deliveryResponses: {
+      excellent: ['Steaming espresso straight across TWO 4-lane expressways to Suite 403?! Incredible!'],
+      good: ['Awesome timing into Suite 403—and not a drop spilled!'],
+      fair: ['Made it up to Suite 403! Did you take the subway concourse or brave the flyers?'],
+      poor: ['Lukewarm espresso and late to Suite 403—Midtown traffic won this round.'],
+      abysmal: ['Spilled and ice cold! Use the corner subway stairs when traffic gets wild!']
+    }
+  },
+  mt_vanguard_501: {
+    id: 'mt_vanguard_501',
+    realmId: 'metro-midtown-realm',
+    buildingName: 'Vanguard Tower · Suite 501',
+    shortLabel: 'Vanguard Twr',
+    buildingGroup: 'vanguard_tower',
+    suiteNumber: '501',
+    entrancePos: { x: 25, y: 12 },
+    npcName: 'Hollis',
+    npcRole: "Suite 501 · Toby's Landlord (Apex Properties)",
+    npcTexture: 'pt_npc_hollis',
+    npcPos: { x: 22, y: 5 },
+    spawnPos: { x: 23, y: 5 },
+    buildingRect: { minX: 21, minY: 3, maxX: 30, maxY: 12 },
+    markerColor: '#6366f1',
+    deliveryResponses: {
+      excellent: [
+        "Well I'll be—Toby's signed lease renewal & back rent delivered to Suite 501 ahead of the deadline! Consider his Port Mercer walk-up officially saved—and here's a generous tip for the best courier in the city!"
+      ],
+      good: [
+        "Right on time into Suite 501! Toby's lease is renewed and his reptiles keep their roof. Solid work navigating Midtown's 4-lane expressways!"
+      ],
+      fair: [
+        "Made it to Suite 501 just under the wire—I'll stamp Toby's lease renewal, though Midtown traffic slowed you down."
+      ],
+      poor: [
+        "Cutting it awfully close, courier! The packet is scuffed, but I'll accept Toby's renewal."
+      ],
+      abysmal: [
+        "Barely legible and way overdue! Next time take the underground subway concourse to dodge those expressway racers!"
+      ]
+    }
+  },
+  mt_vanguard_502: {
+    id: 'mt_vanguard_502',
+    realmId: 'metro-midtown-realm',
+    buildingName: 'Vanguard Tower · Suite 502',
+    shortLabel: 'Vanguard Twr',
+    buildingGroup: 'vanguard_tower',
+    suiteNumber: '502',
+    entrancePos: { x: 25, y: 12 },
+    npcName: 'Tessa',
+    npcRole: 'Suite 502 · Trading Floor Desk',
+    npcTexture: 'pt_npc_tessa',
+    npcPos: { x: 25, y: 5 },
+    spawnPos: { x: 26, y: 5 },
+    buildingRect: { minX: 21, minY: 3, maxX: 30, maxY: 12 },
+    markerColor: '#6366f1',
+    deliveryResponses: {
+      excellent: ['Beat the closing bell across a broken 4-lane expressway right into Suite 502! Wall Street legend!'],
+      good: ['Clutch arrival in Suite 502! Right before market close!'],
+      fair: ['Made it to the Trading Desk—Midtown signals are ruthless.'],
+      poor: ['Missed the opening window and the folio got creased.'],
+      abysmal: ['Market already closed! Try ducking through the subway concourse!']
+    }
+  },
+  mt_vanguard_503: {
+    id: 'mt_vanguard_503',
+    realmId: 'metro-midtown-realm',
+    buildingName: 'Vanguard Tower · Suite 503',
+    shortLabel: 'Vanguard Twr',
+    buildingGroup: 'vanguard_tower',
+    suiteNumber: '503',
+    entrancePos: { x: 25, y: 12 },
+    npcName: 'Kenji',
+    npcRole: 'Suite 503 · Sky-Lounge Logistics',
+    npcTexture: 'pt_npc_kenji',
+    npcPos: { x: 29, y: 5 },
+    spawnPos: { x: 28, y: 5 },
+    buildingRect: { minX: 21, minY: 3, maxX: 30, maxY: 12 },
+    markerColor: '#6366f1',
+    deliveryResponses: {
+      excellent: ['Spotless arrival in Suite 503!'],
+      good: ['Great pace up Midtown Ave!'],
+      fair: ['Delivered to Suite 503!'],
+      poor: ['Tough crossing out there!'],
+      abysmal: ['Midtown express traffic chewed that run up!']
+    }
   }
 };
 
@@ -1343,6 +1651,112 @@ export const PORTER_JOBS: PorterJobConfig[] = [
       jobId: 'pm-scrap-to-smelter',
       pitch: "Got another heavy copper coil haul ready to go back EAST to Harbor Foundry whenever you're ready!"
     }
+  },
+  // === CHAPTER 3: METRO MIDTOWN CORPORATE EXPRESS RUNS ===
+  {
+    id: 'mt-toby-lease-501',
+    chapter: 'chapter3',
+    title: "Toby's Lease Renewal: Suite 501",
+    subtitle: 'Grand Central Terminal → Vanguard Tower · Suite 501',
+    originLocationId: 'mt_rail_terminal',
+    destinationLocationId: 'mt_vanguard_501',
+    requiredZones: [],
+    defaultWeather: 'hot',
+    parTimeSec: 42,
+    basePay: 14,
+    maxTip: 20,
+    packageName: "Toby's Signed Lease & Rent Packet",
+    packageNote: 'Cross 4-lane Exchange Blvd, 4-lane Midtown Ave & 4-lane Central Pkwy (or duck into the corner Subway Concourse!) to deliver to Hollis in Suite 501!',
+    pickupGreeting:
+      "Welcome to Metro Midtown! Here's Cousin Toby's notarized lease renewal for Hollis in Vanguard Corporate Tower (Suite 501, NE skyscraper). Midtown's 4-lane expressways are packed with fast sports-car flyers—use the Subway stairs on the plaza corners if you want a traffic-free underground shortcut!",
+    hazardTags: ['🏎️ Triple 4-Lane Expressways', '🚇 Subway Shortcuts', '🏢 Vanguard Suite 501'],
+    outboundJob: {
+      jobId: 'mt-galleria-pinnacle-401',
+      pitch: "While you're downtown, Julian over at Midtown Galleria needs an urgent audit binder run across to Pinnacle Tower (Suite 401)."
+    },
+    jobTips: [
+      {
+        jobId: 'mt-deli-pinnacle-403',
+        pitch: 'Tip: Nadia at Midtown Deli & Espresso (SE Plaza) pays huge tips for rush espresso runs to Pinnacle Tower (Suite 403)!'
+      },
+      {
+        jobId: 'mt-skyline-trading-502',
+        pitch: 'Tip: Maya at Skyline Press Hub (Mid-West Tower) needs a closing-bell legal brief rushed to Vanguard Trading Floor (Suite 502)!'
+      }
+    ]
+  },
+  {
+    id: 'mt-deli-pinnacle-403',
+    chapter: 'chapter3',
+    title: 'Executive Espresso: Suite 403',
+    subtitle: 'Midtown Deli & Espresso → Pinnacle Tower · Suite 403',
+    originLocationId: 'mt_espresso_deli',
+    destinationLocationId: 'mt_pinnacle_403',
+    requiredZones: [],
+    defaultWeather: 'mild',
+    parTimeSec: 40,
+    basePay: 13,
+    maxTip: 19,
+    packageName: 'Artisanal Espresso Tray (Suite 403)',
+    packageNote: 'Diagonal Midtown haul across 4-lane expressways—or dive down SE Subway stairs and pop up at NW Pinnacle Plaza!',
+    pickupGreeting:
+      "Rush espresso flight for Sora in Pinnacle Financial Tower, Suite 403 (NW skyscraper)! Watch out for high-speed flyers on Exchange Blvd & Central Pkwy—or cut underneath them via the Subway Concourse!",
+    hazardTags: ['🏎️ 4-Lane Flyers', '🚇 Subway Shortcut', '🏢 Pinnacle Suite 403'],
+    jobTips: [
+      {
+        jobId: 'mt-skyline-trading-502',
+        pitch: 'Tip: Maya at Skyline Press Hub just south across Central Pkwy has a high-pay trading brief heading to Vanguard Tower!'
+      }
+    ]
+  },
+  {
+    id: 'mt-skyline-trading-502',
+    chapter: 'chapter3',
+    title: 'Closing Bell Brief: Suite 502',
+    subtitle: 'Skyline Press Hub → Vanguard Tower · Suite 502',
+    originLocationId: 'mt_skyline_hub',
+    destinationLocationId: 'mt_vanguard_502',
+    requiredZones: [],
+    defaultWeather: 'cold',
+    parTimeSec: 34,
+    basePay: 15,
+    maxTip: 22,
+    packageName: 'Sealed Closing-Bell Brief (Suite 502)',
+    packageNote: 'BROKEN Central Pkwy 4-lane signal + freezing wind! Time the fast lanes or duck underground!',
+    pickupGreeting:
+      "Market closes in minutes! Rush this sealed legal brief across 4-lane Midtown Ave and 4-lane Central Pkwy to Tessa in Vanguard Tower, Suite 502—heads up, the Central Pkwy signal just went dark!",
+    hazardTags: ['❄️ Cold 28°F', '⚠️ Broken 4-Lane Central Pkwy', '🏢 Vanguard Suite 502'],
+    brokenIntersections: ['central_pkwy'],
+    jobTips: [
+      {
+        jobId: 'mt-galleria-pinnacle-401',
+        pitch: 'Tip: Julian across the avenue at Midtown Galleria needs an audit run over to Pinnacle Tower (Suite 401).'
+      }
+    ]
+  },
+  {
+    id: 'mt-galleria-pinnacle-401',
+    chapter: 'chapter3',
+    title: 'Cross-Avenue Audit: Suite 401',
+    subtitle: 'Midtown Galleria → Pinnacle Tower · Suite 401',
+    originLocationId: 'mt_galleria',
+    destinationLocationId: 'mt_pinnacle_401',
+    requiredZones: [],
+    defaultWeather: 'hot',
+    parTimeSec: 34,
+    basePay: 14,
+    maxTip: 20,
+    packageName: 'Quarterly Audit Folio (Suite 401)',
+    packageNote: 'Cross 4-lane Midtown Ave & 4-lane Central Pkwy to reach Claire in Pinnacle Tower, Suite 401!',
+    pickupGreeting:
+      "Take this quarterly audit folio west across 4-lane Midtown Express Ave and north across Central Pkwy into Pinnacle Financial Tower—Claire is waiting inside Suite 401!",
+    hazardTags: ['☀️ Hot 88°F', '🏎️ 4-Lane Expressways', '🏢 Pinnacle Suite 401'],
+    jobTips: [
+      {
+        jobId: 'mt-skyline-trading-502',
+        pitch: 'Tip: Maya right across Midtown Ave at Skyline Press Hub has the biggest payout in downtown!'
+      }
+    ]
   }
 ];
 
@@ -1500,6 +1914,56 @@ export const PORT_MERCER_SCENARIO: PorterScenarioConfig = {
   ]
 };
 
+export const METRO_MIDTOWN_SCENARIO: PorterScenarioConfig = {
+  id: 'metro-midtown-chapter3',
+  chapter: 'chapter3',
+  realmId: 'metro-midtown-realm',
+  title: 'Metro Midtown Downtown',
+  subtitle: 'Chapter 3 — Skyscrapers, 4-Lane Expressways & Subway Concourse',
+  mapCols: 34,
+  mapRows: 46,
+  westSidewalkCol: 14,
+  southboundLaneCol: 15,
+  northboundLaneCol: 18,
+  eastSidewalkCol: 19,
+  southboundCols: [15, 16],
+  northboundCols: [17, 18],
+  avenueSpeedMultiplier: 2.05,
+  defaultWeather: 'hot',
+  parTimeSec: 40,
+  basePay: 14,
+  maxTip: 20,
+  shadedCols: [13, 14],
+  sunnyCols: [19, 20],
+  redLightRunnerChance: 0.14,
+  intersections: [
+    {
+      id: 'exchange_blvd',
+      streetName: 'Exchange Blvd',
+      centerY: 31.5,
+      westboundRows: [30, 31],
+      eastboundRows: [32, 33],
+      initialPhaseOffsetSec: 3.0,
+      nsGreenDurationSec: 5.5,
+      ewGreenDurationSec: 7.5,
+      yellowDurationSec: 1.5,
+      speedMultiplier: 2.3
+    },
+    {
+      id: 'central_pkwy',
+      streetName: 'Central Pkwy',
+      centerY: 15.5,
+      westboundRows: [14, 15],
+      eastboundRows: [16, 17],
+      initialPhaseOffsetSec: 8.5,
+      nsGreenDurationSec: 5.5,
+      ewGreenDurationSec: 7.5,
+      yellowDurationSec: 1.5,
+      speedMultiplier: 2.2
+    }
+  ]
+};
+
 export function createPorterRealmManager(
   biomes: BiomeRegistry,
   semantics: SemanticTileRegistry
@@ -1515,6 +1979,8 @@ export function createPorterRealmManager(
   manager.registerSegment(['port-mercer', 'port_mercer.segment.txt'], portMercerRaw);
   manager.registerSegment(['toby-floor2', 'toby_floor2.segment.txt'], tobyFloor2Raw);
   manager.registerSegment(['toby-floor3', 'toby_floor3.segment.txt'], tobyFloor3Raw);
+  manager.registerSegment(['metro-midtown', 'metro_midtown.segment.txt'], metroMidtownRaw);
+  manager.registerSegment(['midtown-subway', 'midtown_subway.segment.txt'], midtownSubwayRaw);
 
   const mapleRegion: RegionDefinition = {
     id: 'maple_avenue_region',
@@ -1707,8 +2173,8 @@ export function createPorterRealmManager(
       },
       {
         id: 'pm_junkyard_stash',
-        position: { x: -6, y: 13 },
-        name: 'Junkyard Scrap Stash',
+        position: { x: -4, y: 5 },
+        name: 'Junkyard Hidden Scrap Stash',
         loot: [{ id: 'cash_6_pm', name: '$6.00 Cash', quantity: 6 }]
       },
       {
@@ -1739,6 +2205,14 @@ export function createPorterRealmManager(
     defaultBiome: 'toby-walkup',
     defaultTile: '#w2',
     playerSpawn: { x: 2, y: 5 },
+    chests: [
+      {
+        id: 'toby_2f_hall_stash',
+        position: { x: 1, y: 1 },
+        name: '2nd-Floor Hallway Stash',
+        loot: [{ id: 'cash_5_toby2f', name: '$5.00 Cash', quantity: 5 }]
+      }
+    ],
     portals: [
       {
         id: 'toby_2f_to_1f',
@@ -1794,6 +2268,137 @@ export function createPorterRealmManager(
   manager.registerRealm(portMercerRealm);
   manager.registerRealm(tobyFloor2Realm);
   manager.registerRealm(tobyFloor3Realm);
+
+  // Chapter 3: Metro Midtown Downtown + Underground Subway Concourse
+  const metroMidtownRegion: RegionDefinition = {
+    id: 'metro_midtown_region',
+    name: 'Metro Midtown Core',
+    biome: 'metro-midtown',
+    segments: [{ id: 'metro_midtown_main', file: 'metro_midtown.segment.txt', x: 0, y: 0, biome: 'metro-midtown' }]
+  };
+  const midtownSubwayRegion: RegionDefinition = {
+    id: 'midtown_subway_region',
+    name: 'Midtown Subway Concourse',
+    biome: 'midtown-subway',
+    segments: [{ id: 'midtown_subway_main', file: 'midtown_subway.segment.txt', x: 0, y: 0, biome: 'midtown-subway' }]
+  };
+  manager.registerRegion(metroMidtownRegion);
+  manager.registerRegion(midtownSubwayRegion);
+
+  const metroMidtownRealm: RealmDefinition = {
+    id: 'metro-midtown-realm',
+    name: 'Metro Midtown Downtown',
+    defaultBiome: 'metro-midtown',
+    defaultTile: '^t1',
+    playerSpawn: { x: 8, y: 39 },
+    chests: [
+      {
+        id: 'mt_nw_plaza_chest',
+        position: { x: 3, y: 19 },
+        name: 'Skyline Plaza Stash',
+        loot: [{ id: 'cash_8_mt', name: '$8.00 Cash', quantity: 8 }]
+      },
+      {
+        id: 'mt_ne_plaza_chest',
+        position: { x: 30, y: 28 },
+        name: 'Galleria Courtyard Stash',
+        loot: [{ id: 'cash_9_mt', name: '$9.00 Cash', quantity: 9 }]
+      }
+    ],
+    portals: [
+      {
+        id: 'mt_sub_sw_down',
+        position: { x: 13, y: 35 },
+        targetRealm: 'midtown-subway-realm',
+        targetPosition: { x: 4, y: 18 },
+        name: 'Subway Concourse (SW)',
+        variant: 'stairs_down'
+      },
+      {
+        id: 'mt_sub_se_down',
+        position: { x: 20, y: 35 },
+        targetRealm: 'midtown-subway-realm',
+        targetPosition: { x: 17, y: 18 },
+        name: 'Subway Concourse (SE)',
+        variant: 'stairs_down'
+      },
+      {
+        id: 'mt_sub_nw_down',
+        position: { x: 13, y: 13 },
+        targetRealm: 'midtown-subway-realm',
+        targetPosition: { x: 4, y: 3 },
+        name: 'Subway Concourse (NW)',
+        variant: 'stairs_down'
+      },
+      {
+        id: 'mt_sub_ne_down',
+        position: { x: 20, y: 13 },
+        targetRealm: 'midtown-subway-realm',
+        targetPosition: { x: 17, y: 3 },
+        name: 'Subway Concourse (NE)',
+        variant: 'stairs_down'
+      }
+    ],
+    regions: [
+      { id: 'metro_midtown_core', region: metroMidtownRegion, origin: { x: 0, y: 0 }, precedence: 10, condition: 'true' }
+    ]
+  };
+
+  const midtownSubwayRealm: RealmDefinition = {
+    id: 'midtown-subway-realm',
+    name: 'Midtown Subway Concourse',
+    defaultBiome: 'midtown-subway',
+    defaultTile: '#w2',
+    playerSpawn: { x: 4, y: 18 },
+    chests: [
+      {
+        id: 'mt_subway_kiosk_chest',
+        position: { x: 10, y: 10 },
+        name: 'Subway Token Kiosk Stash',
+        loot: [{ id: 'cash_10_sub', name: '$10.00 Cash', quantity: 10 }]
+      }
+    ],
+    portals: [
+      {
+        id: 'mt_sub_sw_up',
+        position: { x: 3, y: 18 },
+        targetRealm: 'metro-midtown-realm',
+        targetPosition: { x: 12, y: 35 },
+        name: 'Exit to Grand Central (SW)',
+        variant: 'stairs_up'
+      },
+      {
+        id: 'mt_sub_se_up',
+        position: { x: 18, y: 18 },
+        targetRealm: 'metro-midtown-realm',
+        targetPosition: { x: 21, y: 35 },
+        name: 'Exit to Midtown Deli (SE)',
+        variant: 'stairs_up'
+      },
+      {
+        id: 'mt_sub_nw_up',
+        position: { x: 3, y: 3 },
+        targetRealm: 'metro-midtown-realm',
+        targetPosition: { x: 12, y: 13 },
+        name: 'Exit to Pinnacle Tower (NW)',
+        variant: 'stairs_up'
+      },
+      {
+        id: 'mt_sub_ne_up',
+        position: { x: 18, y: 3 },
+        targetRealm: 'metro-midtown-realm',
+        targetPosition: { x: 21, y: 13 },
+        name: 'Exit to Vanguard Tower (NE)',
+        variant: 'stairs_up'
+      }
+    ],
+    regions: [
+      { id: 'midtown_subway_core', region: midtownSubwayRegion, origin: { x: 0, y: 0 }, precedence: 10, condition: 'true' }
+    ]
+  };
+
+  manager.registerRealm(metroMidtownRealm);
+  manager.registerRealm(midtownSubwayRealm);
 
   return manager;
 }

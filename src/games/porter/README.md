@@ -19,6 +19,11 @@ For platform setup, shared engine documentation, and CLI tooling, see the root [
   - **Cousin Toby's 3-Story Walk-Up (`port_mercer.segment.txt` → `toby_floor2.segment.txt` → `toby_floor3.segment.txt`):** Uses shared stairwell portals (`*pu` / `*pd`) to climb from the NW Dock St lobby up through the 2nd-floor hallway to Toby's 3rd-floor apartment, where his hungry exotic pets (**Spike the Iguana & Pretzel the Python**) live in a terrarium (`pt_terrarium`).
   - **Sal's Corner Pet Food & Liquor:** Located across Foundry St on the SW side—buy **Exotic Critter Chow (`$5.50`)** to haul up to Toby's 3F terrarium (earning his **`$12.00`** apartment-sitting stipend per feeding), grab bodega snacks to heal, or take on local Port Mercer hustles (**Dockside Supply Run**, **Foundry Back-Alley Drop**, **West-End Salvage Run**, **Junkyard-to-Smelter Cross-Town**, and **Smog-Belt Return Express**).
   - **Grittier Street Hazards:** Port Mercer features **mean guard dogs** (`-10 HP` bite), a **corner thug** pacing Canal St NW (`-15 HP`, `-$3.00` cash, `-20%` parcel condition), **red-light runners** (cars that ignore red signals and surge through intersections), **cracked sidewalks (`-cr`)**, and **factory smog vapor clouds** (heavy stamina drain even while standing still).
+  - **Chapter 2 Objective:** Keep Toby's exotic pets fed (`3` feedings) and save **`$150.00`** to buy the unlimited **Metro Midtown Rail Pass** from Hector at Port Mercer Terminal.
+- **Chapter 3 — Metro Midtown Downtown (Implemented):** Ride the Express Rail freely into a dense skyscraper downtown built around **big multi-suite towers** and **triple 4-lane expressways with fast traffic**:
+  - **Triple 4-Lane Expressways:** **Midtown Express Ave** (4-lane N–S with double-yellow median & ~2× speed traffic) intersecting **Exchange Blvd** and **Central Pkwy** (both 4-lane E–W express boulevards with unpredictable high-speed sports-car flyers and rush-hour red-light runners).
+  - **Big Multi-Suite Skyscrapers:** **Pinnacle Financial Tower** (`Suites 401–403`), **Vanguard Corporate Tower** (`Suites 501–503`, including Toby's landlord **Hollis** in **Suite 501** to deliver Toby's signed lease renewal), **Skyline Press Hub**, **Midtown Galleria Atrium**, **Grand Central Rail Terminal** (Elena), and **Midtown Deli & Espresso** (Nadia).
+  - **Underground Subway Concourse (`midtown_subway.segment.txt`):** Four corner stairwell portals (`*pd` / `*pu`) drop you below the 4-lane expressways into a traffic-free, weather-proof pedestrian concourse linking the NW, NE, SW, and SE plazas (plus a hidden `$10` Subway Kiosk cash chest).
 
 ### Hybrid Job Loop & Progression
 
@@ -64,4 +69,8 @@ npm run preview:map -- --cutaway --game porter north_grand_tower.segment.txt
 npm run preview:map -- --cutaway --game porter port_mercer.segment.txt
 npm run preview:map -- --game porter toby_floor2.segment.txt
 npm run preview:map -- --game porter toby_floor3.segment.txt
+
+# Preview Chapter 3: Metro Midtown skyscrapers & underground Subway Concourse
+npm run preview:map -- --cutaway --game porter metro_midtown.segment.txt
+npm run preview:map -- --game porter midtown_subway.segment.txt
 ```

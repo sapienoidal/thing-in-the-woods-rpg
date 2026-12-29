@@ -113,6 +113,14 @@ export class PedestrianSystem {
           { col: eCol, startRow: 24.5, minRow: 21.8, maxRow: 26.8, dir: -1, speed: 34, ownerTex: 'pt_ped_1', dogTex: 'pt_dog_mean', isMean: true },
           { col: wCol, startRow: 14.8, minRow: 12.8, maxRow: 17.4, dir: -1, speed: 35, ownerTex: 'pt_ped_2', dogTex: 'pt_dog_mean', isMean: true }
         ]
+      : this.scenario.chapter === 'chapter3'
+      ? [
+          // Metro Midtown: brisk rush-hour commuters & city pups on wide sidewalks
+          { col: eCol, startRow: 23.0, minRow: 19.2, maxRow: 28.4, dir: -1, speed: 40, ownerTex: 'pt_ped_1', dogTex: 'pt_dog_white', isMean: false },
+          { col: wCol, startRow: 24.5, minRow: 19.2, maxRow: 28.4, dir: 1, speed: 38, ownerTex: 'pt_ped_2', dogTex: 'pt_dog_gold', isMean: false },
+          { col: eCol, startRow: 37.5, minRow: 35.0, maxRow: 41.0, dir: -1, speed: 36, ownerTex: 'pt_ped_2', dogTex: 'pt_dog_brown', isMean: false },
+          { col: wCol, startRow: 38.0, minRow: 35.0, maxRow: 41.0, dir: 1, speed: 36, ownerTex: 'pt_ped_1', dogTex: 'pt_dog_white', isMean: false }
+        ]
       : [
           // Maple Avenue: friendly neighborhood dog walkers
           { col: eCol, startRow: 32.5, minRow: 31.4, maxRow: 37.3, dir: -1, speed: 28, ownerTex: 'pt_ped_1', dogTex: 'pt_dog_gold', isMean: false },

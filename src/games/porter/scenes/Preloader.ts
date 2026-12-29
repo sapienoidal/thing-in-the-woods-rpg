@@ -423,6 +423,16 @@ export class PorterPreloader extends Phaser.Scene {
     this.makePerson('pt_npc_manny', 0xb45309, 0xfef3c7, false);
     this.makePerson('pt_npc_rusty', 0x9a3412, 0xffedd5, false);
     this.makePerson('pt_npc_vince', 0x475569, 0xfef08a, false);
+    this.makePerson('pt_npc_elena', 0x1d4ed8, 0xdbeafe, false);
+    this.makePerson('pt_npc_nadia', 0xbe123c, 0xffe4e6, false);
+    this.makePerson('pt_npc_hollis', 0x1e293b, 0xfef08a, false);
+    this.makePerson('pt_npc_claire', 0x0369a1, 0xe0f2fe, false);
+    this.makePerson('pt_npc_victor', 0x334155, 0xe2e8f0, false);
+    this.makePerson('pt_npc_sora', 0x7e22ce, 0xf3e8ff, false);
+    this.makePerson('pt_npc_tessa', 0x0f766e, 0xccfbf1, false);
+    this.makePerson('pt_npc_kenji', 0xb45309, 0xfef3c7, false);
+    this.makePerson('pt_npc_maya', 0x0284c7, 0xe0f2fe, false);
+    this.makePerson('pt_npc_julian', 0x9333ea, 0xf3e8ff, false);
     this.makePerson('pt_thug', 0x18181b, 0xef4444, false);
     this.makePerson('pt_npc_diane', 0x6366f1, 0xe0e7ff, false);
     this.makePerson('pt_npc_devon', 0x14b8a6, 0xccfbf1, false);
@@ -599,6 +609,82 @@ export class PorterPreloader extends Phaser.Scene {
       g.fillCircle(12, 29, 3.5);
       g.fillCircle(32, 29, 3.5);
     });
+
+    // Chapter 3: Metro Midtown Downtown Skyscrapers & Underground Subway Concourse
+    this.makeTile('pt_mt_plaza', 48, 48, g => {
+      g.fillStyle(0x94a3b8, 1);
+      g.fillRect(0, 0, 48, 48);
+      g.fillStyle(0xa8b5c6, 0.65);
+      g.fillRect(2, 2, 20, 20);
+      g.fillRect(26, 26, 20, 20);
+      g.lineStyle(1, 0x64748b, 0.6);
+      g.strokeRect(0.5, 0.5, 47, 47);
+    });
+    this.makeTile('pt_mt_asphalt', 48, 48, g => {
+      g.fillStyle(0x18202c, 1);
+      g.fillRect(0, 0, 48, 48);
+      g.fillStyle(0x334155, 0.45);
+      g.fillRect(6, 10, 4, 2);
+      g.fillRect(32, 34, 4, 2);
+    });
+    this.makeTile('pt_mt_glass_wall', 48, 48, g => {
+      g.fillStyle(0x1e293b, 1);
+      g.fillRect(0, 0, 48, 48);
+      g.fillStyle(0x38bdf8, 0.35);
+      g.fillRect(4, 4, 40, 40);
+      g.lineStyle(2, 0x7dd3fc, 0.7);
+      g.strokeRect(3, 3, 42, 42);
+    });
+    this.makeTile('pt_mt_lobby_floor', 48, 48, g => {
+      g.fillStyle(0xdbeafe, 1);
+      g.fillRect(0, 0, 48, 48);
+      g.fillStyle(0xbfdbfe, 0.55);
+      g.fillRect(0, 0, 24, 24);
+      g.fillRect(24, 24, 24, 24);
+      g.lineStyle(1, 0x93c5fd, 0.55);
+      g.strokeRect(0.5, 0.5, 47, 47);
+    });
+    this.makeTile('pt_mt_marble_floor', 48, 48, g => {
+      g.fillStyle(0xe2e8f0, 1);
+      g.fillRect(0, 0, 48, 48);
+      g.fillStyle(0xcbd5e1, 0.5);
+      g.fillRect(0, 24, 24, 24);
+      g.fillRect(24, 0, 24, 24);
+      g.lineStyle(1, 0x94a3b8, 0.45);
+      g.strokeRect(0.5, 0.5, 47, 47);
+    });
+    this.makeTile('pt_mt_subway_floor', 48, 48, g => {
+      g.fillStyle(0x334155, 1);
+      g.fillRect(0, 0, 48, 48);
+      g.fillStyle(0x475569, 0.55);
+      g.fillRect(2, 2, 20, 20);
+      g.fillRect(26, 26, 20, 20);
+      g.fillStyle(0xfacc15, 0.25);
+      g.fillRect(0, 44, 48, 2);
+      g.lineStyle(1, 0x1e293b, 0.7);
+      g.strokeRect(0.5, 0.5, 47, 47);
+    });
+    this.makeTile('pt_mt_subway_wall', 48, 48, g => {
+      g.fillStyle(0x0f172a, 1);
+      g.fillRect(0, 0, 48, 48);
+      g.fillStyle(0x1e293b, 1);
+      g.fillRect(2, 2, 44, 44);
+      g.fillStyle(0x38bdf8, 0.35);
+      g.fillRect(2, 20, 44, 5);
+    });
+
+    this.makeRoof('pt_roof_pinnacle', 0x0c4a6e, 0x0284c7, 0x38bdf8);
+    this.makeRoof('pt_roof_pinnacle_edge', 0x082f49, 0x0369a1, 0x0ea5e9);
+    this.makeRoof('pt_roof_vanguard', 0x1e1b4b, 0x4338ca, 0x818cf8);
+    this.makeRoof('pt_roof_vanguard_edge', 0x0f172a, 0x312e81, 0x6366f1);
+    this.makeRoof('pt_roof_skyline', 0x1e293b, 0x334155, 0x64748b);
+    this.makeRoof('pt_roof_skyline_edge', 0x0f172a, 0x1e293b, 0x475569);
+    this.makeRoof('pt_roof_galleria', 0x581c87, 0x7e22ce, 0xc084fc);
+    this.makeRoof('pt_roof_galleria_edge', 0x3b0764, 0x6b21a8, 0xa855f7);
+    this.makeRoof('pt_roof_rail', 0x1e3a8a, 0x2563eb, 0x60a5fa);
+    this.makeRoof('pt_roof_rail_edge', 0x172554, 0x1d4ed8, 0x3b82f6);
+    this.makeRoof('pt_roof_deli', 0x9f1239, 0xe11d48, 0xfda4af);
+    this.makeRoof('pt_roof_deli_edge', 0x881337, 0xbe123c, 0xfb7185);
 
     this.scene.start('PorterGameScene');
   }

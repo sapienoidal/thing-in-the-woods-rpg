@@ -283,45 +283,56 @@ export class TrafficSystem {
       });
     }
 
-    // 2. North-South vehicles along Maple Ave spanning the active vertical corridor
-    const sbCol = this.scenario.southboundLaneCol;
-    const nbCol = this.scenario.northboundLaneCol;
+    // 2. North-South vehicles along the main avenue (supports both 2-lane and 4-lane express avenues!)
+    const sbCols = this.scenario.southboundCols ?? [this.scenario.southboundLaneCol];
+    const nbCols = this.scenario.northboundCols ?? [this.scenario.northboundLaneCol];
+    const aveMult = this.scenario.avenueSpeedMultiplier ?? 1.0;
     const nsMin = this.minGridRow - 2.5;
     const nsMax = this.maxGridRow + 2.5;
     const nsSpan = nsMax - nsMin;
-    const nsCount = Math.max(5, Math.round(nsSpan / 9.8));
+    const isFourLaneAve = sbCols.length + nbCols.length >= 4;
+    const nsCount = Math.max(5, Math.round(nsSpan / (isFourLaneAve ? 7.6 : 9.8)));
     const nsSpacing = nsSpan / nsCount;
 
-    for (let k = 0; k < nsCount; k++) {
-      const r = nsMin + 0.5 + k * nsSpacing;
-      this.spawnVehicle({
-        id: `car_${idx}`,
-        axis: 'ns',
-        dir: 1,
-        laneIndex: sbCol,
-        x: (sbCol + 0.5) * s,
-        y: r * s,
-        baseSpeed: 84,
-        textureKey: colors[idx % colors.length]
-      });
-      idx++;
-    }
+    sbCols.forEach((sbCol, laneIdx) => {
+      const expressBoost = laneIdx > 0 ? 1.16 : 1.0;
+      const phaseShift = laneIdx * 3.2;
+      for (let k = 0; k < nsCount; k++) {
+        const r = nsMin + 0.5 + phaseShift + k * nsSpacing;
+        const wrappedR = nsMin + (((r - nsMin) % nsSpan) + nsSpan) % nsSpan;
+        this.spawnVehicle({
+          id: `car_${idx}`,
+          axis: 'ns',
+          dir: 1,
+          laneIndex: sbCol,
+          x: (sbCol + 0.5) * s,
+          y: wrappedR * s,
+          baseSpeed: Math.round((84 + (idx % 3) * 6) * aveMult * expressBoost),
+          textureKey: colors[idx % colors.length]
+        });
+        idx++;
+      }
+    });
 
-    for (let k = 0; k < nsCount; k++) {
-      const r = nsMin + 5.0 + k * nsSpacing;
-      const wrappedR = nsMin + (((r - nsMin) % nsSpan) + nsSpan) % nsSpan;
-      this.spawnVehicle({
-        id: `car_${idx}`,
-        axis: 'ns',
-        dir: -1,
-        laneIndex: nbCol,
-        x: (nbCol + 0.5) * s,
-        y: wrappedR * s,
-        baseSpeed: 84,
-        textureKey: colors[idx % colors.length]
-      });
-      idx++;
-    }
+    nbCols.forEach((nbCol, laneIdx) => {
+      const expressBoost = nbCols.length > 1 && laneIdx === 0 ? 1.16 : 1.0;
+      const phaseShift = laneIdx * 3.4;
+      for (let k = 0; k < nsCount; k++) {
+        const r = nsMin + 5.0 + phaseShift + k * nsSpacing;
+        const wrappedR = nsMin + (((r - nsMin) % nsSpan) + nsSpan) % nsSpan;
+        this.spawnVehicle({
+          id: `car_${idx}`,
+          axis: 'ns',
+          dir: -1,
+          laneIndex: nbCol,
+          x: (nbCol + 0.5) * s,
+          y: wrappedR * s,
+          baseSpeed: Math.round((84 + (idx % 3) * 6) * aveMult * expressBoost),
+          textureKey: colors[idx % colors.length]
+        });
+        idx++;
+      }
+    });
   }
 
   private spawnVehicle(cfg: {
@@ -536,6 +547,21 @@ export class TrafficSystem {
       const stopLookahead = isFlyer ? 96 : isFast ? 56 : 38;
       const followGap = isFlyer ? 88 : isFast ? 74 : 62;
 
+      const hasCarBlockingAhead = (gapPx: number): boolean => {
+        for (const other of this.vehicles) {
+          if (other === v || other.axis !== v.axis || other.dir !== v.dir || other.laneIndex !== v.laneIndex) {
+            continue;
+          }
+          const delta = v.axis === 'ew' ? (other.x - v.x) * v.dir : (other.y - v.y) * v.dir;
+          if (delta > 0 && delta < gapPx) {
+            return true;
+          }
+        }
+        return false;
+      };
+
+      const isMovingAtCruise = v.currentSpeed >= v.baseSpeed * 0.65;
+
       // 1. Check upcoming red/yellow signal stop line (high-speed flyers blast through yellow and only stop for full RED)
       if (v.axis === 'ew') {
         const inter = this.intersections.find(
@@ -549,10 +575,11 @@ export class TrafficSystem {
           const distToStop = (stopX - v.x) * v.dir;
           const minStopDist = isFlyer ? 24 : 0;
           if (distToStop >= minStopDist && distToStop <= stopLookahead) {
-            if (!isFlyer && runnerChance > 0 && inter.ewColor === 'RED') {
+            if (!isFlyer && runnerChance > 0) {
               if (v.runnerEvaluatedInterId !== inter.id) {
                 v.runnerEvaluatedInterId = inter.id;
-                if (Math.random() < runnerChance) {
+                // Only cars already moving at cruising speed with a clear lane ahead can blow through a yellow/red light
+                if (isMovingAtCruise && !hasCarBlockingAhead(followGap + 36) && Math.random() < runnerChance) {
                   v.isRedLightRunner = true;
                   v.sprite.setTint(0xfca5a5);
                 }
@@ -565,9 +592,10 @@ export class TrafficSystem {
             }
           }
         }
-        // Clear red-light runner status once well past the intersection
-        if (v.isRedLightRunner) {
-          const clearX = v.dir === 1 ? (this.scenario.eastSidewalkCol + 2.5) * s : (this.scenario.westSidewalkCol - 1.5) * s;
+        // Clear runner evaluation once well past the intersection
+        if (v.runnerEvaluatedInterId) {
+          const clearX =
+            v.dir === 1 ? (this.scenario.eastSidewalkCol + 2.5) * s : (this.scenario.westSidewalkCol - 1.5) * s;
           if ((v.dir === 1 && v.x > clearX) || (v.dir === -1 && v.x < clearX)) {
             v.isRedLightRunner = false;
             v.runnerEvaluatedInterId = undefined;
@@ -575,16 +603,17 @@ export class TrafficSystem {
           }
         }
       } else {
-        // NS car on Maple/Mercer Ave: check every active intersection ahead
+        // NS car on main avenue: check every active intersection ahead
         for (const inter of this.intersections) {
           if (!this.isIntersectionActive(inter) || inter.broken || inter.nsColor === 'GREEN') continue;
           const stopY = v.dir === 1 ? (inter.minRow - 1.1) * s : (inter.maxRow + 2.1) * s;
           const distToStop = (stopY - v.y) * v.dir;
           if (distToStop >= 0 && distToStop <= stopLookahead) {
-            if (runnerChance > 0 && inter.nsColor === 'RED') {
+            if (runnerChance > 0) {
               if (v.runnerEvaluatedInterId !== inter.id) {
                 v.runnerEvaluatedInterId = inter.id;
-                if (Math.random() < runnerChance) {
+                // Only cars already moving at cruising speed with a clear lane ahead can blow through a yellow/red light
+                if (isMovingAtCruise && !hasCarBlockingAhead(followGap + 36) && Math.random() < runnerChance) {
                   v.isRedLightRunner = true;
                   v.sprite.setTint(0xfca5a5);
                 }
@@ -597,7 +626,7 @@ export class TrafficSystem {
             break;
           }
         }
-        if (v.isRedLightRunner && v.runnerEvaluatedInterId) {
+        if (v.runnerEvaluatedInterId) {
           const evalInter = this.intersections.find(i => i.id === v.runnerEvaluatedInterId);
           if (evalInter) {
             const clearY = v.dir === 1 ? (evalInter.maxRow + 2.8) * s : (evalInter.minRow - 1.8) * s;
@@ -611,20 +640,16 @@ export class TrafficSystem {
       }
 
       // 2. Check safe following distance behind any vehicle in the same lane
-      if (!mustStop) {
-        for (const other of this.vehicles) {
-          if (other === v || other.axis !== v.axis || other.dir !== v.dir || other.laneIndex !== v.laneIndex) {
-            continue;
-          }
-          const delta = v.axis === 'ew' ? (other.x - v.x) * v.dir : (other.y - v.y) * v.dir;
-          if (delta > 0 && delta < followGap) {
-            mustStop = true;
-            break;
-          }
+      if (!mustStop && hasCarBlockingAhead(followGap)) {
+        mustStop = true;
+        // If blocked by stopped traffic ahead, abort any red-light run so the car never floors it from a dead stop
+        if (v.isRedLightRunner) {
+          v.isRedLightRunner = false;
+          v.sprite.clearTint();
         }
       }
 
-      const targetSpeed = mustStop ? 0 : v.isRedLightRunner ? v.baseSpeed * 1.48 : v.baseSpeed;
+      const targetSpeed = mustStop ? 0 : v.isRedLightRunner ? v.baseSpeed * 1.32 : v.baseSpeed;
       const accelRate = isFlyer ? 14 : isFast ? 10 : 8;
       v.currentSpeed = Phaser.Math.Linear(v.currentSpeed, targetSpeed, Math.min(1, deltaSec * accelRate));
 
@@ -694,8 +719,33 @@ export class TrafficSystem {
       c === 'GREEN' ? 0x22c55e : c === 'YELLOW' ? 0xf59e0b : 0xef4444;
 
     const wCol = this.scenario.westSidewalkCol;
-    const sbCol = this.scenario.southboundLaneCol;
+    const sbCols = this.scenario.southboundCols ?? [this.scenario.southboundLaneCol];
+    const nbCols = this.scenario.northboundCols ?? [this.scenario.northboundLaneCol];
+    const sbCol = sbCols[0];
     const eCol = this.scenario.eastSidewalkCol;
+
+    // Vertical double-yellow median along 4-lane N/S express avenues (Metro Midtown!)
+    if (sbCols.length >= 2 && nbCols.length >= 2) {
+      const medianX = (sbCols[sbCols.length - 1] + 1) * s;
+      this.signalGraphics.lineStyle(2, 0xfacc15, 0.85);
+      const activeInters = this.intersections
+        .filter(i => this.isIntersectionActive(i))
+        .sort((a, b) => a.minRow - b.minRow);
+      let cursorY = this.minGridRow * s;
+      for (const inter of activeInters) {
+        const segEndY = (inter.minRow - 1) * s;
+        if (segEndY > cursorY) {
+          this.signalGraphics.lineBetween(medianX - 2, cursorY, medianX - 2, segEndY);
+          this.signalGraphics.lineBetween(medianX + 2, cursorY, medianX + 2, segEndY);
+        }
+        cursorY = (inter.maxRow + 2) * s;
+      }
+      const bottomY = (this.maxGridRow + 1) * s;
+      if (bottomY > cursorY) {
+        this.signalGraphics.lineBetween(medianX - 2, cursorY, medianX - 2, bottomY);
+        this.signalGraphics.lineBetween(medianX + 2, cursorY, medianX + 2, bottomY);
+      }
+    }
 
     for (const inter of this.intersections) {
       if (!this.isIntersectionActive(inter)) continue;

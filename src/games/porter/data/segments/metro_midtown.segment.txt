@@ -1,0 +1,65 @@
+# ==============================================================================
+# Segment: Porter Chapter 3 — Metro Midtown Downtown (34x46 Orthographic)
+# ==============================================================================
+# High-density corporate skyscraper core with 4-lane expressways & subway access:
+#   Cols 15..18 : Midtown Express Ave (4-lane N/S! Cols 15-16 SB, 17-18 NB)
+#   Rows 14..17 : Central Pkwy (4-lane E/W express boulevard + high-speed flyers)
+#   Rows 30..33 : Exchange Blvd (4-lane E/W express boulevard + high-speed flyers)
+#   Skyscrapers:
+#     - Pinnacle Financial Tower (t1, cols 3..12, rows 3..12, Suites 401-403)
+#     - Vanguard Corporate Tower (v1, cols 21..30, rows 3..12, Suites 501-503)
+#     - Skyline Press Hub        (c1, cols 5..12, rows 20..27)
+#     - Midtown Galleria Atrium  (g1, cols 21..28, rows 20..27)
+#     - Grand Central Terminal   (r1, cols 5..12, rows 36..41)
+#     - Midtown Deli & Espresso  (e1, cols 21..28, rows 36..41)
+#   Subway Stairwell Portals (*pd): (13,13) NW, (20,13) NE, (13,35) SW, (20,35) SE
+# ==============================================================================
+PROJECTION: orthographic
+BIOME: metro-midtown
+
+^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... --- =rd =rd =rd =rd --- ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ...
+... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 --- =rd =rd =rd =rd --- ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1
+^t1 ^t1 #cn ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 #cn =bz =bz =bz =bz #cn ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 #cn ^t1 ^t1
+... ^t1 #cn |t1 |t1 |t1 |t1 |t1 |t1 |t1 |t1 |t1 #t1 --- --- =rd =rd =rd =rd --- --- |v1 |v1 |v1 |v1 |v1 |v1 |v1 |v1 |v1 #v1 #cn ... ^t1
+^t1 ... #cn |t1 _t1 _t1 #w2 _t1 _t1 #w2 _t1 _t1 #t1 --- --- =rd =rd =rd =rd --- --- |v1 _v1 _v1 #w2 _v1 _v1 #w2 _v1 _v1 #v1 #cn ^t1 ...
+... ^t1 #cn |t1 _t1 _t1 #w2 _t1 _t1 #w2 _t1 _t1 #t1 --- --- =rd =rd =rd =rd --- --- |v1 _v1 _v1 #w2 _v1 _v1 #w2 _v1 _v1 #v1 #cn ... ^t1
+^t1 ... #cn |t1 _t1 _t1 #w2 _t1 _t1 #w2 _t1 _t1 #t1 --- --- =rd =rd =rd =rd --- --- |v1 _v1 _v1 #w2 _v1 _v1 #w2 _v1 _v1 #v1 #cn ^t1 ...
+... ^t1 #cn |t1 #w2 _t1 #w2 _t1 _t1 #w2 _t1 #w2 #t1 --- --- =rd =rd =rd =rd --- --- |v1 #w2 _v1 #w2 _v1 _v1 #w2 _v1 #w2 #v1 #cn ... ^t1
+^t1 ... #cn |t1 _t1 _t1 _t1 _t1 _t1 _t1 _t1 _t1 #t1 --- --- =rd =rd =rd =rd --- --- |v1 _v1 _v1 _v1 _v1 _v1 _v1 _v1 _v1 #v1 #cn ^t1 ...
+... ^t1 #cn |t1 _t1 _t1 _t1 _t1 _t1 _t1 _t1 _t1 #t1 --- --- =rd =rd =rd =rd --- --- |v1 _v1 _v1 _v1 _v1 _v1 _v1 _v1 _v1 #v1 #cn ... ^t1
+^t1 ... #cn |t1 _t1 #w2 _t1 _t1 _t1 _t1 #w2 _t1 #t1 --- --- =rd =rd =rd =rd --- --- |v1 _v1 #w2 _v1 _v1 _v1 _v1 #w2 _v1 #v1 #cn ^t1 ...
+... ^t1 #cn |t1 _t1 _t1 _t1 _t1 _t1 _t1 _t1 _t1 #t1 --- --- =rd =rd =rd =rd --- --- |v1 _v1 _v1 _v1 _v1 _v1 _v1 _v1 _v1 #v1 #cn ... ^t1
+^t1 ... #cn #t1 #t1 #t1 #t1 +t1 +t1 #t1 #t1 #t1 #t1 --- --- =rd =rd =rd =rd --- --- #v1 #v1 #v1 #v1 +v1 +v1 #v1 #v1 #v1 #v1 #cn ^t1 ...
+--- --- #cn --- --- --- --- --- --- --- --- --- --- --- --- =ce =ce =ce =ce --- --- --- --- --- --- --- --- --- --- --- --- #cn --- ---
+=rd =rd =bz =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =in =in =in =in =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =rd =rd
+=rd =rd =bz =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =in =in =in =in =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =rd =rd
+=rd =rd =bz =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =in =in =in =in =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =rd =rd
+=rd =rd =bz =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =in =in =in =in =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =rd =rd
+--- --- #cn --- --- --- --- --- --- --- --- --- --- --- --- =ce =ce =ce =ce --- --- --- --- --- --- --- --- --- --- --- --- #cn --- ---
+... ^t1 #cn --- *b1 --- --- --- --- --- *b1 --- --- --- --- =rd =rd =rd =rd --- --- --- --- *b1 --- --- --- --- --- *b1 --- #cn ... ^t1
+^t1 ... #cn --- --- |c1 |c1 |c1 |c1 |c1 |c1 |c1 #c1 --- --- =rd =rd =rd =rd --- --- |g1 |g1 |g1 |g1 |g1 |g1 |g1 #g1 --- --- #cn ^t1 ...
+... ^t1 #cn --- --- |c1 _c1 _c1 _c1 _c1 _c1 _c1 #c1 --- --- =rd =rd =rd =rd --- --- |g1 _g1 _g1 _g1 _g1 _g1 _g1 #g1 --- --- #cn ... ^t1
+^t1 ... #cn --- --- |c1 _c1 _c1 _c1 _c1 _c1 _c1 #c1 --- --- =rd =rd =rd =rd --- --- |g1 _g1 _g1 _g1 _g1 _g1 _g1 #g1 --- --- #cn ^t1 ...
+... ^t1 #cn --- --- |c1 _c1 _c1 _c1 _c1 _c1 _c1 +c1 --- --- =rd =rd =rd =rd --- --- +g1 _g1 _g1 _g1 _g1 _g1 _g1 #g1 --- --- #cn ... ^t1
+^t1 ... #cn --- --- |c1 _c1 _c1 _c1 _c1 _c1 _c1 +c1 --- --- =rd =rd =rd =rd --- --- +g1 _g1 _g1 _g1 _g1 _g1 _g1 #g1 --- --- #cn ^t1 ...
+... ^t1 #cn --- --- |c1 _c1 _c1 _c1 _c1 _c1 _c1 #c1 --- --- =rd =rd =rd =rd --- --- |g1 _g1 _g1 _g1 _g1 _g1 _g1 #g1 --- --- #cn ... ^t1
+^t1 ... #cn --- --- |c1 _c1 _c1 _c1 _c1 _c1 _c1 #c1 --- --- =rd =rd =rd =rd --- --- |g1 _g1 _g1 _g1 _g1 _g1 _g1 #g1 --- --- #cn ^t1 ...
+... ^t1 #cn --- --- #c1 #c1 #c1 #c1 #c1 #c1 #c1 #c1 --- --- =rd =rd =rd =rd --- --- #g1 #g1 #g1 #g1 #g1 #g1 #g1 #g1 --- --- #cn ... ^t1
+^t1 ... #cn --- *fl --- --- --- --- --- *fl --- --- --- --- =rd =rd =rd =rd --- --- --- --- *fl --- --- --- --- --- *fl --- #cn ^t1 ...
+--- --- #cn --- --- --- --- --- --- --- --- --- --- --- --- =ce =ce =ce =ce --- --- --- --- --- --- --- --- --- --- --- --- #cn --- ---
+=rd =rd =bz =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =in =in =in =in =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =rd =rd
+=rd =rd =bz =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =in =in =in =in =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =rd =rd
+=rd =rd =bz =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =in =in =in =in =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =rd =rd
+=rd =rd =bz =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =in =in =in =in =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =rd =rd
+--- --- #cn --- --- --- --- --- --- --- --- --- --- --- --- =ce =ce =ce =ce --- --- --- --- --- --- --- --- --- --- --- --- #cn --- ---
+... ^t1 #cn --- *b1 --- --- --- --- --- --- --- --- --- --- =rd =rd =rd =rd --- --- --- --- --- --- --- --- --- --- *b1 --- #cn ... ^t1
+^t1 ... #cn --- --- |r1 |r1 |r1 +r1 +r1 |r1 |r1 #r1 --- --- =rd =rd =rd =rd --- --- |e1 |e1 |e1 +e1 +e1 |e1 |e1 #e1 --- --- #cn ^t1 ...
+... ^t1 #cn --- --- |r1 _r1 _r1 _r1 _r1 _r1 _r1 #r1 --- --- =rd =rd =rd =rd --- --- |e1 _e1 _e1 _e1 _e1 _e1 _e1 #e1 --- --- #cn ... ^t1
+^t1 ... #cn --- --- |r1 _r1 _r1 _r1 _r1 _r1 _r1 #r1 --- --- =rd =rd =rd =rd --- --- |e1 _e1 _e1 _e1 _e1 _e1 _e1 #e1 --- --- #cn ^t1 ...
+... ^t1 #cn --- --- |r1 _r1 _r1 _r1 _r1 _r1 _r1 #r1 --- --- =rd =rd =rd =rd --- --- |e1 _e1 _e1 _e1 _e1 _e1 _e1 #e1 --- --- #cn ... ^t1
+^t1 ... #cn --- --- |r1 _r1 _r1 _r1 _r1 _r1 _r1 #r1 --- --- =rd =rd =rd =rd --- --- |e1 _e1 _e1 _e1 _e1 _e1 _e1 #e1 --- --- #cn ^t1 ...
+... ^t1 #cn --- --- #r1 #r1 #r1 #r1 #r1 #r1 #r1 #r1 --- --- =rd =rd =rd =rd --- --- #e1 #e1 #e1 #e1 #e1 #e1 #e1 #e1 --- --- #cn ... ^t1
+^t1 ... #cn --- --- --- --- --- --- --- --- --- --- --- --- =rd =rd =rd =rd --- --- --- --- --- --- --- --- --- --- --- --- #cn ^t1 ...
+^t1 ^t1 #cn ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 #cn =bz =bz =bz =bz #cn ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 #cn ^t1 ^t1
+^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... --- =rd =rd =rd =rd --- ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ...
+... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 --- =rd =rd =rd =rd --- ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1

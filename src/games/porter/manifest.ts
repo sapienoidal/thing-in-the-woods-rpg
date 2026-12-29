@@ -517,7 +517,10 @@ export const porterGame: GameDefinition = {
 
       for (const job of PORTER_JOBS) {
         const isCh2 = job.chapter === 'chapter2';
+        const isCh3 = job.chapter === 'chapter3';
         if (isCh2 && !career.chapter1Complete) continue;
+        if (isCh3 && !career.chapter2Complete) continue;
+        const chPrefix = isCh3 ? '[Ch. 3] ' : isCh2 ? '[Ch. 2] ' : '';
         const isUnlocked = career.unlockedJobs.includes(job.id);
         const isCurrent = job.id === activeJob.id && latestTelemetry?.phase !== 'free_roam';
         const rec = career.recordsByJob[job.id] ?? null;
@@ -536,8 +539,8 @@ export const porterGame: GameDefinition = {
         titleEl.textContent = !isUnlocked
           ? '🔒 Undiscovered Route'
           : hasCompletedBefore
-          ? `${isCh2 ? '[Ch. 2] ' : ''}${job.title}`
-          : `💡 ${isCh2 ? '[Ch. 2] ' : ''}Lead at ${originLoc.buildingName}`;
+          ? `${chPrefix}${job.title}`
+          : `💡 ${chPrefix}Lead at ${originLoc.buildingName}`;
         const subEl = document.createElement('div');
         subEl.className = 'pt-job-item-sub';
         subEl.textContent = !isUnlocked
@@ -711,8 +714,12 @@ export const porterGame: GameDefinition = {
           bankPillEl.classList.toggle('negative', t.bankBalance < 0);
         }
         const isCh2 = t.activeChapter === 'chapter2';
+        const isCh3 = t.activeChapter === 'chapter3';
         if (zonesPillEl) {
-          if (isCh2) {
+          if (isCh3) {
+            zonesPillEl.textContent =
+              t.currentRealmId === 'midtown-subway-realm' ? 'Ch. 3 · Subway Concourse' : 'Ch. 3 · Metro Midtown';
+          } else if (isCh2) {
             zonesPillEl.textContent =
               t.currentRealmId === 'toby-floor3-realm'
                 ? "Ch. 2 · Toby's Apt (3F)"
@@ -725,14 +732,20 @@ export const porterGame: GameDefinition = {
         }
         if (jobSubtitleEl) {
           if (isFreeRoam) {
-            if (isCh2) {
+            if (isCh3) {
+              jobSubtitleEl.textContent = t.trackedLeadLabel
+                ? `Metro Midtown — Navigate to ${t.trackedLeadLabel}`
+                : t.currentRealmId === 'midtown-subway-realm'
+                ? 'Midtown Subway Concourse — Traffic-free underground shortcuts to NW/NE/SW/SE towers'
+                : 'Metro Midtown Downtown — Big skyscrapers, 4-lane expressways & Subway Concourse shortcuts';
+            } else if (isCh2) {
               jobSubtitleEl.textContent = t.trackedLeadLabel
                 ? `Port Mercer — Navigate to ${t.trackedLeadLabel}`
                 : t.currentRealmId === 'toby-floor3-realm'
                 ? "Toby's 3rd-Floor Apartment — Feed Spike & Pretzel with Exotic Critter Chow from Sal's"
                 : t.currentRealmId === 'toby-floor2-realm'
                 ? "Toby's Walk-Up (2nd Floor) — Climb to 3F or head back down to Dock St"
-                : "Port Mercer Harbor District — Feed Toby's 3F pets (NW Dock St) or run hustles from Sal's";
+                : `Port Mercer Harbor District — Feed Toby's 3F pets & save for the $${t.railPassGoal} Metro Rail Pass`;
             } else {
               jobSubtitleEl.textContent = t.trackedLeadLabel
                 ? `Free Roam — Navigate to ${t.trackedLeadLabel} to hear job details`
@@ -743,26 +756,44 @@ export const porterGame: GameDefinition = {
           }
         }
 
-        // Bus Ticket Travel Buttons (Header, Mobile Drawer, and Sidebar Goal Card)
+        // Express Pass Travel Buttons (Cycles freely across all unlocked chapters!)
         const showBusTravel = t.chapter1Complete;
-        const travelLabelShort = isCh2 ? '🚌 Return to Maple Ave' : '🚌 Go to Port Mercer';
-        const travelLabelFull = isCh2
-          ? '🚌 Use Bus Ticket → Return to Maple Ave (Ch. 1)'
-          : '🚌 Use Bus Ticket → Travel to Port Mercer (Ch. 2)';
+        const nextDestLabelShort =
+          t.activeChapter === 'chapter1'
+            ? '🚌 Go to Port Mercer'
+            : t.activeChapter === 'chapter2'
+            ? t.chapter2Complete
+              ? '🚇 Go to Metro Midtown'
+              : '🚌 Return to Maple Ave'
+            : '🚌 Return to Maple Ave';
+        const nextDestLabelFull =
+          t.activeChapter === 'chapter1'
+            ? '🚌 Use Pass → Travel to Port Mercer (Ch. 2)'
+            : t.activeChapter === 'chapter2'
+            ? t.chapter2Complete
+              ? '🚇 Use Rail Pass → Metro Midtown (Ch. 3)'
+              : '🚌 Use Pass → Return to Maple Ave (Ch. 1)'
+            : '🚌 Use Pass → Return to Maple Ave (Ch. 1)';
         if (busTravelBtn) {
           busTravelBtn.style.display = showBusTravel ? 'inline-flex' : 'none';
-          busTravelBtn.textContent = travelLabelShort;
+          busTravelBtn.textContent = nextDestLabelShort;
         }
         if (mobBusTravelBtn) {
           mobBusTravelBtn.style.display = showBusTravel ? 'block' : 'none';
-          mobBusTravelBtn.textContent = travelLabelFull;
+          mobBusTravelBtn.textContent = nextDestLabelFull;
         }
         if (goalTravelBtn) {
           goalTravelBtn.style.display = showBusTravel ? 'block' : 'none';
-          goalTravelBtn.textContent = travelLabelFull;
+          goalTravelBtn.textContent = nextDestLabelFull;
         }
         if (goalTitleEl) {
-          goalTitleEl.textContent = isCh2 ? '🚌 Port Mercer Express' : '🚌 Bus Ticket (Ch. 1)';
+          goalTitleEl.textContent = t.chapter2Complete
+            ? '🚇 All-District Rail & Bus Pass'
+            : isCh2
+            ? '🚇 Metro Rail Pass (Ch. 2)'
+            : t.chapter1Complete
+            ? '🚌 Port Mercer Express'
+            : '🚌 Bus Ticket (Ch. 1)';
         }
 
         // Toby's Exotic Pets HUD meter (shown while in Chapter 2)
@@ -771,7 +802,7 @@ export const porterGame: GameDefinition = {
         }
         if (isCh2 && petsValEl && petsBarEl) {
           const hungry = t.petHunger < 45;
-          petsValEl.textContent = `${t.petHunger}% fed · Chow: ${t.petFoodPacks}`;
+          petsValEl.textContent = `${t.petHunger}% · Fed ${t.petsFedCount}/${t.minPetFeedings} · Chow: ${t.petFoodPacks}`;
           petsValEl.classList.toggle('hungry', hungry);
           petsBarEl.style.width = `${t.petHunger}%`;
           petsBarEl.classList.toggle('hungry', hungry);
@@ -808,7 +839,31 @@ export const porterGame: GameDefinition = {
         }
 
         if (goalBar && goalVal) {
-          if (t.chapter1Complete) {
+          if (t.chapter2Complete) {
+            goalBar.style.width = '100%';
+            goalBar.classList.add('ready');
+            goalVal.textContent = 'All 3 Districts ✓';
+            goalVal.classList.add('ready');
+          } else if (isCh2) {
+            const fedOk = t.petsFedCount >= t.minPetFeedings;
+            const cashOk = t.bankBalance >= t.railPassGoal;
+            const ready = fedOk && cashOk;
+            const pct = Math.max(
+              0,
+              Math.min(
+                100,
+                (Math.min(1, t.bankBalance / t.railPassGoal) * 0.7 +
+                  Math.min(1, t.petsFedCount / t.minPetFeedings) * 0.3) *
+                  100
+              )
+            );
+            goalBar.style.width = `${pct}%`;
+            goalBar.classList.toggle('ready', ready);
+            goalVal.textContent = ready
+              ? 'Ready at Terminal!'
+              : `${formatMoney(Math.max(0, t.bankBalance))} / $${t.railPassGoal} · Fed ${t.petsFedCount}/${t.minPetFeedings}`;
+            goalVal.classList.toggle('ready', ready);
+          } else if (t.chapter1Complete) {
             goalBar.style.width = '100%';
             goalBar.classList.add('ready');
             goalVal.textContent = 'Unlimited Pass ✓';
@@ -916,13 +971,18 @@ export const porterGame: GameDefinition = {
             mobObjectiveEl.textContent = '🚌 Buy Ticket at Bus Depot!';
           } else if (t.trackedLeadLabel) {
             mobObjectiveEl.textContent = `→ ${t.trackedLeadLabel}`;
+          } else if (isCh3) {
+            mobObjectiveEl.textContent =
+              t.currentRealmId === 'midtown-subway-realm' ? '🚇 Subway Concourse' : '🚇 Metro Midtown';
           } else if (isCh2) {
             mobObjectiveEl.textContent =
               t.currentRealmId === 'toby-floor3-realm'
                 ? "🦎 Toby's Apt (3F)"
                 : t.currentRealmId === 'toby-floor2-realm'
                 ? "Toby's Walk-Up (2F)"
-                : `Port Mercer · 🦎 ${t.petHunger}%`;
+                : !t.chapter2Complete && t.petsFedCount >= t.minPetFeedings && t.bankBalance >= t.railPassGoal
+                ? '🚇 Buy Rail Pass at Terminal!'
+                : `Port Mercer · 🦎 ${t.petsFedCount}/${t.minPetFeedings}`;
           } else if (!t.chapter1Complete) {
             mobObjectiveEl.textContent = `Goal: $${t.busTicketGoal} Bus Ticket`;
           } else {
@@ -964,15 +1024,15 @@ export const porterGame: GameDefinition = {
 
         if (isActiveRun) {
           const destLoc = PORTER_LOCATIONS[t.activeJob.destinationLocationId];
-          // Once inside Metro Commerce Tower, hide the compass so suite navigation relies on the plaques
+          // Once inside a multi-suite office tower, hide the compass so suite navigation relies on the plaques
           const r = destLoc.buildingRect;
-          const insideMetroTower =
-            destLoc.buildingGroup === 'metro_tower' &&
+          const insideSuiteTower =
+            Boolean(destLoc.buildingGroup) &&
             t.playerGrid.x >= r.minX &&
             t.playerGrid.x <= r.maxX &&
             t.playerGrid.y >= r.minY &&
             t.playerGrid.y <= r.maxY;
-          if (!insideMetroTower) {
+          if (!insideSuiteTower) {
             compassTarget = { x: dyn.dropoffPos.x + 0.5, y: dyn.dropoffPos.y + 0.5 };
             compassTone = 'delivery';
           }
@@ -1507,7 +1567,16 @@ export const porterGame: GameDefinition = {
     });
 
     const handleBusTicketTravel = () => {
-      const targetChapter = latestTelemetry?.activeChapter === 'chapter2' ? 'chapter1' : 'chapter2';
+      const cur = latestTelemetry?.activeChapter ?? 'chapter1';
+      const hasCh3 = Boolean(latestTelemetry?.chapter2Complete);
+      const targetChapter =
+        cur === 'chapter1'
+          ? 'chapter2'
+          : cur === 'chapter2'
+          ? hasCh3
+            ? 'chapter3'
+            : 'chapter1'
+          : 'chapter1';
       closeDrawer(true, false);
       closeJobBoard();
       gameScene.travelToChapter(targetChapter);

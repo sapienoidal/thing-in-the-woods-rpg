@@ -306,6 +306,144 @@ export function createPorterBiomes(): BiomeRegistry {
     }
   });
 
+  // Chapter 3: Metro Midtown Downtown (Big Glass Skyscrapers & 4-Lane Expressways)
+  registry.register({
+    id: 'metro-midtown',
+    name: 'Metro Midtown Downtown',
+    tileVisuals: {
+      '...': { frame: 'pt_lawn', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '---': { frame: 'pt_mt_plaza', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '-cr': { frame: 'pt_pm_sidewalk_cracked', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '=rd': { frame: 'pt_mt_asphalt', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '=in': { frame: 'pt_intersection', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '=cw': { frame: 'pt_crosswalk_ns', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '=ce': { frame: 'pt_crosswalk_ew', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '=bz': { frame: 'pt_zone_asphalt', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '^1':  { frame: 'pt_tree', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '^t1': { frame: 'pt_tree', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*b1': { frame: 'pt_bench', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*fl': { frame: 'pt_flowers', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '#cn': { frame: 'pt_cone', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '#w2': { frame: 'pt_mt_glass_wall', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*c1': {
+        frame: SHARED_CHEST_2D_CLOSED,
+        origin: { x: 0.5, y: 0.5 },
+        targetWidth: 48,
+        states: {
+          closed: SHARED_CHEST_2D_CLOSED,
+          open: SHARED_CHEST_2D_OPEN
+        }
+      },
+      '*p1': { frame: SHARED_PORTAL_2D, origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*pu': { frame: SHARED_STAIRS_UP_2D, origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*pd': { frame: SHARED_STAIRS_DOWN_2D, origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      'XXX': { frame: 'pt_tree', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 }
+    },
+    buildingVisuals: {
+      t1: {
+        family: 't1',
+        renderMode: 'modular',
+        floorFrame: 'pt_mt_lobby_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_slate_wall',
+        roofFrame: 'pt_roof_pinnacle',
+        facadeFrame: 'pt_roof_pinnacle_edge',
+        doorFrame: 'pt_glass_door'
+      },
+      v1: {
+        family: 'v1',
+        renderMode: 'modular',
+        floorFrame: 'pt_mt_marble_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_slate_wall',
+        roofFrame: 'pt_roof_vanguard',
+        facadeFrame: 'pt_roof_vanguard_edge',
+        doorFrame: 'pt_glass_door'
+      },
+      c1: {
+        family: 'c1',
+        renderMode: 'modular',
+        floorFrame: 'pt_mt_marble_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_slate_wall',
+        roofFrame: 'pt_roof_skyline',
+        facadeFrame: 'pt_roof_skyline_edge',
+        doorFrame: 'pt_glass_door'
+      },
+      g1: {
+        family: 'g1',
+        renderMode: 'modular',
+        floorFrame: 'pt_mt_lobby_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_slate_wall',
+        roofFrame: 'pt_roof_galleria',
+        facadeFrame: 'pt_roof_galleria_edge',
+        doorFrame: 'pt_glass_door'
+      },
+      r1: {
+        family: 'r1',
+        renderMode: 'modular',
+        floorFrame: 'pt_depot_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_slate_wall',
+        roofFrame: 'pt_roof_rail',
+        facadeFrame: 'pt_roof_rail_edge',
+        doorFrame: 'pt_glass_door'
+      },
+      e1: {
+        family: 'e1',
+        renderMode: 'modular',
+        floorFrame: 'pt_diner_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_brick_wall',
+        roofFrame: 'pt_roof_deli',
+        facadeFrame: 'pt_roof_deli_edge',
+        doorFrame: 'pt_glass_door'
+      }
+    },
+    proceduralFill: {
+      passableGround: [{ frame: 'pt_lawn', weight: 1.0 }],
+      barriers: [{ frame: 'pt_tree', weight: 0.7 }]
+    },
+    backdropOptions: {
+      nearBarrierDensity: 0.4,
+      farBarrierDensity: 0.7
+    }
+  });
+
+  // Chapter 3 Underground Subway Concourse
+  registry.register({
+    id: 'midtown-subway',
+    name: 'Midtown Subway Concourse',
+    impassableBackdrop: true,
+    tileVisuals: {
+      '...': { frame: 'pt_mt_subway_floor', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '#w2': { frame: 'pt_mt_subway_wall', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*c1': {
+        frame: SHARED_CHEST_2D_CLOSED,
+        origin: { x: 0.5, y: 0.5 },
+        targetWidth: 48,
+        states: {
+          closed: SHARED_CHEST_2D_CLOSED,
+          open: SHARED_CHEST_2D_OPEN
+        }
+      },
+      '*p1': { frame: SHARED_PORTAL_2D, origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*pu': { frame: SHARED_STAIRS_UP_2D, origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*pd': { frame: SHARED_STAIRS_DOWN_2D, origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      'XXX': { frame: 'pt_mt_subway_wall', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 }
+    },
+    buildingVisuals: {},
+    proceduralFill: {
+      passableGround: [{ frame: 'pt_mt_subway_wall', weight: 1.0 }],
+      barriers: [{ frame: 'pt_mt_subway_wall', weight: 1.0 }]
+    },
+    backdropOptions: {
+      nearBarrierDensity: 0.85,
+      farBarrierDensity: 1.0
+    }
+  });
+
   registry.setFallbackBiome('maple-avenue');
   return registry;
 }

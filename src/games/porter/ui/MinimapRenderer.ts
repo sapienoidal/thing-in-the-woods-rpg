@@ -81,7 +81,8 @@ export class PorterMinimapRenderer {
     const realmId = terrain.currentRealmId;
     const isMaple = realmId === 'maple-avenue-realm';
     const isPortMercer = realmId === 'port-mercer-realm';
-    const isStreetRealm = isMaple || isPortMercer;
+    const isMidtown = realmId === 'metro-midtown-realm';
+    const isStreetRealm = isMaple || isPortMercer || isMidtown;
 
     let viewMinX: number;
     let viewMaxX: number;
@@ -98,6 +99,11 @@ export class PorterMinimapRenderer {
       viewMaxX = 32;
       viewMinY = 2;
       viewMaxY = 33;
+    } else if (isMidtown) {
+      viewMinX = 2;
+      viewMaxX = 31;
+      viewMinY = 2;
+      viewMaxY = 43;
     } else {
       viewMinX = terrain.bounds.minX;
       viewMaxX = terrain.bounds.maxX;
@@ -154,10 +160,12 @@ export class PorterMinimapRenderer {
 
     // 2. Subtle sun vs shade sidewalk strips along main avenue (outdoor street realms only)
     if (isStreetRealm) {
+      const shadeCol = isMidtown ? 14 : 11;
+      const sunCol = isMidtown ? 19 : 14;
       ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
-      ctx.fillRect(toPxX(11), toPxY(viewMinY), scale, rows * scale);
+      ctx.fillRect(toPxX(shadeCol), toPxY(viewMinY), scale, rows * scale);
       ctx.fillStyle = 'rgba(251, 191, 36, 0.18)';
-      ctx.fillRect(toPxX(14), toPxY(viewMinY), scale, rows * scale);
+      ctx.fillRect(toPxX(sunCol), toPxY(viewMinY), scale, rows * scale);
     }
 
     // 2b. Port Mercer East Factory Smog Belt haze & West Junkyard tint on minimap
@@ -166,6 +174,18 @@ export class PorterMinimapRenderer {
       ctx.fillRect(toPxX(22), toPxY(4), 10 * scale, 27 * scale);
       ctx.fillStyle = 'rgba(234, 88, 12, 0.08)';
       ctx.fillRect(toPxX(-6), toPxY(4), 10 * scale, 27 * scale);
+    }
+
+    // 2c. Metro Midtown Subway Concourse corner entrances
+    if (isMidtown) {
+      for (const [sx, sy] of [
+        [13, 13],
+        [20, 13],
+        [13, 35],
+        [20, 35]
+      ]) {
+        this.drawPin(ctx, toPxX(sx + 0.5), toPxY(sy + 0.5), '#eab308', 'M');
+      }
     }
 
     // 3. Highlight newly unlocking expansion zones when previewing a job
