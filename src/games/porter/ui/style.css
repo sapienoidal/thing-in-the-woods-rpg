@@ -255,6 +255,84 @@
   color: #fef3c7;
 }
 
+.pt-tab-map-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
+/* Destination Compass Overlay (Desktop Map Tab + Mobile Map FAB) */
+.pt-tab-compass {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  display: none;
+  --compass-color: #38bdf8;
+}
+
+.pt-tab-compass.active {
+  display: inline-block;
+}
+
+.pt-compass-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  --compass-color: #38bdf8;
+}
+
+.pt-compass-overlay.active {
+  opacity: 1;
+}
+
+.pt-compass-overlay.lead,
+.pt-tab-compass.lead {
+  --compass-color: #34d399;
+}
+
+.pt-compass-overlay.pickup,
+.pt-tab-compass.pickup {
+  --compass-color: #fbbf24;
+}
+
+.pt-compass-ring {
+  fill: rgba(2, 6, 23, 0.22);
+  stroke: var(--compass-color);
+  stroke-width: 1.5;
+  stroke-opacity: 0.58;
+}
+
+.pt-compass-needle {
+  transform-box: view-box;
+  transform-origin: center;
+  transition: transform 0.14s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pt-compass-needle {
+    transition: none;
+  }
+}
+
+.pt-compass-arrow {
+  fill: var(--compass-color);
+  stroke: #020617;
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 3px var(--compass-color));
+}
+
+.pt-compass-pivot {
+  fill: #f8fafc;
+  stroke: #020617;
+  stroke-width: 1;
+}
+
 .pt-tab-panel {
   min-height: 0;
 }
@@ -1451,6 +1529,7 @@
   }
 
   .pt-mob-fab {
+    position: relative;
     width: 44px;
     height: 44px;
     border-radius: 12px;
@@ -1466,6 +1545,27 @@
     backdrop-filter: blur(8px);
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
     transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+
+  .pt-mob-map-glyph {
+    transition: opacity 0.18s ease, transform 0.18s ease;
+  }
+
+  .pt-mob-fab-map.has-compass .pt-mob-map-glyph {
+    opacity: 0.36;
+    transform: scale(0.88);
+  }
+
+  .pt-mob-fab-map.has-compass {
+    border-color: rgba(56, 189, 248, 0.72);
+  }
+
+  .pt-mob-fab-map.has-compass.lead {
+    border-color: rgba(52, 211, 153, 0.72);
+  }
+
+  .pt-mob-fab-map.has-compass.pickup {
+    border-color: rgba(251, 191, 36, 0.72);
   }
 
   .pt-mob-fab:active {

@@ -53,12 +53,19 @@ export function getPorterTemplate(): string {
             <button
               type="button"
               id="pt-mob-map-btn"
-              class="pt-mob-fab"
+              class="pt-mob-fab pt-mob-fab-map"
               aria-label="Open neighborhood map and pause game"
               aria-expanded="false"
               aria-controls="pt-sidebar-drawer"
             >
-              <span aria-hidden="true">🗺️</span>
+              <span class="pt-mob-map-glyph" aria-hidden="true">🗺️</span>
+              <svg id="pt-mob-compass" class="pt-compass-overlay" viewBox="0 0 44 44" aria-hidden="true">
+                <circle class="pt-compass-ring" cx="22" cy="22" r="18" />
+                <g id="pt-mob-compass-needle" class="pt-compass-needle">
+                  <path class="pt-compass-arrow" d="M22 6 L28.5 22 L22 18.5 L15.5 22 Z" />
+                  <circle class="pt-compass-pivot" cx="22" cy="22" r="2.4" />
+                </g>
+              </svg>
             </button>
             <button
               type="button"
@@ -159,8 +166,14 @@ export function getPorterTemplate(): string {
             <button type="button" id="pt-top-status-tab" class="pt-tab-btn active" data-pt-top-tab="status" role="tab" aria-selected="true">
               📦 Active Delivery
             </button>
-            <button type="button" id="pt-top-map-tab" class="pt-tab-btn" data-pt-top-tab="map" role="tab" aria-selected="false">
-              🗺️ Map
+            <button type="button" id="pt-top-map-tab" class="pt-tab-btn pt-tab-map-btn" data-pt-top-tab="map" role="tab" aria-selected="false">
+              <span>🗺️ Map</span>
+              <svg id="pt-tab-compass" class="pt-tab-compass" viewBox="0 0 20 20" aria-hidden="true">
+                <circle class="pt-compass-ring" cx="10" cy="10" r="8.2" />
+                <g id="pt-tab-compass-needle" class="pt-compass-needle">
+                  <path class="pt-compass-arrow" d="M10 2.5 L13.8 11.2 L10 9.4 L6.2 11.2 Z" />
+                </g>
+              </svg>
             </button>
           </div>
 

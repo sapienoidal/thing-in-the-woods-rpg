@@ -196,6 +196,10 @@ export const porterGame: GameDefinition = {
     const drawerCloseBtn = rootEl.querySelector('#pt-drawer-close') as HTMLButtonElement | null;
     const drawerBankEl = rootEl.querySelector('#pt-drawer-bank') as HTMLElement | null;
     const mobMapBtn = rootEl.querySelector('#pt-mob-map-btn') as HTMLButtonElement | null;
+    const mobCompassEl = rootEl.querySelector('#pt-mob-compass') as SVGSVGElement | null;
+    const mobCompassNeedle = rootEl.querySelector('#pt-mob-compass-needle') as SVGGElement | null;
+    const tabCompassEl = rootEl.querySelector('#pt-tab-compass') as SVGSVGElement | null;
+    const tabCompassNeedle = rootEl.querySelector('#pt-tab-compass-needle') as SVGGElement | null;
     const mobDrawerBtn = rootEl.querySelector('#pt-mob-drawer-btn') as HTMLButtonElement | null;
     const mobOpenJobsBtn = rootEl.querySelector('#pt-mob-open-jobs') as HTMLButtonElement | null;
     const mobRestartBtn = rootEl.querySelector('#pt-mob-restart') as HTMLButtonElement | null;
@@ -218,6 +222,7 @@ export const porterGame: GameDefinition = {
     let isClosingDrawer = false;
     let isJobBoardOpen = false;
     let lastDrawerOpener: HTMLButtonElement | null = null;
+    let smoothCompassDeg: number | null = null;
     const mobileMedia = window.matchMedia('(max-width: 960px)');
 
     const formatTime = (sec: number) => {
@@ -245,6 +250,7 @@ export const porterGame: GameDefinition = {
       if (panelStatus) panelStatus.style.display = tab === 'status' ? 'block' : 'none';
       if (panelMap) panelMap.style.display = tab === 'map' ? 'flex' : 'none';
       if (tab === 'map') {
+        tabCompassEl?.classList.remove('active');
         minimap?.render();
       }
     };
@@ -848,6 +854,77 @@ export const porterGame: GameDefinition = {
         }
         if (mobCondBar) {
           mobCondBar.style.width = `${t.packageCondition}%`;
+        }
+
+        // Destination Compass overlaid on the Map icon while navigating with the map closed
+        const dyn = t.minimapDynamic;
+        let compassTarget: { x: number; y: number } | null = null;
+        let compassTone: 'delivery' | 'lead' | 'pickup' = 'delivery';
+
+        if (isActiveRun) {
+          const destLoc = PORTER_LOCATIONS[t.activeJob.destinationLocationId];
+          // Once inside Metro Commerce Tower, hide the compass so suite navigation relies on the plaques
+          const r = destLoc.buildingRect;
+          const insideMetroTower =
+            destLoc.buildingGroup === 'metro_tower' &&
+            t.playerGrid.x >= r.minX &&
+            t.playerGrid.x <= r.maxX &&
+            t.playerGrid.y >= r.minY &&
+            t.playerGrid.y <= r.maxY;
+          if (!insideMetroTower) {
+            compassTarget = { x: dyn.dropoffPos.x + 0.5, y: dyn.dropoffPos.y + 0.5 };
+            compassTone = 'delivery';
+          }
+        } else if (t.phase === 'free_roam' && dyn.trackedLeadPos) {
+          compassTarget = { x: dyn.trackedLeadPos.x + 0.5, y: dyn.trackedLeadPos.y + 0.5 };
+          compassTone = 'lead';
+        } else if (t.phase === 'awaiting_pickup') {
+          const pdx = dyn.pickupPos.x + 0.5 - dyn.playerGrid.x;
+          const pdy = dyn.pickupPos.y + 0.5 - dyn.playerGrid.y;
+          if (Math.hypot(pdx, pdy) > 2.5) {
+            compassTarget = { x: dyn.pickupPos.x + 0.5, y: dyn.pickupPos.y + 0.5 };
+            compassTone = 'pickup';
+          }
+        }
+
+        let showCompass = false;
+        if (compassTarget) {
+          const dx = compassTarget.x - dyn.playerGrid.x;
+          const dy = compassTarget.y - dyn.playerGrid.y;
+          if (Math.hypot(dx, dy) > 1.6) {
+            showCompass = true;
+            const rawDeg = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+            if (smoothCompassDeg === null) {
+              smoothCompassDeg = rawDeg;
+            } else {
+              const delta = ((((rawDeg - smoothCompassDeg) % 360) + 540) % 360) - 180;
+              smoothCompassDeg += delta;
+            }
+            const rot = `rotate(${smoothCompassDeg.toFixed(1)}deg)`;
+            if (mobCompassNeedle) mobCompassNeedle.style.transform = rot;
+            if (tabCompassNeedle) tabCompassNeedle.style.transform = rot;
+          }
+        }
+        if (!showCompass) {
+          smoothCompassDeg = null;
+        }
+
+        const showMobCompass = showCompass && !isDrawerOpen;
+        const showTabCompass = showCompass && userTopTab !== 'map';
+        if (mobMapBtn) {
+          mobMapBtn.classList.toggle('has-compass', showMobCompass);
+          mobMapBtn.classList.toggle('lead', showMobCompass && compassTone === 'lead');
+          mobMapBtn.classList.toggle('pickup', showMobCompass && compassTone === 'pickup');
+        }
+        if (mobCompassEl) {
+          mobCompassEl.classList.toggle('active', showMobCompass);
+          mobCompassEl.classList.toggle('lead', compassTone === 'lead');
+          mobCompassEl.classList.toggle('pickup', compassTone === 'pickup');
+        }
+        if (tabCompassEl) {
+          tabCompassEl.classList.toggle('active', showTabCompass);
+          tabCompassEl.classList.toggle('lead', compassTone === 'lead');
+          tabCompassEl.classList.toggle('pickup', compassTone === 'pickup');
         }
       },
       onLog: appendLog,
