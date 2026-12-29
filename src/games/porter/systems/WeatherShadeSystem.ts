@@ -14,6 +14,7 @@ export class WeatherShadeSystem {
   private minRow: number = 0;
   private maxRow: number;
   private weather: WeatherMode;
+  private enabled: boolean = true;
   private overlayGraphics: Phaser.GameObjects.Graphics;
 
   constructor(
@@ -27,6 +28,16 @@ export class WeatherShadeSystem {
     this.maxRow = mapRows - 1;
     this.weather = scenario.defaultWeather;
     this.overlayGraphics = scene.add.graphics().setDepth(950);
+    this.renderOverlay();
+  }
+
+  public setScenario(scenario: PorterScenarioConfig) {
+    this.scenario = scenario;
+    this.renderOverlay();
+  }
+
+  public setEnabled(enabled: boolean) {
+    this.enabled = enabled;
     this.renderOverlay();
   }
 
@@ -80,49 +91,61 @@ export class WeatherShadeSystem {
    * - Moving ALWAYS drains stamina (base -6.5/s); penalty zones accelerate drain significantly.
    * - Standing still replenishes stamina; penalty zones sharply slow recovery.
    */
-  public getStaminaRatePerSec(zone: ExposureZone, isMoving: boolean): number {
+  public getStaminaRatePerSec(
+    zone: ExposureZone,
+    isMoving: boolean,
+    isCrackedSidewalk: boolean = false,
+    smogIntensity: number = 0
+  ): number {
+    // Toxic factory vapor clouds drain stamina heavily even when standing still!
+    const smogPenalty = smogIntensity > 0.12 ? -(isMoving ? 10.5 : 13.5) * smogIntensity : 0;
+
     if (isMoving) {
       if (zone === 'indoors') return -5.0; // Carrying parcel indoors still costs movement effort
 
+      // Cracked/broken Port Mercer sidewalks cost extra footing stamina!
+      const roughPenalty = isCrackedSidewalk ? -4.5 : 0;
+
       if (this.weather === 'hot') {
-        if (zone === 'sunny') return -15.5; // Direct sun: heavy drain penalty
-        if (zone === 'road') return -12.5;  // Exposed hot asphalt
-        return -6.5;                        // Shaded sidewalk: base movement drain
+        if (zone === 'sunny') return -15.5 + roughPenalty + smogPenalty;
+        if (zone === 'road') return -12.5 + smogPenalty;
+        return -6.5 + roughPenalty + smogPenalty;
       }
 
       if (this.weather === 'cold') {
-        if (zone === 'shaded') return -15.5; // Freezing shade: heavy drain penalty
-        if (zone === 'road') return -12.0;   // Exposed wind corridor
-        return -6.5;                         // Sunlit sidewalk: base movement drain
+        if (zone === 'shaded') return -15.5 + roughPenalty + smogPenalty;
+        if (zone === 'road') return -12.0 + smogPenalty;
+        return -6.5 + roughPenalty + smogPenalty;
       }
 
       // Mild day
-      if (zone === 'road') return -9.5;
-      return -6.5;
+      if (zone === 'road') return -9.5 + smogPenalty;
+      return -6.5 + roughPenalty + smogPenalty;
     }
 
-    // Standing still: replenish stamina (slowed sharply in penalty zones)
+    // Standing still: replenish stamina (slowed sharply in penalty zones, reversed inside heavy smog!)
     if (zone === 'indoors') return 14.0;
 
     if (this.weather === 'hot') {
-      if (zone === 'sunny') return 2.5;  // Slow recovery standing in baking sun
-      if (zone === 'road') return 1.5;   // Minimal recovery on hot asphalt
-      return 10.5;                       // Brisk recovery resting in the shade
+      if (zone === 'sunny') return 2.5 + smogPenalty;
+      if (zone === 'road') return 1.5 + smogPenalty;
+      return 10.5 + smogPenalty;
     }
 
     if (this.weather === 'cold') {
-      if (zone === 'shaded') return 2.5; // Slow recovery shivering in cold shade
-      if (zone === 'road') return 1.5;
-      return 10.5;                       // Brisk recovery warming up in the sun
+      if (zone === 'shaded') return 2.5 + smogPenalty;
+      if (zone === 'road') return 1.5 + smogPenalty;
+      return 10.5 + smogPenalty;
     }
 
     // Mild day
-    if (zone === 'road') return 3.0;
-    return 10.5;
+    if (zone === 'road') return 3.0 + smogPenalty;
+    return 10.5 + smogPenalty;
   }
 
   private renderOverlay() {
     this.overlayGraphics.clear();
+    if (!this.enabled) return;
     const s = this.tileSize;
     const topY = this.minRow * s;
     const totalH = (this.maxRow - this.minRow + 1) * s;

@@ -12,6 +12,7 @@ export function getPorterTemplate(): string {
         <span id="pt-job-subtitle" class="pt-subtitle">Maple Avenue Morning — Maple Dispatch → Shady Pines Studio</span>
       </div>
       <div class="pt-controls">
+        <button type="button" id="pt-bus-travel-btn" class="pt-btn pt-btn-bus" style="display: none;">🚌 Go to Port Mercer</button>
         <button type="button" id="pt-open-jobs" class="pt-btn pt-btn-jobs">📋 Past Runs &amp; Leads</button>
         <div class="pt-weather-group" role="group" aria-label="Weather Mode">
           <button type="button" class="pt-btn active" data-pt-weather="hot">☀️ Hot</button>
@@ -149,6 +150,9 @@ export function getPorterTemplate(): string {
             </div>
 
             <div class="pt-drawer-mobile-controls">
+              <button type="button" id="pt-mob-bus-travel-btn" class="pt-btn pt-btn-bus pt-btn-full" style="display: none;">
+                🚌 Use Bus Ticket → Port Mercer
+              </button>
               <div class="pt-drawer-mobile-actions">
                 <button type="button" id="pt-mob-open-jobs" class="pt-btn pt-btn-jobs">📋 Past Runs</button>
                 <button type="button" id="pt-mob-restart" class="pt-btn pt-btn-primary">🔁 Restart</button>
@@ -212,10 +216,21 @@ export function getPorterTemplate(): string {
 
             <div id="pt-goal-block" class="pt-meter-block pt-goal-block">
               <div class="pt-meter-label">
-                <span>🚌 Bus Ticket (Ch. 1)</span>
+                <span id="pt-goal-title">🚌 Bus Ticket (Ch. 1)</span>
                 <strong id="pt-goal-val" class="pt-goal-val">$1.00 / $100</strong>
               </div>
               <div class="pt-bar-track"><div id="pt-goal-bar" class="pt-bar-fill goal" style="width: 1%;"></div></div>
+              <button type="button" id="pt-goal-travel-btn" class="pt-btn pt-btn-bus pt-btn-full pt-goal-travel-btn" style="display: none;">
+                🚌 Use Bus Ticket → Port Mercer (Ch. 2)
+              </button>
+            </div>
+
+            <div id="pt-pets-block" class="pt-meter-block pt-pets-block" style="display: none;">
+              <div class="pt-meter-label">
+                <span>🦎 Toby’s Pets (3F)</span>
+                <strong id="pt-pets-val" class="pt-pets-val">35% · Chow: 0</strong>
+              </div>
+              <div class="pt-bar-track"><div id="pt-pets-bar" class="pt-bar-fill pets" style="width: 35%;"></div></div>
             </div>
 
             <div class="pt-meter-block">

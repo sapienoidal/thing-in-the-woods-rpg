@@ -41,6 +41,9 @@ export interface Vehicle {
   halfH: number;
   /** Transient high-speed boulevard flyer that shoots through post-throng green windows and despawns off-screen. */
   isFlyer?: boolean;
+  /** Chapter 2 rogue driver ignoring a RED signal and blasting through the intersection. */
+  isRedLightRunner?: boolean;
+  runnerEvaluatedInterId?: string;
   sprite: Phaser.GameObjects.Image;
 }
 
@@ -56,6 +59,7 @@ export class TrafficSystem {
   private maxGridCol: number;
   private minGridRow: number;
   private maxGridRow: number;
+  private active: boolean = true;
 
   private intersections: IntersectionRuntime[] = [];
   private unlockedZones: Set<PorterZoneId> = new Set();
@@ -98,11 +102,44 @@ export class TrafficSystem {
     this.maxGridRow = bounds.maxY;
   }
 
+  public setActive(active: boolean) {
+    this.active = active;
+    if (!active) {
+      this.clearVehicles();
+      this.signalGraphics.clear();
+      for (const lbl of this.streetLabels.values()) {
+        lbl.setVisible(false);
+      }
+      return;
+    }
+    for (const inter of this.intersections) {
+      const lbl = this.streetLabels.get(inter.id);
+      if (lbl) lbl.setVisible(this.isIntersectionActive(inter));
+    }
+    if (this.vehicles.length === 0) {
+      this.reset();
+    }
+  }
+
+  public setScenario(scenario: PorterScenarioConfig) {
+    if (this.scenario.id === scenario.id) return;
+    for (const lbl of this.streetLabels.values()) {
+      lbl.destroy();
+    }
+    this.streetLabels.clear();
+    this.scenario = scenario;
+    this.initIntersections();
+    this.createStreetLabels();
+    if (this.active) {
+      this.reset();
+    }
+  }
+
   public setUnlockedZones(zones: PorterZoneId[]) {
     this.unlockedZones = new Set(zones);
     for (const inter of this.intersections) {
       const lbl = this.streetLabels.get(inter.id);
-      if (lbl) lbl.setVisible(this.isIntersectionActive(inter));
+      if (lbl) lbl.setVisible(this.active && this.isIntersectionActive(inter));
     }
   }
 
@@ -167,6 +204,10 @@ export class TrafficSystem {
     this.ewGreenElapsedByInter.clear();
     this.flyerCooldownByInter.clear();
     this.clearVehicles();
+    if (!this.active) {
+      this.signalGraphics.clear();
+      return;
+    }
     this.spawnInitialVehicles();
     this.updateSignals(0);
     this.drawSignals();
@@ -324,6 +365,7 @@ export class TrafficSystem {
   }
 
   public update(deltaSec: number) {
+    if (!this.active) return;
     this.elapsedSec += deltaSec;
     this.updateSignals(this.elapsedSec);
     this.updateBoulevardFlyers(deltaSec);
@@ -485,6 +527,7 @@ export class TrafficSystem {
     const eastStopCol = this.scenario.eastSidewalkCol + 1.65;
 
     const expiredFlyers: Vehicle[] = [];
+    const runnerChance = this.scenario.redLightRunnerChance ?? 0;
 
     for (const v of this.vehicles) {
       let mustStop = false;
@@ -506,18 +549,63 @@ export class TrafficSystem {
           const distToStop = (stopX - v.x) * v.dir;
           const minStopDist = isFlyer ? 24 : 0;
           if (distToStop >= minStopDist && distToStop <= stopLookahead) {
-            mustStop = true;
+            if (!isFlyer && runnerChance > 0 && inter.ewColor === 'RED') {
+              if (v.runnerEvaluatedInterId !== inter.id) {
+                v.runnerEvaluatedInterId = inter.id;
+                if (Math.random() < runnerChance) {
+                  v.isRedLightRunner = true;
+                  v.sprite.setTint(0xfca5a5);
+                }
+              }
+              if (!v.isRedLightRunner) {
+                mustStop = true;
+              }
+            } else {
+              mustStop = true;
+            }
+          }
+        }
+        // Clear red-light runner status once well past the intersection
+        if (v.isRedLightRunner) {
+          const clearX = v.dir === 1 ? (this.scenario.eastSidewalkCol + 2.5) * s : (this.scenario.westSidewalkCol - 1.5) * s;
+          if ((v.dir === 1 && v.x > clearX) || (v.dir === -1 && v.x < clearX)) {
+            v.isRedLightRunner = false;
+            v.runnerEvaluatedInterId = undefined;
+            v.sprite.clearTint();
           }
         }
       } else {
-        // NS car on Maple Ave: check every active intersection ahead
+        // NS car on Maple/Mercer Ave: check every active intersection ahead
         for (const inter of this.intersections) {
           if (!this.isIntersectionActive(inter) || inter.broken || inter.nsColor === 'GREEN') continue;
           const stopY = v.dir === 1 ? (inter.minRow - 1.1) * s : (inter.maxRow + 2.1) * s;
           const distToStop = (stopY - v.y) * v.dir;
           if (distToStop >= 0 && distToStop <= stopLookahead) {
+            if (runnerChance > 0 && inter.nsColor === 'RED') {
+              if (v.runnerEvaluatedInterId !== inter.id) {
+                v.runnerEvaluatedInterId = inter.id;
+                if (Math.random() < runnerChance) {
+                  v.isRedLightRunner = true;
+                  v.sprite.setTint(0xfca5a5);
+                }
+              }
+              if (v.isRedLightRunner) {
+                continue;
+              }
+            }
             mustStop = true;
             break;
+          }
+        }
+        if (v.isRedLightRunner && v.runnerEvaluatedInterId) {
+          const evalInter = this.intersections.find(i => i.id === v.runnerEvaluatedInterId);
+          if (evalInter) {
+            const clearY = v.dir === 1 ? (evalInter.maxRow + 2.8) * s : (evalInter.minRow - 1.8) * s;
+            if ((v.dir === 1 && v.y > clearY) || (v.dir === -1 && v.y < clearY)) {
+              v.isRedLightRunner = false;
+              v.runnerEvaluatedInterId = undefined;
+              v.sprite.clearTint();
+            }
           }
         }
       }
@@ -536,7 +624,7 @@ export class TrafficSystem {
         }
       }
 
-      const targetSpeed = mustStop ? 0 : v.baseSpeed;
+      const targetSpeed = mustStop ? 0 : v.isRedLightRunner ? v.baseSpeed * 1.48 : v.baseSpeed;
       const accelRate = isFlyer ? 14 : isFast ? 10 : 8;
       v.currentSpeed = Phaser.Math.Linear(v.currentSpeed, targetSpeed, Math.min(1, deltaSec * accelRate));
 
@@ -548,13 +636,33 @@ export class TrafficSystem {
             continue;
           }
         } else {
-          if (v.dir === 1 && v.x > maxX) v.x = minX;
-          if (v.dir === -1 && v.x < minX) v.x = maxX;
+          if (v.dir === 1 && v.x > maxX) {
+            v.x = minX;
+            v.isRedLightRunner = false;
+            v.runnerEvaluatedInterId = undefined;
+            v.sprite.clearTint();
+          }
+          if (v.dir === -1 && v.x < minX) {
+            v.x = maxX;
+            v.isRedLightRunner = false;
+            v.runnerEvaluatedInterId = undefined;
+            v.sprite.clearTint();
+          }
         }
       } else {
         v.y += v.dir * v.currentSpeed * deltaSec;
-        if (v.dir === 1 && v.y > maxY) v.y = minY;
-        if (v.dir === -1 && v.y < minY) v.y = maxY;
+        if (v.dir === 1 && v.y > maxY) {
+          v.y = minY;
+          v.isRedLightRunner = false;
+          v.runnerEvaluatedInterId = undefined;
+          v.sprite.clearTint();
+        }
+        if (v.dir === -1 && v.y < minY) {
+          v.y = maxY;
+          v.isRedLightRunner = false;
+          v.runnerEvaluatedInterId = undefined;
+          v.sprite.clearTint();
+        }
       }
 
       v.sprite.setPosition(v.x, v.y);
@@ -641,9 +749,15 @@ export class TrafficSystem {
       }
     }
 
-    // Crisp speed-streak motion lines trailing behind high-speed Grand Blvd flyers
+    // Crisp speed-streak motion lines trailing behind high-speed Grand Blvd flyers & pulsing warning rings on red-light runners
+    const runnerPulse = 0.55 + Math.sin(this.elapsedSec * 14) * 0.35;
     for (const v of this.vehicles) {
-      if (!v.isFlyer || !v.sprite.visible || v.currentSpeed < 260) continue;
+      if (!v.sprite.visible) continue;
+      if (v.isRedLightRunner) {
+        this.signalGraphics.lineStyle(2.2, 0xf43f5e, runnerPulse);
+        this.signalGraphics.strokeRoundedRect(v.x - v.halfW - 3, v.y - v.halfH - 3, (v.halfW + 3) * 2, (v.halfH + 3) * 2, 6);
+      }
+      if (!v.isFlyer || v.currentSpeed < 260) continue;
       const tailX = v.x - v.dir * 23;
       const streakLen = 20 + Math.min(28, (v.currentSpeed - 260) * 0.14);
       this.signalGraphics.lineStyle(1.6, 0xfef08a, 0.55);
@@ -655,6 +769,7 @@ export class TrafficSystem {
   }
 
   public checkCollision(playerX: number, playerY: number, playerRadius: number = 11): Vehicle | null {
+    if (!this.active) return null;
     for (const v of this.vehicles) {
       // Only treat moving or encroaching cars as near-miss hazards
       const dx = Math.abs(playerX - v.x);
@@ -667,6 +782,7 @@ export class TrafficSystem {
   }
 
   public getIntersections(): IntersectionRuntime[] {
+    if (!this.active) return [];
     return this.intersections.filter(i => this.isIntersectionActive(i));
   }
 
@@ -686,6 +802,7 @@ export class TrafficSystem {
    * Green & Yellow (clearing) phases and broken intersections incur no citation.
    */
   public getViolationAt(_gx: number, gy: number, token: string): TrafficViolationCheck {
+    if (!this.active) return { kind: 'none' };
     if (token === '=rd' || token === '=in') {
       return { kind: 'jaywalking' };
     }

@@ -11,24 +11,30 @@ import {
   DeliveryRatingTier,
   getPorterJob,
   MAPLE_AVENUE_SCENARIO,
+  PORT_MERCER_SCENARIO,
   PORTER_FOOD_COUNTERS,
   PORTER_JOBS,
   PORTER_LOCATIONS,
   PORTER_ZONES,
+  PorterChapterId,
   PorterDinerMenuItem,
   PorterFoodCounterId,
   PorterJobConfig,
   PorterLocationConfig,
   PorterLocationId,
   PorterScenarioConfig,
-  PorterZoneId
+  PorterZoneId,
+  TOBY_PET_FEED_BONUS,
+  TOBY_TERRARIUM_POS
 } from '../config/realms';
 import { SignalColor, TrafficSystem, TrafficViolationKind } from '../systems/TrafficSystem';
 import { PedestrianSystem } from '../systems/PedestrianSystem';
+import { SmogCloudSystem } from '../systems/SmogCloudSystem';
+import { FoodCartSystem } from '../systems/FoodCartSystem';
 import { ExposureZone, WeatherMode, WeatherShadeSystem } from '../systems/WeatherShadeSystem';
 
 export type DeliveryPhase = 'free_roam' | 'awaiting_pickup' | 'in_transit' | 'delivered' | 'failed';
-export type { DeliveryRatingTier, PorterJobConfig, PorterLocationId, PorterZoneId };
+export type { DeliveryRatingTier, PorterChapterId, PorterJobConfig, PorterLocationId, PorterZoneId };
 
 export interface PorterBestRecord {
   bestTimeSec: number;
@@ -52,6 +58,10 @@ export interface PorterCareerState {
   openedChests?: string[];
   hasReadDispatchPoster?: boolean;
   chapter1Complete?: boolean;
+  petFoodPacks?: number;
+  petHunger?: number;
+  petsFedCount?: number;
+  lastChapter?: PorterChapterId;
   recordsByJob: Record<string, PorterBestRecord>;
 }
 
@@ -59,6 +69,7 @@ export type MinimapCellKind =
   | 'lawn'
   | 'tree'
   | 'sidewalk'
+  | 'cracked'
   | 'road'
   | 'crosswalk'
   | 'barricade'
@@ -66,6 +77,7 @@ export type MinimapCellKind =
   | 'door';
 
 export interface MinimapTerrainSnapshot {
+  currentRealmId: string;
   bounds: { minX: number; minY: number; maxX: number; maxY: number; width: number; height: number };
   cells: MinimapCellKind[][];
   shadedCols: number[];
@@ -91,16 +103,24 @@ export interface MinimapDynamicSnapshot {
   }>;
   trackedLeadPos: { x: number; y: number; label: string } | null;
   foodCounterHealPins: Array<{ x: number; y: number; isPrimaryDiner: boolean }>;
+  foodCartPos: { x: number; y: number } | null;
   busTicketReadyPin: { x: number; y: number } | null;
 }
 
 export interface PorterTelemetry {
+  activeChapter: PorterChapterId;
+  currentRealmId: string;
   dayLoop: number;
   activeJob: PorterJobConfig;
   phase: DeliveryPhase;
   trackedLeadLabel: string | null;
   busTicketGoal: number;
   chapter1Complete: boolean;
+  petFoodPacks: number;
+  petHunger: number;
+  petsFedCount: number;
+  onCrackedSidewalk: boolean;
+  inSmogCloud: boolean;
   elapsedSec: number;
   health: number;
   stamina: number;
@@ -214,23 +234,32 @@ const INITIAL_UNLOCKED_JOBS = [PORTER_JOBS[0].id, 'diner-lunch-101'];
  */
 export class PorterGameScene extends Phaser.Scene {
   private readonly tileSize = 48;
-  private readonly scenario: PorterScenarioConfig = MAPLE_AVENUE_SCENARIO;
+  private scenario: PorterScenarioConfig = MAPLE_AVENUE_SCENARIO;
+  private activeChapter: PorterChapterId = 'chapter1';
+  private currentRealmId: string = MAPLE_AVENUE_SCENARIO.realmId;
 
   private map!: GridMap;
   private chestController!: ChestController;
   private traffic!: TrafficSystem;
   private pedestrians!: PedestrianSystem;
+  private smogClouds!: SmogCloudSystem;
+  private foodCart!: FoodCartSystem;
   private weatherShade!: WeatherShadeSystem;
+  private wasInSmog: boolean = false;
+  private smogAlertCooldownMs: number = 0;
 
   private playerSprite!: Phaser.GameObjects.Image;
   private parcelBadge!: Phaser.GameObjects.Rectangle;
   private npcSprites: Map<PorterLocationId, Phaser.GameObjects.Image> = new Map();
   private foodNpcSprites: Map<PorterFoodCounterId, Phaser.GameObjects.Image> = new Map();
   private posterSprite?: Phaser.GameObjects.Image;
+  private terrariumSprite?: Phaser.GameObjects.Image;
   private depotLabels: Phaser.GameObjects.Text[] = [];
   private bakeryCounterLabels: Phaser.GameObjects.Text[] = [];
   private metroTowerLabels: Phaser.GameObjects.Text[] = [];
   private metroTowerExteriorLabel?: Phaser.GameObjects.Text;
+  private pmLabels: Array<{ text: Phaser.GameObjects.Text; rect?: { minX: number; minY: number; maxX: number; maxY: number } }> = [];
+  private walkupLabels: Phaser.GameObjects.Text[] = [];
   private beaconGraphics!: Phaser.GameObjects.Graphics;
 
   private hud?: PorterHUDCallbacks;
@@ -270,6 +299,9 @@ export class PorterGameScene extends Phaser.Scene {
   private pendingChestTarget: { gx: number; gy: number } | null = null;
   private pendingNpcTalkId: PorterLocationId | null = null;
   private pendingPosterRead: boolean = false;
+  private pendingTerrariumInteract: boolean = false;
+  private portalCooldownUntilMs: number = 0;
+  private petHungerSaveAccum: number = 0;
   private stuckTimerSec: number = 0;
 
   // Delivery & Groundhog Day run state
@@ -322,6 +354,145 @@ export class PorterGameScene extends Phaser.Scene {
 
   public getDestinationLocation(job: PorterJobConfig = this.activeJob): PorterLocationConfig {
     return PORTER_LOCATIONS[job.destinationLocationId];
+  }
+
+  private isStreetRealm(realmId: string = this.currentRealmId): boolean {
+    return realmId === 'maple-avenue-realm' || realmId === 'port-mercer-realm';
+  }
+
+  private isInCurrentRealm(entity: { realmId?: string }): boolean {
+    return (entity.realmId ?? 'maple-avenue-realm') === this.currentRealmId;
+  }
+
+  /**
+   * Travels by express bus between Chapter 1 (Maple Avenue) and Chapter 2 (Port Mercer).
+   * Requires the $100 Port Mercer bus ticket (chapter1Complete) to head to Port Mercer.
+   */
+  public travelToChapter(chapter: PorterChapterId) {
+    if (chapter === 'chapter2' && !this.career.chapter1Complete) {
+      this.hud?.onLog?.(
+        `🚌 You need the $${CHAPTER1_BUS_TICKET_COST} Port Mercer Express ticket from Wanda at Cedar Bus Depot first!`,
+        'warning'
+      );
+      return;
+    }
+
+    this.activeChapter = chapter;
+    this.scenario = chapter === 'chapter2' ? PORT_MERCER_SCENARIO : MAPLE_AVENUE_SCENARIO;
+    this.career.lastChapter = chapter;
+
+    if (chapter === 'chapter2') {
+      for (const pmJobId of [
+        'pm-dockside-rush',
+        'pm-foundry-return',
+        'pm-pawn-to-junkyard',
+        'pm-scrap-to-smelter',
+        'pm-foundry-to-junkyard'
+      ]) {
+        if (!this.career.unlockedJobs.includes(pmJobId)) {
+          this.career.unlockedJobs.push(pmJobId);
+        }
+      }
+      if (typeof this.career.petHunger !== 'number') {
+        this.career.petHunger = 35;
+      }
+      if (typeof this.career.petFoodPacks !== 'number') {
+        this.career.petFoodPacks = 0;
+      }
+    }
+    this.saveCareerState();
+
+    this.phase = 'free_roam';
+    this.isDialogueOpen = false;
+    this.activeConversationSingleAccept = null;
+    this.trackedLeadLocationId = null;
+    this.trackedLeadJobId = null;
+    this.suppressAutoTalkId = chapter === 'chapter2' ? 'pm_bus_terminal' : 'cedar_bus_depot';
+    this.elapsedSec = 0;
+    this.stamina = 100;
+    this.packageCondition = 100;
+    this.avenueCrossings = 0;
+    this.nearMisses = 0;
+    this.trafficFines = 0;
+    this.violationSeconds = 0;
+    this.violationTickAccum = 0;
+    this.activeViolation = 'none';
+    this.isRetreating = false;
+    this.invulnUntilMs = 0;
+    this.parcelBadge.setVisible(false);
+
+    const spawnPos =
+      chapter === 'chapter2'
+        ? PORTER_LOCATIONS.pm_bus_terminal.spawnPos
+        : PORTER_LOCATIONS.cedar_bus_depot.spawnPos;
+
+    this.traffic.setBrokenIntersections([]);
+    this.weatherShade.setWeather(this.scenario.defaultWeather);
+    this.loadPorterRealm(this.scenario.realmId, spawnPos);
+    this.hud?.onDialogue?.(null);
+
+    if (chapter === 'chapter2') {
+      this.spawnFloatingAlert(this.playerX, this.playerY - 24, '🚌 Arrived in Port Mercer!', '#c084fc');
+      this.hud?.onLog?.(
+        `🚌 Chapter 2 — Port Mercer Harbor District! Toby's rundown 3-story walk-up is NW on Dock St, and Sal's Pet Food & Liquor is SW across Foundry St. Watch for mean dogs, corner thugs, cracked sidewalks, and red-light runners!`,
+        'success'
+      );
+    } else {
+      this.spawnFloatingAlert(this.playerX, this.playerY - 24, '🚌 Back on Maple Ave!', '#fbbf24');
+      this.hud?.onLog?.(
+        `🚌 Returned to Cedar Street Bus Depot (Chapter 1 — Maple Avenue).`,
+        'system'
+      );
+    }
+    this.pushTelemetry(true);
+  }
+
+  /**
+   * Loads any Porter realm (Maple Ave, Port Mercer streets, or Toby's 2F/3F walk-up floors),
+   * syncs street systems, NPCs, labels, chests, camera, and minimap cleanly.
+   */
+  private loadPorterRealm(realmId: string, spawnGrid: { x: number; y: number }) {
+    this.currentRealmId = realmId;
+    this.map.loadRealm(realmId);
+    this.portalCooldownUntilMs = this.time.now + 750;
+    this.clearNavigationPath();
+
+    const street = this.isStreetRealm(realmId);
+    this.traffic.setScenario(this.scenario);
+    this.traffic.setActive(street);
+    this.pedestrians.setScenario(this.scenario);
+    this.pedestrians.setActive(street);
+    this.smogClouds.setScenario(this.scenario);
+    this.smogClouds.setActive(street);
+    this.foodCart.setScenario(this.scenario);
+    this.foodCart.setActive(street);
+    this.weatherShade.setScenario(this.scenario);
+    this.weatherShade.setEnabled(street);
+    this.wasInSmog = false;
+
+    this.syncWorldBoundsAndNpcs();
+
+    const screen = this.map.gridToScreen(spawnGrid.x, spawnGrid.y);
+    this.playerX = screen.x;
+    this.playerY = screen.y;
+    this.lastSafePos = { x: screen.x, y: screen.y };
+    this.lastGridCell = { x: spawnGrid.x, y: spawnGrid.y };
+    this.lastAvenueSide = spawnGrid.x <= this.scenario.westSidewalkCol ? 'west' : 'east';
+
+    this.tweens.killTweensOf(this.playerSprite);
+    this.playerSprite.setPosition(this.playerX, this.playerY);
+    this.parcelBadge.setPosition(this.playerX + 10, this.playerY + 4);
+
+    this.cameras.main.centerOn(this.playerX, this.playerY);
+    this.map.updateFrustum(this.cameras.main, spawnGrid.x, spawnGrid.y, true);
+    this.map.checkBuildingCutaway(spawnGrid.x, spawnGrid.y);
+
+    if (street) {
+      this.traffic.reset();
+      this.pedestrians.reset();
+      this.smogClouds.reset();
+      this.foodCart.reset();
+    }
   }
 
   create() {
@@ -409,6 +580,8 @@ export class PorterGameScene extends Phaser.Scene {
       }
     );
     this.pedestrians = new PedestrianSystem(this, this.scenario, this.tileSize);
+    this.smogClouds = new SmogCloudSystem(this, this.scenario, this.tileSize);
+    this.foodCart = new FoodCartSystem(this, this.scenario, this.tileSize, () => this.handleFoodCartClick());
 
     this.beaconGraphics = this.add.graphics().setDepth(1650);
 
@@ -472,8 +645,12 @@ export class PorterGameScene extends Phaser.Scene {
       this.setNavigationTarget(pointer, false);
     });
 
-    // Chapter 1 start: stranded inside Cedar Street Bus Depot (Free Roam, no popup already open)
-    this.startAtBusDepot();
+    // Resume Chapter 2 if the player last saved in Port Mercer, otherwise start at Cedar Street Bus Depot
+    if (this.career.chapter1Complete && this.career.lastChapter === 'chapter2') {
+      this.travelToChapter('chapter2');
+    } else {
+      this.startAtBusDepot();
+    }
   }
 
   /**
@@ -553,11 +730,14 @@ export class PorterGameScene extends Phaser.Scene {
     this.traffic.setUnlockedZones(this.career.unlockedZones);
     this.weatherShade.setVerticalBounds(bounds.minY, bounds.maxY);
 
-    // Ensure every unlocked location's NPC sprite exists (and remove any locked ones on career reset)
+    // Ensure every unlocked location's NPC sprite in the CURRENT realm exists (remove others cleanly)
     for (const loc of Object.values(PORTER_LOCATIONS)) {
-      const unlocked = !loc.requiredZone || this.career.unlockedZones.includes(loc.requiredZone);
+      const visibleHere =
+        this.isInCurrentRealm(loc) &&
+        !loc.isLandmarkOnly &&
+        (!loc.requiredZone || this.career.unlockedZones.includes(loc.requiredZone));
       const existing = this.npcSprites.get(loc.id);
-      if (unlocked && !existing) {
+      if (visibleHere && !existing) {
         const pos = this.map.gridToScreen(loc.npcPos.x, loc.npcPos.y);
         const sprite = this.add
           .image(pos.x, pos.y, loc.npcTexture)
@@ -566,18 +746,20 @@ export class PorterGameScene extends Phaser.Scene {
           .setInteractive({ useHandCursor: true });
         sprite.on('pointerdown', () => this.handleNpcSpriteClick(loc.id));
         this.npcSprites.set(loc.id, sprite);
-      } else if (!unlocked && existing) {
+      } else if (!visibleHere && existing) {
         existing.destroy();
         this.npcSprites.delete(loc.id);
       }
     }
 
-    // Spawn secondary food counter NPCs (e.g., Benny at Elm Street Bakery's pastry counter)
+    // Spawn secondary food counter NPCs (e.g., Benny at Elm Street Bakery's pastry counter) in current realm
     for (const counter of Object.values(PORTER_FOOD_COUNTERS)) {
-      if (counter.id === 'cedar_diner') continue; // Gus is already spawned via PORTER_LOCATIONS.cedar_diner
-      const unlocked = !counter.requiredZone || this.career.unlockedZones.includes(counter.requiredZone);
+      if (counter.id === 'cedar_diner' || counter.id === 'pm_pet_liquor' || counter.id === 'pm_food_cart') continue;
+      const visibleHere =
+        this.isInCurrentRealm(counter) &&
+        (!counter.requiredZone || this.career.unlockedZones.includes(counter.requiredZone));
       const existing = this.foodNpcSprites.get(counter.id);
-      if (unlocked && !existing) {
+      if (visibleHere && !existing) {
         const pos = this.map.gridToScreen(counter.npcPos.x, counter.npcPos.y);
         const sprite = this.add
           .image(pos.x, pos.y, counter.npcTexture)
@@ -586,27 +768,35 @@ export class PorterGameScene extends Phaser.Scene {
           .setInteractive({ useHandCursor: true });
         sprite.on('pointerdown', () => this.handleFoodCounterClick(counter.id));
         this.foodNpcSprites.set(counter.id, sprite);
-      } else if (!unlocked && existing) {
+      } else if (!visibleHere && existing) {
         existing.destroy();
         this.foodNpcSprites.delete(counter.id);
       }
     }
 
-    // Interactive Maple Dispatch Hiring Poster + indoor tags inside Cedar Street Bus Depot
-    if (!this.posterSprite || !this.posterSprite.active) {
-      const pPos = this.map.gridToScreen(BUS_DEPOT_POSTER_POS.x, BUS_DEPOT_POSTER_POS.y);
-      this.posterSprite = this.add
-        .image(pPos.x, pPos.y, 'pt_poster_jobs')
-        .setOrigin(0.5, 0.5)
-        .setDepth(1420)
-        .setInteractive({ useHandCursor: true });
-      this.posterSprite.on('pointerdown', () => this.handlePosterClick());
+    const isMaple = this.currentRealmId === 'maple-avenue-realm';
+
+    // Interactive Maple Dispatch Hiring Poster + indoor tags inside Cedar Street Bus Depot (Maple Ave only)
+    if (isMaple) {
+      if (!this.posterSprite || !this.posterSprite.active) {
+        const pPos = this.map.gridToScreen(BUS_DEPOT_POSTER_POS.x, BUS_DEPOT_POSTER_POS.y);
+        this.posterSprite = this.add
+          .image(pPos.x, pPos.y, 'pt_poster_jobs')
+          .setOrigin(0.5, 0.5)
+          .setDepth(1420)
+          .setInteractive({ useHandCursor: true });
+        this.posterSprite.on('pointerdown', () => this.handlePosterClick());
+      }
+    } else if (this.posterSprite) {
+      this.posterSprite.destroy();
+      this.posterSprite = undefined;
     }
+
     for (const lbl of this.depotLabels) {
       lbl.destroy();
     }
     this.depotLabels = [];
-    {
+    if (isMaple) {
       const wandaPos = this.map.gridToScreen(
         PORTER_LOCATIONS.cedar_bus_depot.npcPos.x,
         PORTER_LOCATIONS.cedar_bus_depot.npcPos.y
@@ -632,12 +822,12 @@ export class PorterGameScene extends Phaser.Scene {
       );
     }
 
-    // Crisp indoor counter tags inside Elm Street Bakery (visible when East Elm is open)
+    // Crisp indoor counter tags inside Elm Street Bakery (Maple Ave only)
     for (const lbl of this.bakeryCounterLabels) {
       lbl.destroy();
     }
     this.bakeryCounterLabels = [];
-    if (this.career.unlockedZones.includes('zone_east_elm')) {
+    if (isMaple && this.career.unlockedZones.includes('zone_east_elm')) {
       const claraPos = this.map.gridToScreen(
         PORTER_LOCATIONS.elm_bakery.npcPos.x,
         PORTER_LOCATIONS.elm_bakery.npcPos.y
@@ -666,7 +856,7 @@ export class PorterGameScene extends Phaser.Scene {
       );
     }
 
-    // Metro Commerce Tower indoor suite plaques + exterior entrance sign (when Grand Blvd is open)
+    // Metro Commerce Tower indoor suite plaques + exterior entrance sign (Maple Ave only)
     for (const lbl of this.metroTowerLabels) {
       lbl.destroy();
     }
@@ -676,7 +866,7 @@ export class PorterGameScene extends Phaser.Scene {
       this.metroTowerExteriorLabel = undefined;
     }
 
-    if (this.career.unlockedZones.includes('zone_north_grand')) {
+    if (isMaple && this.career.unlockedZones.includes('zone_north_grand')) {
       const makePlaque = (gx: number, gy: number, text: string, color: string, offsetY = 0) => {
         const pos = this.map.gridToScreen(gx, gy);
         return this.add
@@ -693,7 +883,6 @@ export class PorterGameScene extends Phaser.Scene {
           .setVisible(false);
       };
 
-      // Suite doorway plaques so the player navigates by room number inside the office interior
       const s202Door = this.map.gridToScreen(20, -16);
       const lobbyDir = this.map.gridToScreen(20, -10);
       this.metroTowerLabels.push(
@@ -741,6 +930,85 @@ export class PorterGameScene extends Phaser.Scene {
         .setDepth(1700);
     }
 
+    // Port Mercer & Toby's 3-Story Walk-Up labels + 3F Exotic Pet Terrarium
+    for (const item of this.pmLabels) {
+      item.text.destroy();
+    }
+    this.pmLabels = [];
+    for (const lbl of this.walkupLabels) {
+      lbl.destroy();
+    }
+    this.walkupLabels = [];
+    if (this.terrariumSprite) {
+      this.terrariumSprite.destroy();
+      this.terrariumSprite = undefined;
+    }
+
+    const makePmLabel = (gx: number, gy: number, label: string, color: string, offsetY = -20, depth = 1438) => {
+      const p = this.map.gridToScreen(gx, gy);
+      return this.add
+        .text(p.x, p.y + offsetY, label, {
+          fontFamily: 'Outfit, sans-serif',
+          fontSize: '9px',
+          fontStyle: 'bold',
+          color,
+          backgroundColor: 'rgba(15, 23, 42, 0.88)',
+          padding: { x: 5, y: 1.5 }
+        })
+        .setOrigin(0.5)
+        .setDepth(depth);
+    };
+
+    if (this.currentRealmId === 'port-mercer-realm') {
+      const salTag = makePmLabel(7, 24, 'PET FOOD & HUSTLES', '#86efac', -21).setVisible(false);
+      const hectorTag = makePmLabel(18, 23, 'EXPRESS BUS', '#d8b4fe', -21).setVisible(false);
+      const mannyTag = makePmLabel(18, 5, 'PAWN & JOBS', '#fdba74', -21).setVisible(false);
+      const rustyTag = makePmLabel(-3, 15, 'RUSTY · SALVAGE', '#fdba74', -21).setVisible(false);
+      const vinceTag = makePmLabel(28, 15, 'VINCE · SMELTER', '#bef264', -21).setVisible(false);
+      const stairsTag = makePmLabel(7, 5, '⬆️ STAIRS TO 2F', '#fde047', -21).setVisible(false);
+      const tobyExt = makePmLabel(8, 3, "TOBY'S 3F WALK-UP", '#fef08a', -4, 1700);
+      const salExt = makePmLabel(7, 21, "SAL'S PET FOOD & LIQUOR", '#86efac', -4, 1700);
+      const pawnExt = makePmLabel(18, 3, "MANNY'S PAWN", '#fdba74', -4, 1700);
+      const busExt = makePmLabel(18, 21, 'PORT MERCER BUS TERM.', '#d8b4fe', -4, 1700);
+      const junkExt = makePmLabel(-3, 12, "RUSTY'S JUNKYARD (WEST)", '#fb923c', -16, 1700);
+      const facExt = makePmLabel(28, 12, 'HARBOR FOUNDRY · SMOG BELT', '#a3e635', -16, 1700);
+
+      this.pmLabels.push(
+        { text: salTag, rect: PORTER_LOCATIONS.pm_pet_liquor.buildingRect },
+        { text: hectorTag, rect: PORTER_LOCATIONS.pm_bus_terminal.buildingRect },
+        { text: mannyTag, rect: PORTER_LOCATIONS.pm_pawn_shop.buildingRect },
+        { text: rustyTag, rect: PORTER_LOCATIONS.pm_junkyard.buildingRect },
+        { text: vinceTag, rect: PORTER_LOCATIONS.pm_factory.buildingRect },
+        { text: stairsTag, rect: PORTER_LOCATIONS.pm_toby_walkup.buildingRect },
+        { text: tobyExt },
+        { text: salExt },
+        { text: pawnExt },
+        { text: busExt },
+        { text: junkExt },
+        { text: facExt }
+      );
+    } else if (this.currentRealmId === 'toby-floor2-realm') {
+      this.walkupLabels.push(
+        makePmLabel(4, 1, "TOBY'S WALK-UP · 2ND FLOOR HALLWAY", '#fde047', -4, 1700),
+        makePmLabel(2, 6, '⬇️ 1F LOBBY', '#93c5fd', -20, 1700),
+        makePmLabel(6, 2, "⬆️ 3F TOBY'S APT", '#86efac', -20, 1700)
+      );
+    } else if (this.currentRealmId === 'toby-floor3-realm') {
+      const tPos = this.map.gridToScreen(TOBY_TERRARIUM_POS.x, TOBY_TERRARIUM_POS.y);
+      this.terrariumSprite = this.add
+        .image(tPos.x, tPos.y, 'pt_terrarium')
+        .setOrigin(0.5, 0.5)
+        .setDepth(1425)
+        .setInteractive({ useHandCursor: true });
+      this.terrariumSprite.on('pointerdown', () => this.handleTerrariumClick());
+
+      this.walkupLabels.push(
+        makePmLabel(5, 1, "TOBY'S 3RD-FLOOR APARTMENT", '#fde047', -4, 1700),
+        makePmLabel(TOBY_TERRARIUM_POS.x, TOBY_TERRARIUM_POS.y, '🦎 EXOTIC PETS', '#86efac', -24, 1700),
+        makePmLabel(2, 7, '⬇️ 2F STAIRS', '#93c5fd', -20, 1700)
+      );
+    }
+
     this.syncOpenedChests();
     this.hud?.onMapChanged?.(this.buildMinimapTerrain());
   }
@@ -753,6 +1021,7 @@ export class PorterGameScene extends Phaser.Scene {
       this.pendingChestTarget = null;
       this.pendingNpcTalkId = null;
       this.pendingPosterRead = false;
+      this.pendingTerrariumInteract = false;
     }
   }
 
@@ -885,13 +1154,19 @@ export class PorterGameScene extends Phaser.Scene {
       return;
     }
 
-    // Clear pending chest target on normal movement (preserve pendingNpcTalkId/poster if this click targeted them)
+    // Clear pending chest target on normal movement (preserve pendingNpcTalkId/poster/terrarium if this click targeted them)
     this.pendingChestTarget = null;
     if (
       this.pendingPosterRead &&
       (Math.abs(clickedGrid.x - BUS_DEPOT_POSTER_POS.x) > 1 || Math.abs(clickedGrid.y - BUS_DEPOT_POSTER_POS.y) > 1)
     ) {
       this.pendingPosterRead = false;
+    }
+    if (
+      this.pendingTerrariumInteract &&
+      (Math.abs(clickedGrid.x - TOBY_TERRARIUM_POS.x) > 1 || Math.abs(clickedGrid.y - TOBY_TERRARIUM_POS.y) > 1)
+    ) {
+      this.pendingTerrariumInteract = false;
     }
     if (this.pendingNpcTalkId) {
       const npcLoc = PORTER_LOCATIONS[this.pendingNpcTalkId];
@@ -976,10 +1251,27 @@ export class PorterGameScene extends Phaser.Scene {
       openedChests: [],
       hasReadDispatchPoster: false,
       chapter1Complete: false,
+      petFoodPacks: 0,
+      petHunger: 35,
+      petsFedCount: 0,
+      lastChapter: 'chapter1',
       recordsByJob: {}
     };
+    this.activeChapter = 'chapter1';
+    this.scenario = MAPLE_AVENUE_SCENARIO;
+    this.currentRealmId = MAPLE_AVENUE_SCENARIO.realmId;
     this.health = CHAPTER1_INITIAL_HEALTH;
     this.saveCareerState();
+    this.traffic.setScenario(this.scenario);
+    this.traffic.setActive(true);
+    this.pedestrians.setScenario(this.scenario);
+    this.pedestrians.setActive(true);
+    this.smogClouds.setScenario(this.scenario);
+    this.smogClouds.setActive(false);
+    this.foodCart.setScenario(this.scenario);
+    this.foodCart.setActive(false);
+    this.weatherShade.setScenario(this.scenario);
+    this.weatherShade.setEnabled(true);
     this.map.loadRealm(this.scenario.realmId);
     this.syncWorldBoundsAndNpcs();
     this.hud?.onLog?.('Career reset — back at Cedar Street Bus Depot with $1.00 and 50% Health.', 'system');
@@ -1087,6 +1379,13 @@ export class PorterGameScene extends Phaser.Scene {
       this.saveCareerState();
     }
 
+    const jobChapter: PorterChapterId = job.chapter ?? 'chapter1';
+    if (jobChapter !== this.activeChapter) {
+      this.travelToChapter(jobChapter);
+    } else if (!this.isStreetRealm()) {
+      this.loadPorterRealm(this.scenario.realmId, PORTER_LOCATIONS.pm_toby_walkup.spawnPos);
+    }
+
     const originLoc = PORTER_LOCATIONS[job.originLocationId];
     const originPos = this.map.gridToScreen(originLoc.npcPos.x, originLoc.npcPos.y);
     // If the player is already standing right next to that NPC, just talk to them directly!
@@ -1117,6 +1416,30 @@ export class PorterGameScene extends Phaser.Scene {
     } = {}
   ) {
     const job = getPorterJob(jobId);
+    const jobChapter: PorterChapterId = job.chapter ?? 'chapter1';
+    const targetScenario = jobChapter === 'chapter2' ? PORT_MERCER_SCENARIO : MAPLE_AVENUE_SCENARIO;
+    let keepPos = opts.keepPosition;
+
+    if (jobChapter !== this.activeChapter || this.currentRealmId !== targetScenario.realmId) {
+      this.activeChapter = jobChapter;
+      this.scenario = targetScenario;
+      this.career.lastChapter = jobChapter;
+      this.currentRealmId = targetScenario.realmId;
+      this.map.loadRealm(targetScenario.realmId);
+      this.traffic.setScenario(this.scenario);
+      this.traffic.setActive(true);
+      this.pedestrians.setScenario(this.scenario);
+      this.pedestrians.setActive(true);
+      this.smogClouds.setScenario(this.scenario);
+      this.smogClouds.setActive(true);
+      this.foodCart.setScenario(this.scenario);
+      this.foodCart.setActive(true);
+      this.weatherShade.setScenario(this.scenario);
+      this.weatherShade.setEnabled(true);
+      this.syncWorldBoundsAndNpcs();
+      keepPos = false;
+    }
+
     const isSwitchingJob = job.id !== this.activeJob.id;
     this.activeJob = job;
     this.trackedLeadLocationId = null;
@@ -1139,7 +1462,7 @@ export class PorterGameScene extends Phaser.Scene {
     }
 
     this.restartDay(false, {
-      keepPosition: opts.keepPosition,
+      keepPosition: keepPos,
       autoAccept: opts.autoAccept,
       preserveHealth: opts.preserveHealth,
       deferDialogue: opts.deferDialogue
@@ -1158,6 +1481,15 @@ export class PorterGameScene extends Phaser.Scene {
       deferDialogue?: boolean;
     } = {}
   ) {
+    if (incrementLoop && this.phase === 'free_roam') {
+      if (this.activeChapter === 'chapter2') {
+        this.travelToChapter('chapter2');
+      } else {
+        this.startAtBusDepot();
+      }
+      return;
+    }
+
     if (incrementLoop) {
       this.dayLoop += 1;
     }
@@ -1203,9 +1535,11 @@ export class PorterGameScene extends Phaser.Scene {
     this.map.updateFrustum(this.cameras.main, spawnGrid.x, spawnGrid.y, true);
     this.map.checkBuildingCutaway(spawnGrid.x, spawnGrid.y);
 
-    // Deterministic reset of traffic lights, cars, and dog walkers
+    // Deterministic reset of traffic lights, cars, dog walkers, smog & mobile cart
     this.traffic.reset();
     this.pedestrians.reset();
+    this.smogClouds.reset();
+    this.foodCart.reset();
 
     if (opts.autoAccept) {
       this.acceptPickup();
@@ -1241,8 +1575,16 @@ export class PorterGameScene extends Phaser.Scene {
       this.openFoodCounterDialog('cedar_diner', highlightJobId ? 'next' : undefined);
       return;
     }
+    if (locationId === 'pm_pet_liquor') {
+      this.openFoodCounterDialog('pm_pet_liquor', highlightJobId ? 'next' : undefined);
+      return;
+    }
     if (locationId === 'cedar_bus_depot') {
       this.openBusDepotDialog();
+      return;
+    }
+    if (locationId === 'pm_bus_terminal') {
+      this.openPortMercerTerminalDialog();
       return;
     }
 
@@ -1341,21 +1683,21 @@ export class PorterGameScene extends Phaser.Scene {
       this.hud?.onDialogue?.({
         speaker: depot.npcName,
         role: `${depot.npcRole} · ${depot.buildingName}`,
-        text: `"Your Port Mercer Express ticket is punched and waiting! Cousin Toby's rundown 3-story walk-up (and his hungry exotic pets) aren't going anywhere—feel free to keep running Maple Ave routes and chasing personal records while Chapter 2 warms up!"`,
+        text: `"Your Port Mercer Express pass covers unlimited free round-trips between Maple Ave and Port Mercer! Hop on at Bay 1 or use your Bus Ticket button anytime—no extra fare."`,
         actions: [
           {
-            label: '📋 Read Jobs Poster',
-            callback: () => this.openHiringPosterDialog()
-          },
-          {
-            label: '🚶 Back to Maple Ave',
-            primary: true,
+            label: '🚶 Stay on Maple Ave',
             callback: () => {
               this.isDialogueOpen = false;
               this.suppressAutoTalkId = 'cedar_bus_depot';
               this.hud?.onDialogue?.(null);
               this.pushTelemetry(true);
             }
+          },
+          {
+            label: '🚌 Ride Free to Port Mercer (Ch. 2)',
+            primary: true,
+            callback: () => this.travelToChapter('chapter2')
           }
         ]
       });
@@ -1366,8 +1708,8 @@ export class PorterGameScene extends Phaser.Scene {
     if (canAfford) {
       this.hud?.onDialogue?.({
         speaker: depot.npcName,
-        role: `🚌 Ticket Ready! · ${depot.buildingName}`,
-        text: `"Well look at you—$${bank.toFixed(2)} in the bank! That covers the $${goal.toFixed(2)} Port Mercer Express fare with cash to spare. Ready to punch your ticket and head over to bail out Cousin Toby's apartment?"`,
+        role: `🚌 Commuter Pass Ready! · ${depot.buildingName}`,
+        text: `"Well look at you—$${bank.toFixed(2)} in the bank! That covers the $${goal.toFixed(2)} Port Mercer Express unlimited commuter pass with cash to spare—once you buy it, you can ride freely between Maple Ave and Port Mercer anytime. Ready to punch your pass?"`,
         actions: [
           {
             label: '🚶 Not Yet (Keep Running)',
@@ -1379,7 +1721,7 @@ export class PorterGameScene extends Phaser.Scene {
             }
           },
           {
-            label: `🚌 Buy Port Mercer Ticket (-$${goal.toFixed(2)})`,
+            label: `🚌 Buy Unlimited Bus Pass (-$${goal.toFixed(2)})`,
             primary: true,
             callback: () => this.purchaseBusTicket()
           }
@@ -1396,8 +1738,8 @@ export class PorterGameScene extends Phaser.Scene {
 
     this.hud?.onDialogue?.({
       speaker: depot.npcName,
-      role: `Ticket Goal: $${bank.toFixed(2)} / $${goal.toFixed(2)}`,
-      text: `"Next express coach to Port Mercer is $${goal.toFixed(2)} flat—no IOUs, even if your chaotic cousin Toby swore he'd wire the fare before his phone died on the highway! You've got $${bank.toFixed(2)} on hand ($${remaining.toFixed(2)} to go). Check the yellow Maple Dispatch hiring poster right there on the wall—Mina pays same-day cash for foot couriers.${hpHint}"`,
+      role: `Bus Pass Goal: $${bank.toFixed(2)} / $${goal.toFixed(2)}`,
+      text: `"Port Mercer Express commuter pass is $${goal.toFixed(2)} flat—steep upfront, I know, but it buys unlimited free rides back and forth between Maple Ave and Port Mercer! No IOUs even if your chaotic cousin Toby swore he'd wire the fare before his phone died. You've got $${bank.toFixed(2)} on hand ($${remaining.toFixed(2)} to go). Check the yellow Maple Dispatch hiring poster right there on the wall—Mina pays same-day cash for foot couriers.${hpHint}"`,
       actions: [
         {
           label: '📋 Read Maple Dispatch Poster',
@@ -1435,22 +1777,64 @@ export class PorterGameScene extends Phaser.Scene {
     this.hud?.onDialogue?.({
       speaker: 'Chapter 1 Complete — Port Mercer Bound!',
       role: `🚌 Express Ticket Punched · Bank: $${this.career.bankBalance.toFixed(2)}`,
-      text: `You hand Wanda $${CHAPTER1_BUS_TICKET_COST.toFixed(2)} and slip the Port Mercer Express ticket into your jacket. Coming in Chapter 2: Cousin Toby's rundown 3-story walk-up, hauling exotic pet supplies from the corner pet-food & liquor store, dodging meaner dogs, corner thugs, red-light runners, and cracked sidewalks! Until the bus boards, you can keep exploring Maple Ave and chasing records.`,
+      text: `You hand Wanda $${CHAPTER1_BUS_TICKET_COST.toFixed(2)} and slip the Port Mercer Express ticket into your jacket! Chapter 2 is ready to board: Cousin Toby's rundown 3-story walk-up, Sal's Corner Pet Food & Liquor, meaner dogs, corner thugs, red-light runners, and cracked sidewalks. You can travel back and forth anytime using the Bus Ticket button!`,
       actions: [
         {
-          label: '📋 Past Runs & Records',
-          callback: () => {
-            this.isDialogueOpen = false;
-            this.hud?.onDialogue?.(null);
-            this.hud?.onOpenJobBoard?.();
-          }
-        },
-        {
-          label: '🚶 Keep Exploring Maple Ave',
-          primary: true,
+          label: '🚶 Stay on Maple Ave',
           callback: () => {
             this.isDialogueOpen = false;
             this.suppressAutoTalkId = 'cedar_bus_depot';
+            this.hud?.onDialogue?.(null);
+            this.pushTelemetry(true);
+          }
+        },
+        {
+          label: '🚌 Use Bus Ticket → Port Mercer (Ch. 2)',
+          primary: true,
+          callback: () => this.travelToChapter('chapter2')
+        }
+      ]
+    });
+    this.pushTelemetry(true);
+  }
+
+  /**
+   * Hector's Port Mercer Bus Terminal dialog: briefs Chapter 2 landmarks and lets you ride back to Maple Ave.
+   */
+  public openPortMercerTerminalDialog() {
+    const term = PORTER_LOCATIONS.pm_bus_terminal;
+    this.isDialogueOpen = true;
+    this.activeConversationSingleAccept = null;
+    this.clearNavigationPath();
+
+    const packs = this.career.petFoodPacks ?? 0;
+    const hunger = Math.round(this.career.petHunger ?? 35);
+    this.hud?.onDialogue?.({
+      speaker: term.npcName,
+      role: `${term.npcRole} · ${term.buildingName}`,
+      text: `"Welcome to Port Mercer Harbor District! Your commuter pass covers unlimited free rides back to Maple Ave anytime—just talk to me or use your Bus Pass button. Your cousin Toby's rundown 3-story walk-up is up at the NW corner of Dock St (climb to 3F to check on his exotic pets: ${hunger}% fed, carrying ${packs} chow), and Sal's Pet Food & Liquor is right across Foundry St for Critter Chow, snacks, or local hustles. Watch out for mean dogs, corner thugs, cracked sidewalks, and red-light runners!"`,
+      actions: [
+        {
+          label: '🚌 Ride Free to Maple Ave (Ch. 1)',
+          callback: () => this.travelToChapter('chapter1')
+        },
+        {
+          label: "🧭 Track Sal's Pet Food & Liquor",
+          callback: () => {
+            this.isDialogueOpen = false;
+            this.hud?.onDialogue?.(null);
+            this.enterFreeRoam({
+              trackLocationId: 'pm_pet_liquor',
+              trackJobId: 'pm-dockside-rush'
+            });
+          }
+        },
+        {
+          label: '🚶 Explore Port Mercer',
+          primary: true,
+          callback: () => {
+            this.isDialogueOpen = false;
+            this.suppressAutoTalkId = 'pm_bus_terminal';
             this.hud?.onDialogue?.(null);
             this.pushTelemetry(true);
           }
@@ -1458,6 +1842,90 @@ export class PorterGameScene extends Phaser.Scene {
       ]
     });
     this.pushTelemetry(true);
+  }
+
+  /**
+   * Interactive 3rd-floor exotic animal terrarium inside Cousin Toby's apartment.
+   */
+  public openTobyTerrariumDialog() {
+    this.isDialogueOpen = true;
+    this.activeConversationSingleAccept = null;
+    this.clearNavigationPath();
+
+    const packs = this.career.petFoodPacks ?? 0;
+    const hunger = Math.round(this.career.petHunger ?? 35);
+    const fedCount = this.career.petsFedCount ?? 0;
+
+    const statusLine =
+      hunger >= 80
+        ? `Spike the Iguana and Pretzel the Python are lounging happily under their heat lamp (${hunger}% fed).`
+        : hunger >= 40
+        ? `Spike is tapping the glass and eyeing his empty bowl (${hunger}% fed).`
+        : `Spike and Pretzel look seriously hungry (${hunger}% fed)! Better get them Exotic Critter Chow soon.`;
+
+    const noteLine =
+      packs > 0
+        ? `You're carrying ${packs} pack${packs === 1 ? '' : 's'} of Exotic Critter Chow from Sal's. Feeding them earns Toby's $${TOBY_PET_FEED_BONUS.toFixed(2)} apartment-sitting stipend!`
+        : `Toby's sticky note on the glass: "Thanks for apartment-sitting!! Buy Exotic Critter Chow at Sal's Corner Pet Food & Liquor down on Foundry St—leaving $${TOBY_PET_FEED_BONUS.toFixed(2)} under the lamp every time you feed 'em! — Toby"`;
+
+    const actions: Array<{ label: string; primary?: boolean; callback: () => void }> = [
+      {
+        label: '✕ Step Back',
+        callback: () => {
+          this.isDialogueOpen = false;
+          this.hud?.onDialogue?.(null);
+          this.pushTelemetry(true);
+        }
+      }
+    ];
+
+    if (packs > 0) {
+      actions.push({
+        label: `🦎 Feed Exotic Pets (-1 Chow · +$${TOBY_PET_FEED_BONUS.toFixed(2)})`,
+        primary: true,
+        callback: () => this.feedTobyPets()
+      });
+    }
+
+    this.hud?.onDialogue?.({
+      speaker: "Toby's Exotic Terrarium (3F)",
+      role: `🦎 Fed: ${hunger}% · Chow Packs: ${packs} · Feedings: ${fedCount}`,
+      text: `${statusLine} ${noteLine}`,
+      actions
+    });
+    this.pushTelemetry(true);
+  }
+
+  private feedTobyPets() {
+    const packs = this.career.petFoodPacks ?? 0;
+    if (packs <= 0) return;
+
+    this.career.petFoodPacks = packs - 1;
+    this.career.petHunger = 100;
+    this.career.petsFedCount = (this.career.petsFedCount ?? 0) + 1;
+    this.career.bankBalance = Math.round((this.career.bankBalance + TOBY_PET_FEED_BONUS) * 100) / 100;
+    this.saveCareerState();
+
+    const pos = this.map.gridToScreen(TOBY_TERRARIUM_POS.x, TOBY_TERRARIUM_POS.y);
+    this.spawnFloatingAlert(pos.x, pos.y - 24, `🦎 Fed! +$${TOBY_PET_FEED_BONUS.toFixed(2)}`, '#4ade80');
+    this.hud?.onLog?.(
+      `🦎 Fed Spike & Pretzel! Toby's apartment-sitting stipend (+$${TOBY_PET_FEED_BONUS.toFixed(2)}) added to Bank. Remaining Chow: ${this.career.petFoodPacks}.`,
+      'success'
+    );
+
+    this.isDialogueOpen = false;
+    this.hud?.onDialogue?.(null);
+    this.pushTelemetry(true);
+  }
+
+  private handleTerrariumClick() {
+    if (this.isPaused || this.isDialogueOpen || this.isRetreating) return;
+    const pos = this.map.gridToScreen(TOBY_TERRARIUM_POS.x, TOBY_TERRARIUM_POS.y);
+    if (Phaser.Math.Distance.Between(this.playerX, this.playerY, pos.x, pos.y) < 116) {
+      this.openTobyTerrariumDialog();
+      return;
+    }
+    this.pendingTerrariumInteract = true;
   }
 
   public openHiringPosterDialog() {
@@ -1530,7 +1998,7 @@ export class PorterGameScene extends Phaser.Scene {
     );
     const dinerMenu: PorterDinerMenuOffer[] = menuItems.map(item => {
       const canAfford = item.cost <= 0 || bank + 0.0001 >= item.cost;
-      const alreadyFull = this.health >= 100 && this.stamina >= 99;
+      const alreadyFull = !item.isPetFood && this.health >= 100 && this.stamina >= 99;
       return {
         item,
         canAfford,
@@ -1539,23 +2007,23 @@ export class PorterGameScene extends Phaser.Scene {
       };
     });
 
-    // At Cedar Corner Diner (when not already carrying a parcel), Gus also offers lunch delivery runs!
+    // At Cedar Corner Diner & Sal's Pet Food & Liquor (when not carrying a parcel), offer local courier jobs too!
     let jobOffers: PorterJobOffer[] = [];
-    if (counterId === 'cedar_diner' && this.phase !== 'in_transit') {
-      if (this.trackedLeadLocationId === 'cedar_diner') {
+    if ((counterId === 'cedar_diner' || counterId === 'pm_pet_liquor') && this.phase !== 'in_transit') {
+      if (this.trackedLeadLocationId === counterId) {
         this.trackedLeadLocationId = null;
         this.trackedLeadJobId = null;
       }
-      const dinerLoc = PORTER_LOCATIONS.cedar_diner;
-      const offeredJobs = this.getJobsOfferedByNpc('cedar_diner');
+      const loc = PORTER_LOCATIONS[counterId];
+      const offeredJobs = this.getJobsOfferedByNpc(counterId);
       jobOffers = offeredJobs.map(job => {
         const unlocksNewZones = job.requiredZones.filter(z => !this.career.unlockedZones.includes(z));
         return {
           kind: 'outbound',
           isLocalNpc: true,
           job,
-          originNpcName: dinerLoc.npcName,
-          originBuildingName: dinerLoc.buildingName,
+          originNpcName: loc.npcName,
+          originBuildingName: loc.buildingName,
           pitch: `${job.pickupGreeting} (${job.packageNote})`,
           unlocksNewZones,
           bestRecord: this.career.recordsByJob[job.id] ?? null,
@@ -1583,6 +2051,16 @@ export class PorterGameScene extends Phaser.Scene {
         ? counter.greetings.injured(hpInt)
         : counter.greetings.full;
 
+    const defaultTab =
+      jobOffers.length > 0
+        ? preferredTab ??
+          (counterId === 'pm_pet_liquor' && (this.career.petFoodPacks ?? 0) === 0
+            ? 'result'
+            : this.health >= 100
+            ? 'next'
+            : 'result')
+        : undefined;
+
     this.hud?.onDialogue?.({
       speaker: counter.npcName,
       role: `${counter.npcRole} · ${counter.venueName}`,
@@ -1590,8 +2068,8 @@ export class PorterGameScene extends Phaser.Scene {
       dinerMenu,
       dinerMenuTitle: `${counter.valueTag} Menu`,
       jobOffers: jobOffers.length > 0 ? jobOffers : undefined,
-      defaultDialogTab: jobOffers.length > 0 ? preferredTab ?? (this.health >= 100 ? 'next' : 'result') : undefined,
-      secondaryTabLabel: '🥡 Lunch Deliveries',
+      defaultDialogTab: defaultTab,
+      secondaryTabLabel: counterId === 'pm_pet_liquor' ? '📦 Port Mercer Runs' : '🥡 Lunch Deliveries',
       actions: [
         {
           label: this.phase === 'in_transit' ? '🏃 Back to Delivery' : '🚶 Back to the Street',
@@ -1615,8 +2093,21 @@ export class PorterGameScene extends Phaser.Scene {
     }
 
     const counter = PORTER_FOOD_COUNTERS[counterId];
-    const prevHp = Math.round(this.health);
     this.career.bankBalance = Math.round((this.career.bankBalance - item.cost) * 100) / 100;
+
+    if (item.isPetFood) {
+      this.career.petFoodPacks = (this.career.petFoodPacks ?? 0) + 1;
+      this.saveCareerState();
+      this.spawnFloatingAlert(this.playerX, this.playerY - 20, '🦎 +1 Critter Chow!', '#4ade80');
+      this.hud?.onLog?.(
+        `🦎 Bought ${item.name} (-$${item.cost.toFixed(2)}) at ${counter.venueName}! Carrying ${this.career.petFoodPacks} pack(s) — haul up Toby's 3-story walk-up (NW Dock St) to feed Spike & Pretzel!`,
+        'pickup'
+      );
+      this.openFoodCounterDialog(counterId, 'result');
+      return;
+    }
+
+    const prevHp = Math.round(this.health);
     this.health = Math.min(100, this.health + item.healHp);
     this.stamina = Math.min(100, this.stamina + item.restoreStamina);
     this.career.health = Math.round(this.health);
@@ -1647,9 +2138,18 @@ export class PorterGameScene extends Phaser.Scene {
     }
   }
 
+  private handleFoodCartClick() {
+    if (this.isPaused || this.isDialogueOpen || this.isRetreating || !this.foodCart.isActive()) return;
+    if (this.foodCart.isNearPlayer(this.playerX, this.playerY, 128)) {
+      this.openFoodCounterDialog('pm_food_cart');
+    }
+  }
+
   private findNearestUnlockedFoodCounter(maxDistPx: number) {
     let best: { id: PorterFoodCounterId; pos: { x: number; y: number }; dist: number } | null = null;
     for (const counter of Object.values(PORTER_FOOD_COUNTERS)) {
+      if (counter.id === 'pm_food_cart') continue; // Mobile cart handled via FoodCartSystem
+      if (!this.isInCurrentRealm(counter)) continue;
       if (counter.requiredZone && !this.career.unlockedZones.includes(counter.requiredZone)) continue;
       const pos = this.map.gridToScreen(counter.npcPos.x, counter.npcPos.y);
       const dist = Phaser.Math.Distance.Between(this.playerX, this.playerY, pos.x, pos.y);
@@ -1664,6 +2164,7 @@ export class PorterGameScene extends Phaser.Scene {
     if (this.isPaused || this.isDialogueOpen || this.isRetreating) return;
 
     const loc = PORTER_LOCATIONS[locationId];
+    if (!this.isInCurrentRealm(loc)) return;
     const pos = this.map.gridToScreen(loc.npcPos.x, loc.npcPos.y);
     const dist = Phaser.Math.Distance.Between(this.playerX, this.playerY, pos.x, pos.y);
 
@@ -1672,8 +2173,22 @@ export class PorterGameScene extends Phaser.Scene {
       return;
     }
 
+    if (locationId === 'pm_pet_liquor' && dist < 116) {
+      if (this.phase === 'in_transit' && this.activeJob.destinationLocationId === 'pm_pet_liquor') {
+        this.completeDelivery();
+        return;
+      }
+      this.openFoodCounterDialog('pm_pet_liquor');
+      return;
+    }
+
     if (locationId === 'cedar_bus_depot' && dist < 116) {
       this.openBusDepotDialog();
+      return;
+    }
+
+    if (locationId === 'pm_bus_terminal' && dist < 116) {
+      this.openPortMercerTerminalDialog();
       return;
     }
 
@@ -1715,6 +2230,7 @@ export class PorterGameScene extends Phaser.Scene {
   private findNearestUnlockedNpc(maxDistPx: number): PorterLocationConfig | null {
     let best: { loc: PorterLocationConfig; dist: number } | null = null;
     for (const loc of Object.values(PORTER_LOCATIONS)) {
+      if (!this.isInCurrentRealm(loc) || loc.isLandmarkOnly) continue;
       if (loc.requiredZone && !this.career.unlockedZones.includes(loc.requiredZone)) continue;
       const pos = this.map.gridToScreen(loc.npcPos.x, loc.npcPos.y);
       const dist = Phaser.Math.Distance.Between(this.playerX, this.playerY, pos.x, pos.y);
@@ -1745,9 +2261,11 @@ export class PorterGameScene extends Phaser.Scene {
     if (this.isPaused) return;
     const deltaSec = Math.min(delta / 1000, 0.05);
 
-    // 1. Always animate neighborhood traffic & dog walkers in real time
+    // 1. Always animate neighborhood traffic, dog walkers, factory smog & traveling food cart in real time
     this.traffic.update(deltaSec);
     this.pedestrians.update(deltaSec, time);
+    this.smogClouds.update(deltaSec);
+    this.foodCart.update(deltaSec, time, this.playerX, this.playerY, this.isDialogueOpen);
     this.drawObjectiveBeacons(time);
 
     // 2. Tick delivery timer while parcel is in transit
@@ -1770,11 +2288,16 @@ export class PorterGameScene extends Phaser.Scene {
         this.clearNavigationPath();
       }
 
-      // Speed scales smoothly with stamina, injury limp (low health), and friendly dog-walker personal space
+      // Speed scales smoothly with stamina, injury limp, cracked sidewalks, factory smog, and dog-walker space
+      const curCellGrid = this.map.screenToGrid(this.playerX, this.playerY);
+      const curToken = this.map.getRealmManager().resolveCellAt(curCellGrid.x, curCellGrid.y).token ?? '...';
+      const crackedFactor = curToken === '-cr' ? 0.84 : 1.0;
+      const curSmog = this.isStreetRealm() ? this.smogClouds.getSmogIntensityAt(this.playerX, this.playerY) : 0;
+      const smogSpeedFactor = curSmog > 0.2 ? 0.86 : 1.0;
       const staminaFactor = 0.48 + 0.52 * (this.stamina / 100);
       const healthFactor = this.health < 50 ? 0.85 + 0.15 * (this.health / 50) : 1.0;
       const crowdFactor = this.pedestrians.getCrowdSpeedFactor(this.playerX, this.playerY);
-      const speed = 162 * staminaFactor * healthFactor * crowdFactor;
+      const speed = 162 * staminaFactor * healthFactor * crowdFactor * crackedFactor * smogSpeedFactor;
 
       if (usingKeyboard) {
         const len = Math.hypot(ix, iy);
@@ -1845,26 +2368,41 @@ export class PorterGameScene extends Phaser.Scene {
       }
     }
 
-    // 4. Grid cell tracking, cutaway updates, exposure/stamina, and avenue crossing counter
+    // 4. Grid cell tracking, stairwell portals, cutaway updates, exposure/stamina, and avenue crossing counter
     const gridPos = this.map.screenToGrid(this.playerX, this.playerY);
     if (gridPos.x !== this.lastGridCell.x || gridPos.y !== this.lastGridCell.y) {
       this.lastGridCell = { x: gridPos.x, y: gridPos.y };
       this.map.checkBuildingCutaway(gridPos.x, gridPos.y);
 
-      // Track East <-> West Maple Avenue crossings
-      if (this.phase === 'in_transit') {
+      // Shared stairwell portal traversal (e.g. Toby's 3-story walk-up 1F <-> 2F <-> 3F)
+      if (!this.isDialogueOpen && !this.isRetreating && time >= this.portalCooldownUntilMs) {
+        const portal = this.map.getRealmManager().getPortalAt(gridPos.x, gridPos.y);
+        if (portal) {
+          const arrow = portal.variant === 'stairs_up' ? '⬆️' : '⬇️';
+          const label = portal.name ?? (portal.variant === 'stairs_up' ? 'Upstairs' : 'Downstairs');
+          this.loadPorterRealm(portal.targetRealm, portal.targetPosition);
+          this.spawnFloatingAlert(this.playerX, this.playerY - 22, `${arrow} ${label}`, '#fde047');
+          this.hud?.onLog?.(`${arrow} Took stairs: ${label}.`, 'system');
+          this.pushTelemetry(true);
+          return;
+        }
+      }
+
+      // Track East <-> West Avenue crossings
+      if (this.phase === 'in_transit' && this.isStreetRealm()) {
+        const aveName = this.activeChapter === 'chapter2' ? 'Mercer Blvd' : 'Maple Ave';
         if (gridPos.x <= this.scenario.westSidewalkCol && this.lastAvenueSide === 'east') {
           this.lastAvenueSide = 'west';
           this.avenueCrossings += 1;
           this.hud?.onLog?.(
-            `🚶 Crossed to Shaded West Side of Maple Ave (Total crossings: ${this.avenueCrossings}).`,
+            `🚶 Crossed to Shaded West Side of ${aveName} (Total crossings: ${this.avenueCrossings}).`,
             'system'
           );
         } else if (gridPos.x >= this.scenario.eastSidewalkCol && this.lastAvenueSide === 'west') {
           this.lastAvenueSide = 'east';
           this.avenueCrossings += 1;
           this.hud?.onLog?.(
-            `🚶 Crossed to Sunny East Side of Maple Ave (Total crossings: ${this.avenueCrossings}).`,
+            `🚶 Crossed to Sunny East Side of ${aveName} (Total crossings: ${this.avenueCrossings}).`,
             'system'
           );
         }
@@ -1877,20 +2415,45 @@ export class PorterGameScene extends Phaser.Scene {
     // Determine terrain type & sun/shade exposure
     const cellData = this.map.getRealmManager().resolveCellAt(gridPos.x, gridPos.y);
     const token = cellData.token ?? '...';
-    const isIndoors = token.startsWith('_') || token.startsWith('+');
-    const isRoad = token === '=rd' || token === '=in' || token === '=cw' || token === '=ce';
+    const isStreet = this.isStreetRealm();
+    const isIndoors = !isStreet || token.startsWith('_') || token.startsWith('+');
+    const isRoad = isStreet && (token === '=rd' || token === '=in' || token === '=cw' || token === '=ce');
+    const isCrackedSidewalk = isStreet && token === '-cr';
 
     // Record last safe sidewalk / indoor point for near-miss rapid retreat!
     if (!isRoad && !this.isRetreating) {
       this.lastSafePos = { x: this.playerX, y: this.playerY };
     }
 
-    // Update stamina based on movement, weather & safe shelter (Health only heals by eating at the Diner!)
+    // Update stamina based on movement, weather, cracked sidewalks, factory smog & shelter
+    const smogIntensity = isStreet && !isIndoors ? this.smogClouds.getSmogIntensityAt(this.playerX, this.playerY) : 0;
+    const inSmogCloud = smogIntensity > 0.15;
+    if (inSmogCloud && !this.wasInSmog && time >= this.smogAlertCooldownMs && !this.isDialogueOpen) {
+      this.smogAlertCooldownMs = time + 4500;
+      this.spawnFloatingAlert(this.playerX, this.playerY - 22, '🌫️ Heavy Factory Smog! (-Stamina)', '#a3e635');
+      this.hud?.onLog?.(
+        '🌫️ Entered a factory smog vapor cloud! Stamina drains rapidly—dash clear or grab a Smog Cooler from Margo’s rolling cart!',
+        'warning'
+      );
+    }
+    this.wasInSmog = inSmogCloud;
+
     if (this.phase === 'in_transit' || this.phase === 'awaiting_pickup' || this.phase === 'free_roam') {
       const exposure = this.weatherShade.getExposureAt(gridPos.x, isIndoors, isRoad);
-      const rate = this.weatherShade.getStaminaRatePerSec(exposure, isMoving);
+      const rate = this.weatherShade.getStaminaRatePerSec(exposure, isMoving, isCrackedSidewalk, smogIntensity);
       this.lastStaminaRate = rate;
       this.stamina = Phaser.Math.Clamp(this.stamina + rate * deltaSec, 0, 100);
+
+      // Slowly tick Toby's exotic pets' hunger while active in Chapter 2 streets
+      if (this.activeChapter === 'chapter2' && isStreet && !this.isDialogueOpen) {
+        const curHunger = typeof this.career.petHunger === 'number' ? this.career.petHunger : 35;
+        this.career.petHunger = Math.max(0, curHunger - 0.32 * deltaSec);
+        this.petHungerSaveAccum += deltaSec;
+        if (this.petHungerSaveAccum >= 5) {
+          this.petHungerSaveAccum = 0;
+          this.saveCareerState();
+        }
+      }
 
       // Pushing forward with zero stamina drains Health slightly (faster in weather penalty zones)
       if (isMoving && this.stamina <= 0.01 && !this.isRetreating && !this.isDialogueOpen && this.health > 0) {
@@ -2014,6 +2577,73 @@ export class PorterGameScene extends Phaser.Scene {
       }
     }
 
+    // 6b. Chapter 2 gritty street hazards: mean guard dogs & corner thugs
+    if (isStreet && this.scenario.grittyMode && !this.isRetreating && !this.isDialogueOpen && time >= this.invulnUntilMs) {
+      const hitHazard = this.pedestrians.checkHazardCollision(this.playerX, this.playerY, time);
+      if (hitHazard) {
+        if (hitHazard.kind === 'dog_bite') {
+          const dmg = 10;
+          this.health = Math.max(0, this.health - dmg);
+          this.career.health = Math.round(this.health);
+          this.saveCareerState();
+          this.cameras.main.shake(100, 0.004);
+          this.spawnFloatingAlert(this.playerX, this.playerY - 20, `🐶 Dog Bite! (-${dmg} HP)`, '#fb923c');
+          this.hud?.onLog?.(
+            `🐶 GRRR! A mean guard dog nipped your ankle! (-${dmg} HP | Health: ${Math.round(this.health)}%)`,
+            'warning'
+          );
+          if (this.health <= 0) {
+            this.triggerHealthKnockout('traffic');
+            return;
+          }
+          this.pushTelemetry(true);
+        } else if (hitHazard.kind === 'thug') {
+          const dmg = 15;
+          const mugCash = 3;
+          this.health = Math.max(0, this.health - dmg);
+          this.career.health = Math.round(this.health);
+          this.career.bankBalance = Math.round((this.career.bankBalance - mugCash) * 100) / 100;
+          const condDmg = this.phase === 'in_transit' ? 20 : 0;
+          if (condDmg > 0) {
+            this.packageCondition = Math.max(0, this.packageCondition - condDmg);
+          }
+          this.saveCareerState();
+          this.cameras.main.shake(140, 0.006);
+          this.spawnFloatingAlert(
+            this.playerX,
+            this.playerY - 22,
+            condDmg > 0
+              ? `👊 Thug! -${dmg} HP · -$${mugCash} · -${condDmg}% Cond`
+              : `👊 Corner Thug! (-${dmg} HP · -$${mugCash})`,
+            '#f43f5e'
+          );
+          this.hud?.onLog?.(
+            `👊 Corner thug at ${hitHazard.label} shoved you and grabbed $${mugCash.toFixed(2)}! (-${dmg} HP${condDmg > 0 ? ` · -${condDmg}% parcel` : ''})`,
+            'danger'
+          );
+          if (this.health <= 0) {
+            this.triggerHealthKnockout('traffic');
+            return;
+          }
+          if (this.phase === 'in_transit' && this.packageCondition <= 0) {
+            this.failDelivery();
+            return;
+          }
+          this.pushTelemetry(true);
+        }
+      }
+    }
+
+    // Show Port Mercer indoor tags only when inside the corresponding building
+    if (this.pmLabels.length > 0) {
+      for (const item of this.pmLabels) {
+        if (!item.rect) continue;
+        const r = item.rect;
+        const inside = gridPos.x >= r.minX && gridPos.x <= r.maxX && gridPos.y >= r.minY && gridPos.y <= r.maxY;
+        item.text.setVisible(inside);
+      }
+    }
+
     // Show Cedar Street Bus Depot indoor tags ("TICKETS $100" / "JOBS AD") only while inside the depot
     if (this.depotLabels.length > 0) {
       const r = PORTER_LOCATIONS.cedar_bus_depot.buildingRect;
@@ -2062,11 +2692,19 @@ export class PorterGameScene extends Phaser.Scene {
         }
       }
 
-      if (this.pendingPosterRead && !this.isDialogueOpen) {
+      if (this.pendingPosterRead && !this.isDialogueOpen && this.currentRealmId === 'maple-avenue-realm') {
         const posterPos = this.map.gridToScreen(BUS_DEPOT_POSTER_POS.x, BUS_DEPOT_POSTER_POS.y);
         if (Phaser.Math.Distance.Between(this.playerX, this.playerY, posterPos.x, posterPos.y) < 76) {
           this.clearNavigationPath();
           this.openHiringPosterDialog();
+        }
+      }
+
+      if (this.pendingTerrariumInteract && !this.isDialogueOpen && this.currentRealmId === 'toby-floor3-realm') {
+        const tPos = this.map.gridToScreen(TOBY_TERRARIUM_POS.x, TOBY_TERRARIUM_POS.y);
+        if (Phaser.Math.Distance.Between(this.playerX, this.playerY, tPos.x, tPos.y) < 76) {
+          this.clearNavigationPath();
+          this.openTobyTerrariumDialog();
         }
       }
 
@@ -2081,17 +2719,34 @@ export class PorterGameScene extends Phaser.Scene {
       }
 
       if (this.suppressAutoTalkId) {
-        const supLoc = PORTER_LOCATIONS[this.suppressAutoTalkId as PorterLocationId];
-        const supCounter = PORTER_FOOD_COUNTERS[this.suppressAutoTalkId as PorterFoodCounterId];
-        const supGridPos = supLoc?.npcPos ?? supCounter?.npcPos;
-        if (supGridPos) {
-          const supPos = this.map.gridToScreen(supGridPos.x, supGridPos.y);
-          if (Phaser.Math.Distance.Between(this.playerX, this.playerY, supPos.x, supPos.y) > 54) {
+        if (this.suppressAutoTalkId === 'pm_food_cart') {
+          if (!this.foodCart.isNearPlayer(this.playerX, this.playerY, 64)) {
             this.suppressAutoTalkId = null;
           }
         } else {
-          this.suppressAutoTalkId = null;
+          const supLoc = PORTER_LOCATIONS[this.suppressAutoTalkId as PorterLocationId];
+          const supCounter = PORTER_FOOD_COUNTERS[this.suppressAutoTalkId as PorterFoodCounterId];
+          const supGridPos = supLoc?.npcPos ?? supCounter?.npcPos;
+          if (supGridPos) {
+            const supPos = this.map.gridToScreen(supGridPos.x, supGridPos.y);
+            if (Phaser.Math.Distance.Between(this.playerX, this.playerY, supPos.x, supPos.y) > 54) {
+              this.suppressAutoTalkId = null;
+            }
+          } else {
+            this.suppressAutoTalkId = null;
+          }
         }
+      }
+
+      // Encountering Margo's Traveling Food Cart on the street pauses her cart and opens her menu
+      if (
+        !this.isDialogueOpen &&
+        this.foodCart.isActive() &&
+        this.suppressAutoTalkId !== 'pm_food_cart' &&
+        (this.phase === 'free_roam' || this.phase === 'in_transit' || this.phase === 'awaiting_pickup') &&
+        this.foodCart.isNearPlayer(this.playerX, this.playerY, 40)
+      ) {
+        this.openFoodCounterDialog('pm_food_cart');
       }
 
       if (this.phase === 'in_transit') {
@@ -2112,11 +2767,17 @@ export class PorterGameScene extends Phaser.Scene {
       } else if (this.phase === 'free_roam' || this.phase === 'awaiting_pickup') {
         const nearCounter = this.findNearestUnlockedFoodCounter(38);
         const nearNpc = this.findNearestUnlockedNpc(38);
-        if (nearCounter && nearCounter.id !== this.suppressAutoTalkId && (!nearNpc || nearCounter.id === 'elm_bakery_pastry' || nearNpc.id === 'cedar_diner')) {
+        if (
+          nearCounter &&
+          nearCounter.id !== this.suppressAutoTalkId &&
+          (!nearNpc || nearCounter.id === 'elm_bakery_pastry' || nearNpc.id === 'cedar_diner' || nearNpc.id === 'pm_pet_liquor')
+        ) {
           this.openFoodCounterDialog(nearCounter.id);
         } else if (nearNpc && nearNpc.id !== this.suppressAutoTalkId) {
           if (nearNpc.id === 'cedar_bus_depot') {
             this.openBusDepotDialog();
+          } else if (nearNpc.id === 'pm_bus_terminal') {
+            this.openPortMercerTerminalDialog();
           } else {
             const hasJobs = this.getJobsOfferedByNpc(nearNpc.id).length > 0;
             if (hasJobs || this.trackedLeadLocationId === nearNpc.id) {
@@ -2222,10 +2883,18 @@ export class PorterGameScene extends Phaser.Scene {
     this.clearNavigationPath();
     this.parcelBadge.setVisible(false);
 
-    // Transport player to the nearest unlocked food vendor (could be Diner or Bakery!)
+    // If knocked out inside Toby's 2F/3F walk-up, return to Port Mercer street realm first
+    if (!this.isStreetRealm()) {
+      this.loadPorterRealm(this.scenario.realmId, PORTER_FOOD_COUNTERS.pm_pet_liquor.recoveryPos);
+    }
+
+    // Transport player to the nearest unlocked food vendor in the current chapter
     const nearest = this.findNearestUnlockedFoodCounter(Number.POSITIVE_INFINITY);
-    const vendor = PORTER_FOOD_COUNTERS[nearest?.id ?? 'cedar_diner'];
-    const paidItems = vendor.menu.filter(item => !item.brokeFallback).sort((a, b) => a.cost - b.cost);
+    const fallbackVendorId: PorterFoodCounterId = this.activeChapter === 'chapter2' ? 'pm_pet_liquor' : 'cedar_diner';
+    const vendor = PORTER_FOOD_COUNTERS[nearest?.id ?? fallbackVendorId];
+    const paidItems = vendor.menu
+      .filter(item => !item.brokeFallback && !item.isPetFood)
+      .sort((a, b) => a.cost - b.cost);
     const cheapestItem = paidItems[0] ?? vendor.menu[0];
 
     // Charge cheapest menu item (+ any pending run citations) and restore ONLY that item's HP & Stamina
@@ -2320,9 +2989,24 @@ export class PorterGameScene extends Phaser.Scene {
       return;
     }
 
-    const posterPos = this.map.gridToScreen(BUS_DEPOT_POSTER_POS.x, BUS_DEPOT_POSTER_POS.y);
-    if (Phaser.Math.Distance.Between(this.playerX, this.playerY, posterPos.x, posterPos.y) < 62) {
-      this.openHiringPosterDialog();
+    if (this.currentRealmId === 'maple-avenue-realm') {
+      const posterPos = this.map.gridToScreen(BUS_DEPOT_POSTER_POS.x, BUS_DEPOT_POSTER_POS.y);
+      if (Phaser.Math.Distance.Between(this.playerX, this.playerY, posterPos.x, posterPos.y) < 62) {
+        this.openHiringPosterDialog();
+        return;
+      }
+    }
+
+    if (this.currentRealmId === 'toby-floor3-realm') {
+      const tPos = this.map.gridToScreen(TOBY_TERRARIUM_POS.x, TOBY_TERRARIUM_POS.y);
+      if (Phaser.Math.Distance.Between(this.playerX, this.playerY, tPos.x, tPos.y) < 76) {
+        this.openTobyTerrariumDialog();
+        return;
+      }
+    }
+
+    if (this.foodCart.isActive() && this.foodCart.isNearPlayer(this.playerX, this.playerY, 82)) {
+      this.openFoodCounterDialog('pm_food_cart');
       return;
     }
 
@@ -2662,33 +3346,36 @@ export class PorterGameScene extends Phaser.Scene {
 
     if (this.phase === 'awaiting_pickup') {
       const originLoc = this.getOriginLocation();
-      const p = this.map.gridToScreen(originLoc.npcPos.x, originLoc.npcPos.y);
-      this.beaconGraphics.lineStyle(2.5, 0xfbbf24, 0.9);
-      this.beaconGraphics.strokeCircle(p.x, p.y, 18 * pulse);
+      if (this.isInCurrentRealm(originLoc)) {
+        const p = this.map.gridToScreen(originLoc.npcPos.x, originLoc.npcPos.y);
+        this.beaconGraphics.lineStyle(2.5, 0xfbbf24, 0.9);
+        this.beaconGraphics.strokeCircle(p.x, p.y, 18 * pulse);
+      }
     } else if (this.phase === 'in_transit') {
       const destLoc = this.getDestinationLocation();
-      if (destLoc.buildingGroup === 'metro_tower' && destLoc.entrancePos) {
-        // Guide courier to Metro Commerce Tower's front double doors while outdoors;
-        // once indoors, rely on the suite plaques so finding the room number is part of the challenge!
-        const r = destLoc.buildingRect;
-        const g = this.map.screenToGrid(this.playerX, this.playerY);
-        const inTower = g.x >= r.minX && g.x <= r.maxX && g.y >= r.minY && g.y <= r.maxY;
-        if (!inTower) {
-          const ep = this.map.gridToScreen(destLoc.entrancePos.x, destLoc.entrancePos.y);
+      if (this.isInCurrentRealm(destLoc)) {
+        if (destLoc.buildingGroup === 'metro_tower' && destLoc.entrancePos) {
+          const r = destLoc.buildingRect;
+          const g = this.map.screenToGrid(this.playerX, this.playerY);
+          const inTower = g.x >= r.minX && g.x <= r.maxX && g.y >= r.minY && g.y <= r.maxY;
+          if (!inTower) {
+            const ep = this.map.gridToScreen(destLoc.entrancePos.x, destLoc.entrancePos.y);
+            this.beaconGraphics.lineStyle(2.5, 0x38bdf8, 0.95);
+            this.beaconGraphics.strokeCircle(ep.x + this.tileSize / 2, ep.y, 22 * pulse);
+            this.beaconGraphics.fillStyle(0x38bdf8, 0.16);
+            this.beaconGraphics.fillCircle(ep.x + this.tileSize / 2, ep.y, 15 * pulse);
+          }
+        } else {
+          const p = this.map.gridToScreen(destLoc.npcPos.x, destLoc.npcPos.y);
           this.beaconGraphics.lineStyle(2.5, 0x38bdf8, 0.95);
-          this.beaconGraphics.strokeCircle(ep.x + this.tileSize / 2, ep.y, 22 * pulse);
+          this.beaconGraphics.strokeCircle(p.x, p.y, 20 * pulse);
           this.beaconGraphics.fillStyle(0x38bdf8, 0.16);
-          this.beaconGraphics.fillCircle(ep.x + this.tileSize / 2, ep.y, 15 * pulse);
+          this.beaconGraphics.fillCircle(p.x, p.y, 14 * pulse);
         }
-      } else {
-        const p = this.map.gridToScreen(destLoc.npcPos.x, destLoc.npcPos.y);
-        this.beaconGraphics.lineStyle(2.5, 0x38bdf8, 0.95);
-        this.beaconGraphics.strokeCircle(p.x, p.y, 20 * pulse);
-        this.beaconGraphics.fillStyle(0x38bdf8, 0.16);
-        this.beaconGraphics.fillCircle(p.x, p.y, 14 * pulse);
       }
     } else if (this.phase === 'free_roam') {
       for (const loc of Object.values(PORTER_LOCATIONS)) {
+        if (!this.isInCurrentRealm(loc) || loc.isLandmarkOnly) continue;
         if (loc.requiredZone && !this.career.unlockedZones.includes(loc.requiredZone)) continue;
         const hasJobs = this.getJobsOfferedByNpc(loc.id).length > 0;
         const isTracked = this.trackedLeadLocationId === loc.id;
@@ -2707,36 +3394,60 @@ export class PorterGameScene extends Phaser.Scene {
       }
     }
 
-    // Highlight Cedar Street Bus Depot ticket counter & jobs poster when relevant
-    const canBuyTicket =
-      !this.career.chapter1Complete && this.career.bankBalance + 0.0001 >= CHAPTER1_BUS_TICKET_COST;
-    if (canBuyTicket) {
-      const wp = this.map.gridToScreen(
-        PORTER_LOCATIONS.cedar_bus_depot.npcPos.x,
-        PORTER_LOCATIONS.cedar_bus_depot.npcPos.y
-      );
-      this.beaconGraphics.lineStyle(3, 0xc084fc, 0.95);
-      this.beaconGraphics.strokeCircle(wp.x, wp.y, 21 * pulse);
-      this.beaconGraphics.fillStyle(0xc084fc, 0.2);
-      this.beaconGraphics.fillCircle(wp.x, wp.y, 14 * pulse);
-    } else if (!this.career.hasReadDispatchPoster && this.phase === 'free_roam') {
-      const pp = this.map.gridToScreen(BUS_DEPOT_POSTER_POS.x, BUS_DEPOT_POSTER_POS.y);
-      this.beaconGraphics.lineStyle(2.4, 0xfde047, 0.92);
-      this.beaconGraphics.strokeCircle(pp.x, pp.y, 17 * pulse);
-      const wp = this.map.gridToScreen(
-        PORTER_LOCATIONS.cedar_bus_depot.npcPos.x,
-        PORTER_LOCATIONS.cedar_bus_depot.npcPos.y
-      );
-      this.beaconGraphics.lineStyle(2, 0xa855f7, 0.85);
-      this.beaconGraphics.strokeCircle(wp.x, wp.y, 17 * pulse);
+    // Highlight Cedar Street Bus Depot ticket counter & jobs poster when relevant (Maple Ave only)
+    if (this.currentRealmId === 'maple-avenue-realm') {
+      const canBuyTicket =
+        !this.career.chapter1Complete && this.career.bankBalance + 0.0001 >= CHAPTER1_BUS_TICKET_COST;
+      if (canBuyTicket) {
+        const wp = this.map.gridToScreen(
+          PORTER_LOCATIONS.cedar_bus_depot.npcPos.x,
+          PORTER_LOCATIONS.cedar_bus_depot.npcPos.y
+        );
+        this.beaconGraphics.lineStyle(3, 0xc084fc, 0.95);
+        this.beaconGraphics.strokeCircle(wp.x, wp.y, 21 * pulse);
+        this.beaconGraphics.fillStyle(0xc084fc, 0.2);
+        this.beaconGraphics.fillCircle(wp.x, wp.y, 14 * pulse);
+      } else if (!this.career.hasReadDispatchPoster && this.phase === 'free_roam') {
+        const pp = this.map.gridToScreen(BUS_DEPOT_POSTER_POS.x, BUS_DEPOT_POSTER_POS.y);
+        this.beaconGraphics.lineStyle(2.4, 0xfde047, 0.92);
+        this.beaconGraphics.strokeCircle(pp.x, pp.y, 17 * pulse);
+        const wp = this.map.gridToScreen(
+          PORTER_LOCATIONS.cedar_bus_depot.npcPos.x,
+          PORTER_LOCATIONS.cedar_bus_depot.npcPos.y
+        );
+        this.beaconGraphics.lineStyle(2, 0xa855f7, 0.85);
+        this.beaconGraphics.strokeCircle(wp.x, wp.y, 17 * pulse);
+      }
     }
 
-    // Subtle healing beacons on unlocked food counters (Diner + Bakery Pastry Counter) whenever injured
+    // Highlight Toby's walk-up stairs or 3F terrarium when Toby's pets need feeding
+    if (this.currentRealmId === 'port-mercer-realm' && this.phase === 'free_roam') {
+      const hunger = this.career.petHunger ?? 35;
+      const packs = this.career.petFoodPacks ?? 0;
+      if (hunger < 60 && packs > 0) {
+        const sp = this.map.gridToScreen(
+          PORTER_LOCATIONS.pm_toby_walkup.npcPos.x,
+          PORTER_LOCATIONS.pm_toby_walkup.npcPos.y
+        );
+        this.beaconGraphics.lineStyle(2.6, 0x4ade80, 0.95);
+        this.beaconGraphics.strokeCircle(sp.x, sp.y, 19 * pulse);
+      }
+    } else if (this.currentRealmId === 'toby-floor3-realm') {
+      const tp = this.map.gridToScreen(TOBY_TERRARIUM_POS.x, TOBY_TERRARIUM_POS.y);
+      const needsFood = (this.career.petHunger ?? 35) < 85;
+      if (needsFood) {
+        this.beaconGraphics.lineStyle(2.8, 0x4ade80, 0.95);
+        this.beaconGraphics.strokeCircle(tp.x, tp.y, 20 * pulse);
+      }
+    }
+
+    // Subtle healing beacons on unlocked food counters in the current realm whenever injured
     if (this.health < 100 && (this.phase === 'free_roam' || this.phase === 'in_transit')) {
       for (const counter of Object.values(PORTER_FOOD_COUNTERS)) {
+        if (!this.isInCurrentRealm(counter)) continue;
         if (counter.requiredZone && !this.career.unlockedZones.includes(counter.requiredZone)) continue;
         const cp = this.map.gridToScreen(counter.npcPos.x, counter.npcPos.y);
-        const col = counter.id === 'cedar_diner' ? 0xef4444 : 0xf59e0b;
+        const col = counter.id === 'cedar_diner' || counter.id === 'pm_pet_liquor' ? 0xef4444 : 0xf59e0b;
         this.beaconGraphics.lineStyle(2.2, col, 0.88);
         this.beaconGraphics.strokeCircle(cp.x, cp.y, 17 * pulse);
         this.beaconGraphics.fillStyle(col, 0.14);
@@ -2836,6 +3547,8 @@ export class PorterGameScene extends Phaser.Scene {
           kind = 'road';
         } else if (tok === '---') {
           kind = 'sidewalk';
+        } else if (tok === '-cr') {
+          kind = 'cracked';
         } else if (tok.startsWith('+')) {
           kind = 'door';
         } else if (tok.startsWith('|') || tok.startsWith('#') || tok.startsWith('_')) {
@@ -2849,6 +3562,7 @@ export class PorterGameScene extends Phaser.Scene {
     }
 
     return {
+      currentRealmId: this.currentRealmId,
       bounds: { ...bounds },
       cells,
       shadedCols: [...this.scenario.shadedCols],
@@ -2862,12 +3576,19 @@ export class PorterGameScene extends Phaser.Scene {
     const gridPos = this.map.screenToGrid(this.playerX, this.playerY);
     const cellData = this.map.getRealmManager().resolveCellAt(gridPos.x, gridPos.y);
     const token = cellData.token ?? '...';
-    const isIndoors = token.startsWith('_') || token.startsWith('+');
-    const isRoad = token === '=rd' || token === '=in' || token === '=cw' || token === '=ce';
+    const isStreet = this.isStreetRealm();
+    const isIndoors = !isStreet || token.startsWith('_') || token.startsWith('+');
+    const isRoad = isStreet && (token === '=rd' || token === '=in' || token === '=cw' || token === '=ce');
+    const onCrackedSidewalk = isStreet && token === '-cr';
+    const inSmogCloud = isStreet && !isIndoors && this.smogClouds.getSmogIntensityAt(this.playerX, this.playerY) > 0.15;
     const exposure = this.weatherShade.getExposureAt(gridPos.x, isIndoors, isRoad);
 
     const nextInter = this.traffic.getNearestIntersectionAhead(gridPos.y);
-    const nextSignalText = nextInter
+    const nextSignalText = !isStreet
+      ? this.currentRealmId === 'toby-floor3-realm'
+        ? "Toby's Apt (3F)"
+        : "Toby's Walk-Up (2F)"
+      : nextInter
       ? nextInter.broken
         ? `${nextInter.streetName}: ⚠️ BROKEN (Flashing Yellow)`
         : `${nextInter.streetName}: N/S ${nextInter.nsColor} · E/W ${nextInter.ewColor} (${nextInter.secondsToNextChange.toFixed(0)}s)`
@@ -2879,6 +3600,7 @@ export class PorterGameScene extends Phaser.Scene {
 
     const availableNpcPins: MinimapDynamicSnapshot['availableNpcPins'] = [];
     for (const loc of Object.values(PORTER_LOCATIONS)) {
+      if (!this.isInCurrentRealm(loc) || loc.isLandmarkOnly) continue;
       if (loc.requiredZone && !this.career.unlockedZones.includes(loc.requiredZone)) continue;
       const hasJobs = this.getJobsOfferedByNpc(loc.id).length > 0;
       const isTrackedLead = this.trackedLeadLocationId === loc.id;
@@ -2893,7 +3615,10 @@ export class PorterGameScene extends Phaser.Scene {
       }
     }
 
-    const trackedLoc = this.trackedLeadLocationId ? PORTER_LOCATIONS[this.trackedLeadLocationId] : null;
+    const trackedLoc =
+      this.trackedLeadLocationId && this.isInCurrentRealm(PORTER_LOCATIONS[this.trackedLeadLocationId])
+        ? PORTER_LOCATIONS[this.trackedLeadLocationId]
+        : null;
     const trackedLeadPos = trackedLoc
       ? { x: trackedLoc.npcPos.x, y: trackedLoc.npcPos.y, label: `${trackedLoc.npcName} (${trackedLoc.buildingName})` }
       : null;
@@ -2918,31 +3643,46 @@ export class PorterGameScene extends Phaser.Scene {
       foodCounterHealPins:
         this.health < 100
           ? Object.values(PORTER_FOOD_COUNTERS)
-              .filter(c => !c.requiredZone || this.career.unlockedZones.includes(c.requiredZone))
+              .filter(
+                c =>
+                  c.id !== 'pm_food_cart' &&
+                  this.isInCurrentRealm(c) &&
+                  (!c.requiredZone || this.career.unlockedZones.includes(c.requiredZone))
+              )
               .map(c => ({
                 x: c.npcPos.x,
                 y: c.npcPos.y,
-                isPrimaryDiner: c.id === 'cedar_diner'
+                isPrimaryDiner: c.id === 'cedar_diner' || c.id === 'pm_pet_liquor'
               }))
           : [],
+      foodCartPos: this.foodCart.isActive() ? this.foodCart.getGridPosition() : null,
       busTicketReadyPin:
-        !this.career.chapter1Complete && this.career.bankBalance + 0.0001 >= CHAPTER1_BUS_TICKET_COST
+        this.currentRealmId === 'maple-avenue-realm' &&
+        !this.career.chapter1Complete &&
+        this.career.bankBalance + 0.0001 >= CHAPTER1_BUS_TICKET_COST
           ? { ...PORTER_LOCATIONS.cedar_bus_depot.npcPos }
           : null
     };
 
     this.hud?.onTelemetry?.({
+      activeChapter: this.activeChapter,
+      currentRealmId: this.currentRealmId,
       dayLoop: this.dayLoop,
       activeJob: this.activeJob,
       phase: this.phase,
       trackedLeadLabel: trackedLeadPos ? trackedLeadPos.label : null,
       busTicketGoal: CHAPTER1_BUS_TICKET_COST,
       chapter1Complete: Boolean(this.career.chapter1Complete),
+      petFoodPacks: this.career.petFoodPacks ?? 0,
+      petHunger: Math.round(this.career.petHunger ?? 35),
+      petsFedCount: this.career.petsFedCount ?? 0,
+      onCrackedSidewalk,
+      inSmogCloud,
       elapsedSec: this.elapsedSec,
       health: Math.round(this.health),
       stamina: Math.round(this.stamina),
       staminaRate: this.lastStaminaRate,
-      inPenaltyZone: this.weatherShade.isPenaltyZone(exposure),
+      inPenaltyZone: inSmogCloud || onCrackedSidewalk || this.weatherShade.isPenaltyZone(exposure),
       packageCondition: this.packageCondition,
       bankBalance: this.career.bankBalance,
       liveTip: payment.tip,
@@ -2988,6 +3728,10 @@ export class PorterGameScene extends Phaser.Scene {
       openedChests: [],
       hasReadDispatchPoster: false,
       chapter1Complete: false,
+      petFoodPacks: 0,
+      petHunger: 35,
+      petsFedCount: 0,
+      lastChapter: 'chapter1',
       recordsByJob: {}
     };
     try {
@@ -3013,6 +3757,10 @@ export class PorterGameScene extends Phaser.Scene {
           openedChests: Array.isArray(parsed.openedChests) ? parsed.openedChests : [],
           hasReadDispatchPoster: Boolean(parsed.hasReadDispatchPoster),
           chapter1Complete: Boolean(parsed.chapter1Complete),
+          petFoodPacks: typeof parsed.petFoodPacks === 'number' ? Math.max(0, Math.round(parsed.petFoodPacks)) : 0,
+          petHunger: typeof parsed.petHunger === 'number' ? Phaser.Math.Clamp(parsed.petHunger, 0, 100) : 35,
+          petsFedCount: typeof parsed.petsFedCount === 'number' ? Math.max(0, Math.round(parsed.petsFedCount)) : 0,
+          lastChapter: parsed.lastChapter === 'chapter2' ? 'chapter2' : 'chapter1',
           recordsByJob: parsed.recordsByJob ?? {}
         };
       }

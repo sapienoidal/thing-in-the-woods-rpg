@@ -134,8 +134,15 @@ export const porterGame: GameDefinition = {
     const clockEl = rootEl.querySelector('#pt-clock') as HTMLElement | null;
     const tipEl = rootEl.querySelector('#pt-tip') as HTMLElement | null;
     const crossingsEl = rootEl.querySelector('#pt-crossings') as HTMLElement | null;
+    const goalTitleEl = rootEl.querySelector('#pt-goal-title') as HTMLElement | null;
     const goalBar = rootEl.querySelector('#pt-goal-bar') as HTMLElement | null;
     const goalVal = rootEl.querySelector('#pt-goal-val') as HTMLElement | null;
+    const goalTravelBtn = rootEl.querySelector('#pt-goal-travel-btn') as HTMLButtonElement | null;
+    const busTravelBtn = rootEl.querySelector('#pt-bus-travel-btn') as HTMLButtonElement | null;
+    const mobBusTravelBtn = rootEl.querySelector('#pt-mob-bus-travel-btn') as HTMLButtonElement | null;
+    const petsBlockEl = rootEl.querySelector('#pt-pets-block') as HTMLElement | null;
+    const petsValEl = rootEl.querySelector('#pt-pets-val') as HTMLElement | null;
+    const petsBarEl = rootEl.querySelector('#pt-pets-bar') as HTMLElement | null;
     const healthBar = rootEl.querySelector('#pt-health-bar') as HTMLElement | null;
     const healthVal = rootEl.querySelector('#pt-health-val') as HTMLElement | null;
     const staminaBar = rootEl.querySelector('#pt-stamina-bar') as HTMLElement | null;
@@ -509,6 +516,8 @@ export const porterGame: GameDefinition = {
       jobBoardList.innerHTML = '';
 
       for (const job of PORTER_JOBS) {
+        const isCh2 = job.chapter === 'chapter2';
+        if (isCh2 && !career.chapter1Complete) continue;
         const isUnlocked = career.unlockedJobs.includes(job.id);
         const isCurrent = job.id === activeJob.id && latestTelemetry?.phase !== 'free_roam';
         const rec = career.recordsByJob[job.id] ?? null;
@@ -527,8 +536,8 @@ export const porterGame: GameDefinition = {
         titleEl.textContent = !isUnlocked
           ? '🔒 Undiscovered Route'
           : hasCompletedBefore
-          ? job.title
-          : `💡 Lead at ${originLoc.buildingName}`;
+          ? `${isCh2 ? '[Ch. 2] ' : ''}${job.title}`
+          : `💡 ${isCh2 ? '[Ch. 2] ' : ''}Lead at ${originLoc.buildingName}`;
         const subEl = document.createElement('div');
         subEl.className = 'pt-job-item-sub';
         subEl.textContent = !isUnlocked
@@ -701,15 +710,71 @@ export const porterGame: GameDefinition = {
           bankPillEl.classList.toggle('positive', t.bankBalance > 0);
           bankPillEl.classList.toggle('negative', t.bankBalance < 0);
         }
-        if (zonesPillEl) zonesPillEl.textContent = `${openZonesCount} / ${totalZones} Zones Open`;
+        const isCh2 = t.activeChapter === 'chapter2';
+        if (zonesPillEl) {
+          if (isCh2) {
+            zonesPillEl.textContent =
+              t.currentRealmId === 'toby-floor3-realm'
+                ? "Ch. 2 · Toby's Apt (3F)"
+                : t.currentRealmId === 'toby-floor2-realm'
+                ? "Ch. 2 · Toby's Walk-Up (2F)"
+                : 'Ch. 2 · Port Mercer';
+          } else {
+            zonesPillEl.textContent = `${openZonesCount} / ${totalZones} Zones Open`;
+          }
+        }
         if (jobSubtitleEl) {
           if (isFreeRoam) {
-            jobSubtitleEl.textContent = t.trackedLeadLabel
-              ? `Free Roam — Navigate to ${t.trackedLeadLabel} to hear job details`
-              : 'Free Roam — Visit any NPC with a gold beacon to hear available jobs';
+            if (isCh2) {
+              jobSubtitleEl.textContent = t.trackedLeadLabel
+                ? `Port Mercer — Navigate to ${t.trackedLeadLabel}`
+                : t.currentRealmId === 'toby-floor3-realm'
+                ? "Toby's 3rd-Floor Apartment — Feed Spike & Pretzel with Exotic Critter Chow from Sal's"
+                : t.currentRealmId === 'toby-floor2-realm'
+                ? "Toby's Walk-Up (2nd Floor) — Climb to 3F or head back down to Dock St"
+                : "Port Mercer Harbor District — Feed Toby's 3F pets (NW Dock St) or run hustles from Sal's";
+            } else {
+              jobSubtitleEl.textContent = t.trackedLeadLabel
+                ? `Free Roam — Navigate to ${t.trackedLeadLabel} to hear job details`
+                : 'Free Roam — Visit any NPC with a gold beacon to hear available jobs';
+            }
           } else {
             jobSubtitleEl.textContent = `${t.activeJob.title} — ${t.activeJob.subtitle}`;
           }
+        }
+
+        // Bus Ticket Travel Buttons (Header, Mobile Drawer, and Sidebar Goal Card)
+        const showBusTravel = t.chapter1Complete;
+        const travelLabelShort = isCh2 ? '🚌 Return to Maple Ave' : '🚌 Go to Port Mercer';
+        const travelLabelFull = isCh2
+          ? '🚌 Use Bus Ticket → Return to Maple Ave (Ch. 1)'
+          : '🚌 Use Bus Ticket → Travel to Port Mercer (Ch. 2)';
+        if (busTravelBtn) {
+          busTravelBtn.style.display = showBusTravel ? 'inline-flex' : 'none';
+          busTravelBtn.textContent = travelLabelShort;
+        }
+        if (mobBusTravelBtn) {
+          mobBusTravelBtn.style.display = showBusTravel ? 'block' : 'none';
+          mobBusTravelBtn.textContent = travelLabelFull;
+        }
+        if (goalTravelBtn) {
+          goalTravelBtn.style.display = showBusTravel ? 'block' : 'none';
+          goalTravelBtn.textContent = travelLabelFull;
+        }
+        if (goalTitleEl) {
+          goalTitleEl.textContent = isCh2 ? '🚌 Port Mercer Express' : '🚌 Bus Ticket (Ch. 1)';
+        }
+
+        // Toby's Exotic Pets HUD meter (shown while in Chapter 2)
+        if (petsBlockEl) {
+          petsBlockEl.style.display = isCh2 ? 'block' : 'none';
+        }
+        if (isCh2 && petsValEl && petsBarEl) {
+          const hungry = t.petHunger < 45;
+          petsValEl.textContent = `${t.petHunger}% fed · Chow: ${t.petFoodPacks}`;
+          petsValEl.classList.toggle('hungry', hungry);
+          petsBarEl.style.width = `${t.petHunger}%`;
+          petsBarEl.classList.toggle('hungry', hungry);
         }
 
         // Top Card Status Tab adapts between Active Delivery and Universal Free Roam details
@@ -746,7 +811,7 @@ export const porterGame: GameDefinition = {
           if (t.chapter1Complete) {
             goalBar.style.width = '100%';
             goalBar.classList.add('ready');
-            goalVal.textContent = 'Ticket Punched! ✓';
+            goalVal.textContent = 'Unlimited Pass ✓';
             goalVal.classList.add('ready');
           } else {
             const pct = Math.max(0, Math.min(100, (t.bankBalance / t.busTicketGoal) * 100));
@@ -778,14 +843,17 @@ export const porterGame: GameDefinition = {
         if (exposurePill) {
           const rateSign = t.staminaRate >= 0 ? '+' : '';
           const rateStr = `${rateSign}${t.staminaRate.toFixed(1)}/s`;
-          const zoneLabel =
-            t.exposure === 'shaded'
-              ? 'Shaded'
-              : t.exposure === 'sunny'
-              ? 'Sunny'
-              : t.exposure === 'road'
-              ? 'Roadway'
-              : 'Indoors';
+          const zoneLabel = t.inSmogCloud
+            ? '🌫️ Smog'
+            : t.onCrackedSidewalk
+            ? '🪨 Cracked'
+            : t.exposure === 'shaded'
+            ? 'Shaded'
+            : t.exposure === 'sunny'
+            ? 'Sunny'
+            : t.exposure === 'road'
+            ? 'Roadway'
+            : 'Indoors';
           exposurePill.className = `pt-exposure-pill ${t.exposure}${t.inPenaltyZone ? ' penalty' : ''}`;
           exposurePill.textContent = `${zoneLabel} (${rateStr})`;
         }
@@ -848,6 +916,13 @@ export const porterGame: GameDefinition = {
             mobObjectiveEl.textContent = '🚌 Buy Ticket at Bus Depot!';
           } else if (t.trackedLeadLabel) {
             mobObjectiveEl.textContent = `→ ${t.trackedLeadLabel}`;
+          } else if (isCh2) {
+            mobObjectiveEl.textContent =
+              t.currentRealmId === 'toby-floor3-realm'
+                ? "🦎 Toby's Apt (3F)"
+                : t.currentRealmId === 'toby-floor2-realm'
+                ? "Toby's Walk-Up (2F)"
+                : `Port Mercer · 🦎 ${t.petHunger}%`;
           } else if (!t.chapter1Complete) {
             mobObjectiveEl.textContent = `Goal: $${t.busTicketGoal} Bus Ticket`;
           } else {
@@ -1204,14 +1279,24 @@ export const porterGame: GameDefinition = {
 
               const specs = document.createElement('div');
               specs.className = 'pt-offer-specs';
-              const hpTag = document.createElement('span');
-              hpTag.className = 'pt-offer-spec pt-spec-heal';
-              hpTag.textContent = entry.item.healHp >= 100 ? '❤️ Full Health' : `❤️ +${entry.item.healHp} HP`;
-              const stamTag = document.createElement('span');
-              stamTag.className = 'pt-offer-spec';
-              stamTag.textContent =
-                entry.item.restoreStamina >= 100 ? '⚡ Full Stamina' : `⚡ +${entry.item.restoreStamina} Stamina`;
-              specs.append(hpTag, stamTag);
+              if (entry.item.isPetFood) {
+                const petTag = document.createElement('span');
+                petTag.className = 'pt-offer-spec pt-spec-heal';
+                petTag.textContent = "🦎 For Toby's 3F Pets";
+                const packTag = document.createElement('span');
+                packTag.className = 'pt-offer-spec';
+                packTag.textContent = `🎒 Carrying: ${latestTelemetry?.petFoodPacks ?? 0}`;
+                specs.append(petTag, packTag);
+              } else {
+                const hpTag = document.createElement('span');
+                hpTag.className = 'pt-offer-spec pt-spec-heal';
+                hpTag.textContent = entry.item.healHp >= 100 ? '❤️ Full Health' : `❤️ +${entry.item.healHp} HP`;
+                const stamTag = document.createElement('span');
+                stamTag.className = 'pt-offer-spec';
+                stamTag.textContent =
+                  entry.item.restoreStamina >= 100 ? '⚡ Full Stamina' : `⚡ +${entry.item.restoreStamina} Stamina`;
+                specs.append(hpTag, stamTag);
+              }
 
               const desc = document.createElement('div');
               desc.className = 'pt-offer-pitch';
@@ -1420,6 +1505,17 @@ export const porterGame: GameDefinition = {
         if (mode) gameScene.setWeather(mode);
       });
     });
+
+    const handleBusTicketTravel = () => {
+      const targetChapter = latestTelemetry?.activeChapter === 'chapter2' ? 'chapter1' : 'chapter2';
+      closeDrawer(true, false);
+      closeJobBoard();
+      gameScene.travelToChapter(targetChapter);
+    };
+
+    busTravelBtn?.addEventListener('click', handleBusTicketTravel);
+    mobBusTravelBtn?.addEventListener('click', handleBusTicketTravel);
+    goalTravelBtn?.addEventListener('click', handleBusTicketTravel);
 
     restartBtn?.addEventListener('click', () => {
       closeJobBoard();

@@ -13,7 +13,12 @@ For platform setup, shared engine documentation, and CLI tooling, see the root [
 ### Chapter 1 — Stranded on Maple Avenue (`$100` Bus Fare)
 - **The Premise:** Your chaotic **Cousin Toby** landed a last-minute touring food-truck gig and begged you to apartment-sit his rundown 3-story walk-up (and feed his exotic animals) in **Port Mercer** before his landlord evicts him. He swore he'd wire the **$100** bus fare—then his phone died on the highway.
 - **Starting at Cedar Street Bus Depot:** Begin stranded inside **Cedar Street Bus Depot** (East Cedar Street) with **50% Health** and **$1.00** in your pocket. Speak with **Wanda** at the ticket counter about the **$100** Port Mercer Express fare, read the **Maple Dispatch Hiring Poster** on the lobby wall (which drops a live compass waypoint straight to **Mina** at **Maple Dispatch**), grab a meal at **Cedar Corner Diner** once you scrape together a few bucks (or sniff out hidden neighborhood stash chests!), and hustle parcels until you can buy your ticket out of town.
-- **Chapter 2 Blueprint (Port Mercer — Planned):** Boarding the Port Mercer Express will transition into a rougher, higher-stakes district around Cousin Toby's rundown **3-story walk-up** (using shared stairwell portals), where you must periodically return with exotic pet food from the **corner pet-food & liquor store** while navigating **meaner dogs**, **corner thugs**, **red-light runners**, and **cracked sidewalks** that drain extra stamina.
+- **Chapter 2 — Port Mercer Harbor District (Expanded East–West):** Once you purchase the **$100** unlimited round-trip bus pass from Wanda, use the **🚌 Use Bus Ticket → Port Mercer (Ch. 2)** button (in the header, mobile drawer, sidebar goal card, or Wanda's/Hector's depot dialogs) to ride freely back and forth between Maple Avenue and **Port Mercer**:
+  - **East–West Industrial Sprawl (`50×36`):** Unlike Chapter 1's North–South corridor, Port Mercer stretches wide **West** into the **Rustbelt Junkyards** (**Rusty's Salvage & Junkyard**, chain-link fences `#fn`, crushed car piles `#jk`, cracked lots) and **East** into the **Smoggy Factory Belt** (**Harbor Foundry & Smelter**, smokestacks `#sm` emitting drifting translucent **stamina-draining vapor clouds**).
+  - **Margo's Traveling Food Cart:** A mobile street-food cart (`FoodCartSystem`) patrols Port Mercer's clean sidewalks and crosswalks—actively avoiding the Canal St corner thug and East factory smog—pausing politely whenever you approach or tap to buy tacos, steamed bao, Ginger-Mint Smog Coolers, or backup Critter Chow (tracked live on the minimap as a teal `C` pin).
+  - **Cousin Toby's 3-Story Walk-Up (`port_mercer.segment.txt` → `toby_floor2.segment.txt` → `toby_floor3.segment.txt`):** Uses shared stairwell portals (`*pu` / `*pd`) to climb from the NW Dock St lobby up through the 2nd-floor hallway to Toby's 3rd-floor apartment, where his hungry exotic pets (**Spike the Iguana & Pretzel the Python**) live in a terrarium (`pt_terrarium`).
+  - **Sal's Corner Pet Food & Liquor:** Located across Foundry St on the SW side—buy **Exotic Critter Chow (`$5.50`)** to haul up to Toby's 3F terrarium (earning his **`$12.00`** apartment-sitting stipend per feeding), grab bodega snacks to heal, or take on local Port Mercer hustles (**Dockside Supply Run**, **Foundry Back-Alley Drop**, **West-End Salvage Run**, **Junkyard-to-Smelter Cross-Town**, and **Smog-Belt Return Express**).
+  - **Grittier Street Hazards:** Port Mercer features **mean guard dogs** (`-10 HP` bite), a **corner thug** pacing Canal St NW (`-15 HP`, `-$3.00` cash, `-20%` parcel condition), **red-light runners** (cars that ignore red signals and surge through intersections), **cracked sidewalks (`-cr`)**, and **factory smog vapor clouds** (heavy stamina drain even while standing still).
 
 ### Hybrid Job Loop & Progression
 
@@ -43,16 +48,20 @@ Porter combines **in-world job chaining** with **Groundhog Day time-attack repla
 
 ---
 
-## 3. Previewing the Neighborhood Segment in Terminal
+## 3. Previewing the Neighborhood Segments in Terminal
 
-# Preview the North Grand Blvd 4-lane boulevard & Metro Commerce Tower interior
-npm run preview:map -- --cutaway --game porter north_grand_tower.segment.txt
 ```bash
-# Preview the 14x36 Maple Avenue corridor
+# Preview the Maple Avenue corridor
 npm run preview:map -- --game porter maple_avenue.segment.txt
 
 # Preview with building roofs cut away to inspect lobbies
 npm run preview:map -- --cutaway --game porter maple_avenue.segment.txt
+
 # Preview the North Grand Blvd 4-lane boulevard & Metro Commerce Tower interior
 npm run preview:map -- --cutaway --game porter north_grand_tower.segment.txt
+
+# Preview Chapter 2: Port Mercer & Cousin Toby's 3-story walk-up floors
+npm run preview:map -- --cutaway --game porter port_mercer.segment.txt
+npm run preview:map -- --game porter toby_floor2.segment.txt
+npm run preview:map -- --game porter toby_floor3.segment.txt
 ```

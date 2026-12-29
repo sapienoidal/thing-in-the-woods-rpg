@@ -217,6 +217,106 @@ export class PorterPreloader extends Phaser.Scene {
       g.strokeRect(0.5, 0.5, s - 1, s - 1);
     });
 
+    // Chapter 2: Port Mercer Gritty Terrain & Cracked Sidewalks
+    this.makeTile('pt_pm_lawn', s, s, g => {
+      g.fillStyle(0x283529, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0x3a4236, 0.7);
+      g.fillRect(4, 14, 7, 4);
+      g.fillRect(28, 8, 9, 5);
+      g.fillStyle(0x52525b, 0.45);
+      g.fillRect(16, 32, 6, 4);
+    });
+
+    this.makeTile('pt_pm_sidewalk', s, s, g => {
+      g.fillStyle(0x8e8d87, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0x9a9992, 1);
+      g.fillRect(2, 2, 20, 20);
+      g.fillRect(25, 2, 21, 20);
+      g.fillRect(2, 25, 20, 21);
+      g.fillRect(25, 25, 21, 21);
+      g.lineStyle(1, 0x67665f, 0.8);
+      g.strokeRect(0.5, 0.5, s - 1, s - 1);
+    });
+
+    // Cracked/broken sidewalk (-cr): visibly jagged fissures & rubble chunks (drains extra stamina!)
+    this.makeTile('pt_pm_sidewalk_cracked', s, s, g => {
+      g.fillStyle(0x76756f, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0x888780, 1);
+      g.fillRect(2, 2, 19, 18);
+      g.fillRect(26, 4, 19, 18);
+      g.fillRect(4, 26, 18, 19);
+      g.fillRect(25, 26, 20, 19);
+      // Deep dark jagged cracks & sunken dirt pit
+      g.fillStyle(0x27272a, 0.9);
+      g.fillRect(16, 18, 14, 11);
+      g.lineStyle(2, 0x18181b, 0.95);
+      g.lineBetween(4, 8, 18, 22);
+      g.lineBetween(18, 22, 34, 10);
+      g.lineBetween(24, 24, 42, 42);
+      g.lineBetween(16, 26, 6, 44);
+      // Orange-amber gravel / hazard dust flecks so players read rough footing at a glance
+      g.fillStyle(0xd97706, 0.55);
+      g.fillRect(19, 21, 4, 3);
+      g.fillRect(28, 30, 3, 3);
+      g.lineStyle(1, 0x3f3f46, 0.9);
+      g.strokeRect(0.5, 0.5, s - 1, s - 1);
+    });
+
+    this.makeTile('pt_pm_asphalt', s, s, g => {
+      g.fillStyle(0x1f232b, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0x2a303b, 0.65);
+      g.fillRect(6, 10, 5, 4);
+      g.fillRect(30, 28, 6, 4);
+      g.lineStyle(1, 0x111827, 0.5);
+      g.lineBetween(8, 38, 22, 42);
+    });
+
+    // Toby's Rundown Walk-Up, Sal's Pet Food & Liquor, Manny's Pawn Floors & Walls
+    this.makeTile('pt_walkup_floor', s, s, g => {
+      g.fillStyle(0x78624d, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0x695440, 0.85);
+      for (let y = 0; y < s; y += 12) {
+        g.fillRect(0, y, s, 5);
+      }
+      g.lineStyle(1, 0x443629, 0.65);
+      g.lineBetween(22, 0, 22, s);
+      g.strokeRect(0.5, 0.5, s - 1, s - 1);
+    });
+
+    this.makeTile('pt_walkup_wall', s, s, g => {
+      g.fillStyle(0x27272a, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0x3f3f46, 1);
+      g.fillRect(3, 3, s - 6, s - 6);
+      g.lineStyle(1, 0x18181b, 0.9);
+      g.strokeRect(2, 2, s - 4, s - 4);
+    });
+
+    this.makeTile('pt_liquor_floor', s, s, g => {
+      g.fillStyle(0xd9f99d, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0xbef264, 0.55);
+      g.fillRect(0, 0, 24, 24);
+      g.fillRect(24, 24, 24, 24);
+      g.lineStyle(1, 0x4d7c0f, 0.28);
+      g.strokeRect(0.5, 0.5, s - 1, s - 1);
+    });
+
+    this.makeTile('pt_pawn_floor', s, s, g => {
+      g.fillStyle(0xe5e7eb, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0xd1d5db, 0.65);
+      g.fillRect(0, 0, 24, 24);
+      g.fillRect(24, 24, 24, 24);
+      g.lineStyle(1, 0x6b7280, 0.3);
+      g.strokeRect(0.5, 0.5, s - 1, s - 1);
+    });
+
     // Metro Commerce Tower modern office carpet & interior partition wall
     this.makeTile('pt_office_floor', s, s, g => {
       g.fillStyle(0xdbeafe, 1);
@@ -292,6 +392,12 @@ export class PorterPreloader extends Phaser.Scene {
     this.makeRoof('pt_roof_diner_edge', 0x7f1d1d, 0x991b1b, 0x450a0a);
     this.makeRoof('pt_roof_depot', 0x6d28d9, 0x8b5cf6, 0x4c1d95);
     this.makeRoof('pt_roof_depot_edge', 0x4c1d95, 0x5b21b6, 0x2e1065);
+    this.makeRoof('pt_roof_walkup', 0x713f12, 0x854d0e, 0x422006);
+    this.makeRoof('pt_roof_walkup_edge', 0x422006, 0x713f12, 0x271203);
+    this.makeRoof('pt_roof_liquor', 0x15803d, 0x22c55e, 0x14532d);
+    this.makeRoof('pt_roof_liquor_edge', 0x14532d, 0x166534, 0x052e16);
+    this.makeRoof('pt_roof_pawn', 0x9a3412, 0xc2410c, 0x431407);
+    this.makeRoof('pt_roof_pawn_edge', 0x431407, 0x7c2d12, 0x270c04);
     this.makeRoof('pt_roof_office', 0x1d4ed8, 0x3b82f6, 0x1e3a8a);
     this.makeRoof('pt_roof_office_edge', 0x1e3a8a, 0x2563eb, 0x172554);
 
@@ -312,6 +418,12 @@ export class PorterPreloader extends Phaser.Scene {
     this.makePerson('pt_npc_leo', 0x22c55e, 0xdcfce7, false);
     this.makePerson('pt_npc_gus', 0xdc2626, 0xfef2f2, false);
     this.makePerson('pt_npc_wanda', 0x7c3aed, 0xf3e8ff, false);
+    this.makePerson('pt_npc_hector', 0x6d28d9, 0xede9fe, false);
+    this.makePerson('pt_npc_sal', 0x16a34a, 0xdcfce7, false);
+    this.makePerson('pt_npc_manny', 0xb45309, 0xfef3c7, false);
+    this.makePerson('pt_npc_rusty', 0x9a3412, 0xffedd5, false);
+    this.makePerson('pt_npc_vince', 0x475569, 0xfef08a, false);
+    this.makePerson('pt_thug', 0x18181b, 0xef4444, false);
     this.makePerson('pt_npc_diane', 0x6366f1, 0xe0e7ff, false);
     this.makePerson('pt_npc_devon', 0x14b8a6, 0xccfbf1, false);
     this.makePerson('pt_npc_priya', 0xa855f7, 0xf3e8ff, false);
@@ -323,6 +435,41 @@ export class PorterPreloader extends Phaser.Scene {
     this.makeDog('pt_dog_gold', 0xd97706);
     this.makeDog('pt_dog_brown', 0x78350f);
     this.makeDog('pt_dog_white', 0xe2e8f0);
+
+    // Meaner Port Mercer guard dog (dark coat + bright red spiked collar)
+    this.makeTile('pt_dog_mean', 20, 20, g => {
+      g.fillStyle(0x000000, 0.35);
+      g.fillEllipse(10, 12, 14, 9);
+      g.fillStyle(0x1f2937, 1);
+      g.fillRoundedRect(3, 5, 12, 9, 3);
+      g.fillStyle(0xef4444, 1);
+      g.fillRect(11, 6, 2.5, 7);
+      g.fillStyle(0x111827, 1);
+      g.fillCircle(15, 9, 4);
+      g.fillStyle(0xfef08a, 1);
+      g.fillCircle(16.5, 8, 1.1);
+    });
+
+    // Cousin Toby's Exotic Pet Terrarium (3rd-floor walk-up apartment!)
+    this.makeTile('pt_terrarium', 44, 38, g => {
+      g.fillStyle(0x000000, 0.35);
+      g.fillRoundedRect(3, 5, 38, 30, 5);
+      g.fillStyle(0x14532d, 1);
+      g.fillRoundedRect(3, 3, 38, 28, 4);
+      g.fillStyle(0x22c55e, 0.35);
+      g.fillRect(6, 6, 32, 22);
+      // Warm heat-lamp glow + curled exotic iguana/python silhouettes
+      g.fillStyle(0xfef08a, 0.3);
+      g.fillCircle(14, 14, 8);
+      g.fillStyle(0x4ade80, 1);
+      g.fillRoundedRect(10, 12, 12, 6, 3);
+      g.fillStyle(0xf59e0b, 1);
+      g.fillCircle(28, 18, 5);
+      g.fillStyle(0x78350f, 1);
+      g.fillCircle(28, 18, 2);
+      g.lineStyle(2, 0x94a3b8, 0.95);
+      g.strokeRoundedRect(3, 3, 38, 28, 4);
+    });
 
     // Interactive Maple Dispatch Hiring Poster (bulletin board inside Cedar Street Bus Depot)
     this.makeTile('pt_poster_jobs', 36, 36, g => {
@@ -345,6 +492,112 @@ export class PorterPreloader extends Phaser.Scene {
       g.fillRect(10, 17, 16, 2);
       g.fillRect(10, 21, 13, 2);
       g.fillRect(10, 25, 15, 2);
+    });
+
+    // Chapter 2 West Junkyards & East Smoggy Factories textures
+    this.makeTile('pt_junk_pile', 48, 48, g => {
+      g.fillStyle(0x272a25, 1);
+      g.fillRect(0, 0, 48, 48);
+      // Crushed rusty car chassis + scrap tires
+      g.fillStyle(0x000000, 0.35);
+      g.fillRoundedRect(6, 10, 38, 30, 6);
+      g.fillStyle(0x7c2d12, 1);
+      g.fillRoundedRect(5, 8, 36, 28, 5);
+      g.fillStyle(0x9a3412, 1);
+      g.fillRoundedRect(10, 12, 24, 16, 3);
+      g.fillStyle(0x475569, 1);
+      g.fillRect(13, 15, 9, 10);
+      g.fillStyle(0x1e293b, 1);
+      g.fillCircle(12, 34, 5);
+      g.fillCircle(34, 34, 5);
+      g.lineStyle(1.5, 0xfb923c, 0.55);
+      g.strokeRoundedRect(6, 9, 34, 26, 4);
+    });
+
+    this.makeTile('pt_chain_fence', 48, 48, g => {
+      g.fillStyle(0x272a25, 1);
+      g.fillRect(0, 0, 48, 48);
+      // Diagonal galvanized wire mesh
+      g.lineStyle(1.2, 0x94a3b8, 0.55);
+      for (let i = -36; i <= 48; i += 8) {
+        g.lineBetween(i, 12, i + 24, 36);
+        g.lineBetween(i + 24, 12, i, 36);
+      }
+      // Top & bottom steel rails + posts
+      g.fillStyle(0x64748b, 1);
+      g.fillRect(0, 12, 48, 3);
+      g.fillRect(0, 34, 48, 3);
+      g.fillStyle(0x475569, 1);
+      g.fillRect(3, 8, 4, 32);
+      g.fillRect(41, 8, 4, 32);
+    });
+
+    this.makeTile('pt_smokestack', 48, 48, g => {
+      g.fillStyle(0x272a25, 1);
+      g.fillRect(0, 0, 48, 48);
+      // Concrete pad
+      g.fillStyle(0x334155, 1);
+      g.fillRoundedRect(4, 4, 40, 40, 4);
+      // Industrial steel smokestack mouth
+      g.fillStyle(0x1e293b, 1);
+      g.fillCircle(24, 24, 17);
+      g.lineStyle(3, 0x64748b, 1);
+      g.strokeCircle(24, 24, 16);
+      // Toxic green-amber exhaust vent glow
+      g.fillStyle(0x0f172a, 1);
+      g.fillCircle(24, 24, 11);
+      g.fillStyle(0x84cc16, 0.42);
+      g.fillCircle(24, 24, 7.5);
+      g.lineStyle(1.5, 0xfacc15, 0.8);
+      g.strokeCircle(24, 24, 12);
+    });
+
+    this.makeTile('pt_junkyard_floor', 48, 48, g => {
+      g.fillStyle(0x44403c, 1);
+      g.fillRect(0, 0, 48, 48);
+      g.fillStyle(0x57534e, 0.5);
+      g.fillRect(2, 2, 20, 20);
+      g.fillRect(26, 26, 20, 20);
+      g.lineStyle(1, 0x292524, 0.7);
+      g.strokeRect(0.5, 0.5, 47, 47);
+    });
+    this.makeRoof('pt_roof_junkyard', 0x7c2d12, 0x9a3412, 0x431407);
+    this.makeRoof('pt_roof_junkyard_edge', 0x5c1d0c, 0x7c2d12, 0x3b1206);
+
+    this.makeTile('pt_factory_floor', 48, 48, g => {
+      g.fillStyle(0x334155, 1);
+      g.fillRect(0, 0, 48, 48);
+      g.fillStyle(0x1e293b, 0.6);
+      g.fillRect(0, 22, 48, 4);
+      g.fillStyle(0xeab308, 0.35);
+      g.fillRect(2, 2, 44, 3);
+      g.lineStyle(1, 0x0f172a, 0.7);
+      g.strokeRect(0.5, 0.5, 47, 47);
+    });
+    this.makeRoof('pt_roof_factory', 0x334155, 0x475569, 0x1e293b);
+    this.makeRoof('pt_roof_factory_edge', 0x1e293b, 0x334155, 0x0f172a);
+
+    // Margo's Traveling Street Food Cart (bright teal + warm golden-striped awning!)
+    this.makeTile('pt_food_cart', 44, 34, g => {
+      // Soft shadow
+      g.fillStyle(0x000000, 0.38);
+      g.fillRoundedRect(3, 5, 38, 26, 6);
+      // Cart chassis
+      g.fillStyle(0x0f766e, 1);
+      g.fillRoundedRect(4, 4, 36, 24, 5);
+      // Striped warm golden-coral awning top
+      g.fillStyle(0xf59e0b, 1);
+      g.fillRoundedRect(6, 6, 32, 18, 4);
+      g.fillStyle(0xfef3c7, 0.92);
+      g.fillRect(10, 6, 5, 18);
+      g.fillRect(20, 6, 5, 18);
+      g.fillRect(30, 6, 5, 18);
+      // Glowing warm serving counter rim & wheels
+      g.lineStyle(2, 0x14b8a6, 0.95);
+      g.strokeRoundedRect(4, 4, 36, 24, 5);
+      g.fillStyle(0x0f172a, 1);
+      g.fillCircle(12, 29, 3.5);
+      g.fillCircle(32, 29, 3.5);
     });
 
     this.scene.start('PorterGameScene');

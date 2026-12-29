@@ -1,0 +1,62 @@
+# ==============================================================================
+# Segment: Porter Chapter 2 — Expanded Port Mercer District (50x36 Orthographic)
+# ==============================================================================
+# Anchored at origin (-12, 0) so world X spans -12 .. +37 (preserving core cols 0..25):
+#   World X -12..-8 : West off-screen traffic buffer (barricades at X = -7)
+#   World X  -6..4  : WEST WING — Rustbelt Junkyards & Salvage District
+#                       - Rusty's Salvage & Junkyard (j1, X = -5..-1, rows 13..17)
+#                       - Crushed car scrap piles (#jk), chain-link fences (#fn), cracked lots (-cr)
+#   World X   5..20 : CENTRAL CORE — Mercer Blvd (X = 12..13)
+#                       - Toby's 3-Story Walk-Up Lobby (w1, X = 6..10, rows 4..8)
+#                       - Manny's Pawn & Repair (p1, X = 16..20, rows 4..8)
+#                       - Sal's Corner Pet Food & Liquor (l1, X = 5..9, rows 22..26)
+#                       - Port Mercer Bus Terminal (s1, X = 16..20, rows 22..26)
+#   World X  21..31 : EAST WING — Smoggy Industrial Factory Belt
+#                       - Harbor Foundry & Smelter (f1, X = 26..30, rows 13..17)
+#                       - Smokestacks (#sm) at (24,8), (29,8), (23,17), (25,26), (29,26)
+#   World X  32..37 : East off-screen traffic buffer (barricades at X = 32)
+#
+#   3 Continuous East-West Cross-Streets:
+#     - Dock St    (rows 10..11, sidewalks 9 & 12)
+#     - Canal St   (rows 19..20, sidewalks 18 & 21)
+#     - Foundry St (rows 28..29, sidewalks 27 & 30)
+# ==============================================================================
+PROJECTION: orthographic
+BIOME: port-mercer
+
+^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 --- =rd =rd --- ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ...
+... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... --- =rd =rd --- ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1
+^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 --- =rd =rd --- ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ...
+^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 #cn =bz =bz #cn ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1
+^t1 ... ^t1 ... ... #fn #fn #fn #fn #fn #fn -cr #fn #fn #fn #fn ... ^t1 |w1 |w1 |w1 |w1 #w1 --- =rd =rd --- ... |p1 |p1 |p1 |p1 #p1 ... |h1 |h1 |h1 |h1 #h1 |h1 |h1 |h1 #h1 ... #fn ... ^t1 ... ^t1 ...
+... ^t1 ... ^t1 ... #fn #fn #jk ... ... #jk -cr ... #jk ... #fn ... ^t1 |w1 _w1 _w1 _w1 #w1 -cr =rd =rd --- ... |p1 _p1 _p1 _p1 #p1 ... |h1 _h1 _h1 _h1 #h1 |h1 _h1 _h1 #h1 ... #fn ... ... ^t1 ... ^t1
+^t1 ... ^t1 ... ... #fn #fn ... #jk ... ... -cr ... ... #jk #fn ... ^t1 |w1 _w1 _w1 _w1 +w1 --- =rd =rd -cr ... |p1 _p1 _p1 _p1 #p1 ... |h1 _h1 _h1 _h1 #h1 |h1 _h1 _h1 #h1 ... #fn ... ^t1 ... ^t1 ...
+... ^t1 ... ^t1 ... #fn #fn #jk ... ... ... #jk ... #jk ... #fn ... ^t1 |w1 _w1 _w1 _w1 #w1 --- =rd =rd --- ... |p1 _p1 _p1 _p1 #p1 ... #h1 #h1 #h1 #h1 #h1 #h1 #h1 #h1 #h1 ... #fn ... ... ^t1 ... ^t1
+^t1 ... ^t1 ... ... #fn #fn ... ... ... ... -cr ... ... ... #fn ... ^t1 #w1 #w1 #w1 #w1 #w1 -cr =rd =rd --- ... #p1 #p1 +p1 #p1 #p1 ... ... ... #sm ... ... ... ... #sm ... ... #fn ... ^t1 ... ^t1 ...
+--- --- --- --- --- #cn --- -cr --- --- --- --- -cr --- --- --- --- --- --- --- --- --- --- --- =ce =ce --- --- --- --- --- --- --- --- --- -cr --- -cr --- --- --- -cr --- --- #cn --- --- --- --- ---
+=rd =rd =rd =rd =rd =bz =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =cw =in =in =cw =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =rd =rd =rd =rd =rd
+=rd =rd =rd =rd =rd =bz =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =cw =in =in =cw =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =rd =rd =rd =rd =rd
+--- --- --- --- --- #cn --- --- --- -cr --- --- --- --- --- -cr --- --- --- --- --- --- --- --- =ce =ce --- --- --- --- --- --- --- --- --- --- -cr --- --- -cr --- --- --- --- #cn --- --- --- --- ---
+... ^t1 ... ^t1 ... #fn ... |j1 |j1 |j1 |j1 #j1 -cr ... ... #fn ... ... ... ... *b1 ... ... --- =rd =rd -cr ... ... *b1 ... ... ... ... |h1 |h1 #h1 ... |f1 |f1 |f1 |f1 #f1 ... #fn ... ... ^t1 ... ^t1
+^t1 ... ^t1 ... ... #fn #fn |j1 _j1 _j1 _j1 #j1 #jk ... #jk #fn ... ... |h1 |h1 |h1 |h1 #h1 -cr =rd =rd --- |h1 |h1 |h1 |h1 #h1 ... ... |h1 _h1 #h1 ... |f1 _f1 _f1 _f1 #f1 ... #fn ... ^t1 ... ^t1 ...
+... ^t1 ... ^t1 ... #fn #fn |j1 _j1 _j1 _j1 #j1 -cr #jk ... #fn ... ... |h1 _h1 _h1 _h1 #h1 --- =rd =rd --- |h1 _h1 _h1 _h1 #h1 ... ... |h1 _h1 #h1 ... |f1 _f1 _f1 _f1 #f1 ... #fn ... ... ^t1 ... ^t1
+^t1 ... ^t1 ... ... #fn #fn |j1 _j1 _j1 _j1 #j1 -cr #jk ... #fn ... ... #h1 #h1 #h1 #h1 #h1 --- =rd =rd -cr #h1 #h1 #h1 #h1 #h1 ... ... #h1 #h1 #h1 ... |f1 _f1 _f1 _f1 #f1 ... #fn ... ^t1 ... ^t1 ...
+... ^t1 ... ^t1 ... #fn #fn #j1 #j1 +j1 #j1 #j1 -cr ... ... #fn ... ... ... *b1 ... ... ... -cr =rd =rd --- ... ... ... *b1 ... ... ... ... #sm ... ... #f1 #f1 +f1 #f1 #f1 ... #fn ... ... ^t1 ... ^t1
+--- --- --- --- --- #cn --- -cr --- --- --- --- --- -cr --- --- --- --- --- --- --- --- --- --- =ce =ce --- --- --- --- --- --- --- --- --- -cr --- -cr --- --- --- -cr --- --- #cn --- --- --- --- ---
+=rd =rd =rd =rd =rd =bz =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =cw =in =in =cw =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =rd =rd =rd =rd =rd
+=rd =rd =rd =rd =rd =bz =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =cw =in =in =cw =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =rd =rd =rd =rd =rd
+--- --- --- --- --- #cn --- --- -cr --- --- --- --- --- --- -cr --- --- --- --- --- --- --- --- =ce =ce --- --- --- --- --- --- --- --- --- --- -cr --- --- -cr --- --- --- --- #cn --- --- --- --- ---
+^t1 ... ^t1 ... ... #fn #fn #fn #fn #fn -cr ... #fn #fn #fn #fn ... |l1 |l1 |l1 |l1 #l1 ... --- =rd =rd --- ... |s1 |s1 |s1 |s1 #s1 ... |h1 |h1 |h1 |h1 #h1 |h1 |h1 |h1 #h1 ... #fn ... ^t1 ... ^t1 ...
+... ^t1 ... ^t1 ... #fn #fn #jk ... ... #jk ... ... #jk ... #fn ... |l1 _l1 _l1 _l1 #l1 ... -cr =rd =rd --- ... |s1 _s1 _s1 _s1 #s1 ... |h1 _h1 _h1 _h1 #h1 |h1 _h1 _h1 #h1 ... #fn ... ... ^t1 ... ^t1
+^t1 ... ^t1 ... ... #fn #fn ... #jk ... -cr ... ... ... #jk #fn ... |l1 _l1 _l1 _l1 #l1 ... --- =rd =rd -cr ... |s1 _s1 _s1 _s1 #s1 ... |h1 _h1 _h1 _h1 #h1 |h1 _h1 _h1 #h1 ... #fn ... ^t1 ... ^t1 ...
+... ^t1 ... ^t1 ... #fn #fn ... ... ... -cr #jk #jk ... ... #fn ... |l1 _l1 _l1 _l1 #l1 *b1 --- =rd =rd --- *b1 |s1 _s1 _s1 _s1 #s1 ... #h1 #h1 #h1 #h1 #h1 #h1 #h1 #h1 #h1 ... #fn ... ... ^t1 ... ^t1
+^t1 ... ^t1 ... ... #fn #fn ... ... ... -cr ... ... ... ... #fn ... #l1 #l1 +l1 #l1 #l1 ... --- =rd =rd --- ... #s1 #s1 +s1 #s1 #s1 ... ... ... ... #sm ... ... ... #sm ... ... #fn ... ^t1 ... ^t1 ...
+--- --- --- --- --- #cn --- -cr --- --- --- --- --- -cr --- --- --- --- -cr --- --- --- --- --- =ce =ce --- --- --- -cr --- --- --- --- --- -cr --- -cr --- --- --- -cr --- --- #cn --- --- --- --- ---
+=rd =rd =rd =rd =rd =bz =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =cw =in =in =cw =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =rd =rd =rd =rd =rd
+=rd =rd =rd =rd =rd =bz =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =cw =in =in =cw =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =rd =rd =rd =rd =rd
+--- --- --- --- --- #cn --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- =ce =ce --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- #cn --- --- --- --- ---
+... ^t1 ... ^t1 ... #fn ... ... ... ... ... ... ... ... ... ... ... ... ... ... ... ... ... --- =rd =rd --- ... ... ... ... ... ... ... ... ... ... ... ... ... ... ... ... ... #fn ... ... ^t1 ... ^t1
+^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 #cn =bz =bz #cn ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1 ^t1
+... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... --- =rd =rd --- ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1
+^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 --- =rd =rd --- ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ...
+... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... --- =rd =rd --- ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1

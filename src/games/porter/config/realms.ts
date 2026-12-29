@@ -12,8 +12,12 @@ import westBirchAnnexRaw from '../data/segments/west_birch_annex.segment.txt?raw
 import northGrandTowerRaw from '../data/segments/north_grand_tower.segment.txt?raw';
 import streetStubRaw from '../data/segments/street_stub_6x4.segment.txt?raw';
 import grandBlvdStubRaw from '../data/segments/grand_blvd_stub_6x6.segment.txt?raw';
+import portMercerRaw from '../data/segments/port_mercer.segment.txt?raw';
+import tobyFloor2Raw from '../data/segments/toby_floor2.segment.txt?raw';
+import tobyFloor3Raw from '../data/segments/toby_floor3.segment.txt?raw';
 
 export type DeliveryRatingTier = 'excellent' | 'good' | 'fair' | 'poor' | 'abysmal';
+export type PorterChapterId = 'chapter1' | 'chapter2';
 export type PorterZoneId = 'zone_east_elm' | 'zone_west_birch' | 'zone_north_grand';
 export type PorterLocationId =
   | 'cedar_bus_depot'
@@ -26,14 +30,22 @@ export type PorterLocationId =
   | 'metro_102'
   | 'metro_201'
   | 'metro_202'
-  | 'metro_203';
+  | 'metro_203'
+  | 'pm_bus_terminal'
+  | 'pm_pet_liquor'
+  | 'pm_pawn_shop'
+  | 'pm_toby_walkup'
+  | 'pm_junkyard'
+  | 'pm_factory';
 
 export const CHAPTER1_BUS_TICKET_COST = 100;
 export const CHAPTER1_INITIAL_BANK = 1;
 export const CHAPTER1_INITIAL_HEALTH = 50;
 export const BUS_DEPOT_POSTER_POS = { x: 19, y: 25 };
+export const TOBY_TERRARIUM_POS = { x: 7, y: 2 };
+export const TOBY_PET_FEED_BONUS = 12;
 
-export type PorterFoodCounterId = 'cedar_diner' | 'elm_bakery_pastry';
+export type PorterFoodCounterId = 'cedar_diner' | 'elm_bakery_pastry' | 'pm_pet_liquor' | 'pm_food_cart';
 
 export interface PorterDinerMenuItem {
   id: string;
@@ -44,10 +56,13 @@ export interface PorterDinerMenuItem {
   restoreStamina: number;
   /** Shown only when the player is injured and cannot afford even the cheapest paid meal. */
   brokeFallback?: boolean;
+  /** Grants an Exotic Critter Chow pack for Cousin Toby's 3rd-floor pets instead of healing. */
+  isPetFood?: boolean;
 }
 
 export interface PorterFoodCounterConfig {
   id: PorterFoodCounterId;
+  realmId?: string;
   venueName: string;
   npcName: string;
   npcRole: string;
@@ -131,9 +146,83 @@ export const BAKERY_PASTRY_MENU: PorterDinerMenuItem[] = [
   }
 ];
 
+export const PET_LIQUOR_MENU: PorterDinerMenuItem[] = [
+  {
+    id: 'exotic_critter_chow',
+    name: '🦎 Exotic Critter Chow',
+    description: "Live crickets, greens & reptile mix for Cousin Toby's 3rd-floor walk-up pets!",
+    cost: 5.5,
+    healHp: 0,
+    restoreStamina: 0,
+    isPetFood: true
+  },
+  {
+    id: 'neon_energy',
+    name: '⚡ Harbor Volt Energy',
+    description: 'Questionably neon corner-store boost—instant full stamina & light patch-up.',
+    cost: 3.0,
+    healHp: 20,
+    restoreStamina: 100
+  },
+  {
+    id: 'bodega_sub',
+    name: '🥪 Corner Bodega Hero',
+    description: 'Foil-wrapped deli sub from behind the counter—patches up street scrapes.',
+    cost: 4.5,
+    healHp: 55,
+    restoreStamina: 80
+  },
+  {
+    id: 'sink_water_pm',
+    name: '🧊 Back-Sink Cup & Bandage',
+    description: '"Rough night in Port Mercer, kid? Take this on the house." (Available when low on cash)',
+    cost: 0,
+    healHp: 20,
+    restoreStamina: 35,
+    brokeFallback: true
+  }
+];
+
+export const FOOD_CART_MENU: PorterDinerMenuItem[] = [
+  {
+    id: 'ginger_smog_cooler',
+    name: '🍵 Ginger-Mint Smog Cooler',
+    description: 'Clears factory fumes right out of your lungs—instant full stamina & light recovery.',
+    cost: 2.0,
+    healHp: 15,
+    restoreStamina: 100
+  },
+  {
+    id: 'street_tacos',
+    name: '🌮 Street Al Pastor Tacos',
+    description: 'Hot off Margo’s mobile griddle—great value for patching up street scrapes on the run.',
+    cost: 3.0,
+    healHp: 40,
+    restoreStamina: 75
+  },
+  {
+    id: 'steaming_bao_pair',
+    name: '🥟 Steaming Pork Bao Pair',
+    description: 'Hearty harbor-district street food—heavy HP restore and full stamina without hiking back to Sal’s!',
+    cost: 5.0,
+    healHp: 75,
+    restoreStamina: 100
+  },
+  {
+    id: 'cart_cricket_cup',
+    name: '🦎 Emergency Cricket Cup',
+    description: "Backup pack of Exotic Critter Chow for Toby's 3F pets (a buck pricier than Sal's, handy on the go!).",
+    cost: 6.5,
+    healHp: 0,
+    restoreStamina: 0,
+    isPetFood: true
+  }
+];
+
 export const PORTER_FOOD_COUNTERS: Record<PorterFoodCounterId, PorterFoodCounterConfig> = {
   cedar_diner: {
     id: 'cedar_diner',
+    realmId: 'maple-avenue-realm',
     venueName: 'Cedar Corner Diner',
     npcName: 'Gus',
     npcRole: 'Cedar Corner Short-Order Cook',
@@ -154,6 +243,7 @@ export const PORTER_FOOD_COUNTERS: Record<PorterFoodCounterId, PorterFoodCounter
   },
   elm_bakery_pastry: {
     id: 'elm_bakery_pastry',
+    realmId: 'maple-avenue-realm',
     venueName: 'Elm Street Bakery · Pastry Counter',
     npcName: 'Benny',
     npcRole: 'Artisanal Pastry Clerk',
@@ -172,6 +262,48 @@ export const PORTER_FOOD_COUNTERS: Record<PorterFoodCounterId, PorterFoodCounter
         `"Welcome to the Elm Street pastry counter! Clara handles deliveries over at the left counter—care for an artisanal snack to top up your ${hp}% Health?"`,
       full: `"Fresh out of the oven! Clara's over at the left counter for deliveries & courier jobs, or grab a pastry here whenever you need a quick boost."`
     }
+  },
+  pm_pet_liquor: {
+    id: 'pm_pet_liquor',
+    realmId: 'port-mercer-realm',
+    venueName: "Sal's Pet Food & Liquor",
+    npcName: 'Sal',
+    npcRole: 'Corner Pet-Supply & Bodega Owner',
+    npcTexture: 'pt_npc_sal',
+    npcPos: { x: 7, y: 24 },
+    recoveryPos: { x: 7, y: 25 },
+    menu: PET_LIQUOR_MENU,
+    minPaidCost: 3.0,
+    allowBrokeFallback: true,
+    valueTag: 'Pet Food & Snacks',
+    greetings: {
+      low: hp =>
+        `"Oof, Port Mercer chew you up already (${hp}% HP)? Grab a bodega hero—and don't forget Exotic Critter Chow for Toby's 3rd-floor reptiles!"`,
+      injured: hp =>
+        `"Welcome to Sal's Pet Food & Liquor! You're at ${hp}% Health. Need Exotic Critter Chow for Toby's walk-up, a quick sub, or a Port Mercer hustle?"`,
+      full: `"Welcome to Sal's! Toby's cousin, right? Pick up Exotic Critter Chow here to haul up his 3-story walk-up—or check the Hustles tab if you want cash runs across Mercer Blvd!"`
+    }
+  },
+  pm_food_cart: {
+    id: 'pm_food_cart',
+    realmId: 'port-mercer-realm',
+    venueName: "Margo's Rolling Taco & Bao Cart",
+    npcName: 'Margo',
+    npcRole: 'Mobile Street-Food Vendor',
+    npcTexture: 'pt_food_cart',
+    npcPos: { x: 14, y: 27 },
+    recoveryPos: { x: 7, y: 25 },
+    menu: FOOD_CART_MENU,
+    minPaidCost: 2.0,
+    allowBrokeFallback: false,
+    valueTag: 'Mobile Street Cart',
+    greetings: {
+      low: hp =>
+        `"Whoa—rough scrape out there (${hp}% HP)! Good thing you caught me between blocks. I keep rolling to dodge the corner thugs and East-side factory smog—grab some hot bao!"`,
+      injured: hp =>
+        `"Fresh off the rolling griddle! You're at ${hp}% Health—want tacos, bao, or a ginger smog cooler before I push on to the next clean block?"`,
+      full: `"Catching me on the move! I steer clear of the factory vapor clouds and Canal St thugs—grab a smog cooler or backup Critter Chow if you're heading up to Toby's!"`
+    }
   }
 };
 
@@ -185,6 +317,10 @@ export interface PorterZoneConfig {
 
 export interface PorterLocationConfig {
   id: PorterLocationId;
+  /** Realm where this building lives (defaults to 'maple-avenue-realm'). */
+  realmId?: string;
+  /** True for buildings without a lobby NPC sprite (e.g., stairwell walk-up entrance). */
+  isLandmarkOnly?: boolean;
   buildingName: string;
   shortLabel: string;
   npcName: string;
@@ -213,6 +349,7 @@ export interface PorterJobLead {
 
 export interface PorterJobConfig {
   id: string;
+  chapter?: PorterChapterId;
   title: string;
   subtitle: string;
   originLocationId: PorterLocationId;
@@ -235,6 +372,7 @@ export interface PorterJobConfig {
 
 export interface PorterScenarioConfig {
   id: string;
+  chapter?: PorterChapterId;
   realmId: string;
   title: string;
   subtitle: string;
@@ -251,6 +389,12 @@ export interface PorterScenarioConfig {
   /** Columns that are cast in shade vs direct sun on sidewalks. */
   shadedCols: number[];
   sunnyCols: number[];
+  /** Gritty Chapter 2 street modifiers: meaner dogs, corner thugs, red-light runners, factory smog & mobile cart. */
+  grittyMode?: boolean;
+  redLightRunnerChance?: number;
+  thugCorners?: Array<{ x: number; y: number; label: string }>;
+  smogVents?: Array<{ x: number; y: number; driftX: number; driftY: number; radiusPx: number; label: string }>;
+  foodCartRoute?: Array<{ x: number; y: number }>;
   /** Cross-streets to traverse heading north/south. */
   intersections: Array<{
     id: string;
@@ -661,6 +805,187 @@ export const PORTER_LOCATIONS: Record<PorterLocationId, PorterLocationConfig> = 
         'Warm up at Cedar Corner Diner and take another swing at that crossing!'
       ]
     }
+  },
+  pm_bus_terminal: {
+    id: 'pm_bus_terminal',
+    realmId: 'port-mercer-realm',
+    buildingName: 'Port Mercer Bus Terminal',
+    shortLabel: 'Bus Term.',
+    npcName: 'Hector',
+    npcRole: 'Port Mercer Coach Attendant',
+    npcTexture: 'pt_npc_hector',
+    npcPos: { x: 18, y: 23 },
+    spawnPos: { x: 18, y: 25 },
+    buildingRect: { minX: 16, minY: 22, maxX: 20, maxY: 26 },
+    markerColor: '#a855f7',
+    deliveryResponses: {
+      excellent: ['Smooth arrival at Port Mercer Terminal!'],
+      good: ['Right on time!'],
+      fair: ['Made it in one piece!'],
+      poor: ['Rough blocks out there, huh?'],
+      abysmal: ['Port Mercer streets show no mercy!']
+    }
+  },
+  pm_pet_liquor: {
+    id: 'pm_pet_liquor',
+    realmId: 'port-mercer-realm',
+    buildingName: "Sal's Pet Food & Liquor",
+    shortLabel: 'Pet & Liq.',
+    npcName: 'Sal',
+    npcRole: 'Corner Pet-Supply & Bodega Owner',
+    npcTexture: 'pt_npc_sal',
+    npcPos: { x: 7, y: 24 },
+    spawnPos: { x: 7, y: 25 },
+    buildingRect: { minX: 5, minY: 22, maxX: 9, maxY: 26 },
+    markerColor: '#22c55e',
+    deliveryResponses: {
+      excellent: [
+        'Clean, quick, and you dodged every thug and red-light runner on Mercer Blvd! Solid work!',
+        'Spotless handoff! You handle Port Mercer streets like a local.'
+      ],
+      good: [
+        'Nice hustle back to Foundry St! Everything arrived in one piece.',
+        'Solid run—a touch faster around those cracked slabs and you are golden.'
+      ],
+      fair: [
+        'Made it back alive! Mercer Blvd can chew up the clock fast.',
+        'Passable delivery—watch those corner lurkers next time.'
+      ],
+      poor: [
+        'Oof, looks like a dog or a corner thug got a piece of you on the way down.',
+        'Late and scuffed—rough block out there today.'
+      ],
+      abysmal: [
+        'Yikes! That box looks like it went ten rounds on Canal St!',
+        'Abysmal trip—grab a bodega sub and patch yourself up!'
+      ]
+    }
+  },
+  pm_pawn_shop: {
+    id: 'pm_pawn_shop',
+    realmId: 'port-mercer-realm',
+    buildingName: "Manny's Pawn & Repair",
+    shortLabel: 'Pawn Shop',
+    npcName: 'Manny',
+    npcRole: 'Dock St. Pawn & Electronics Broker',
+    npcTexture: 'pt_npc_manny',
+    npcPos: { x: 18, y: 5 },
+    spawnPos: { x: 18, y: 7 },
+    buildingRect: { minX: 16, minY: 4, maxX: 20, maxY: 8 },
+    markerColor: '#f97316',
+    deliveryResponses: {
+      excellent: [
+        'Blazing pace up Mercer Blvd and not a scratch on the case! Best runner Sal has sent all year.',
+        'You threaded the red-light runners AND the corner thugs without breaking stride—top shelf!'
+      ],
+      good: [
+        'Solid delivery up to Dock St! Still on schedule and intact.',
+        'Nice work dodging those mean dogs and cracked sidewalks.'
+      ],
+      fair: [
+        'Made it up to Dock St in decent shape, even if the streets slowed you down.',
+        'Acceptable drop—Port Mercer is no Maple Avenue.'
+      ],
+      poor: [
+        'Rough shape and way behind schedule—Mercer Blvd gave you a beating.',
+        'Oof, watch those corners and red lights on the next run.'
+      ],
+      abysmal: [
+        'What happened out there?! Half the hardware is rattling loose!',
+        'Abysmal run—Patch up at Sal’s before taking another hustle.'
+      ]
+    }
+  },
+  pm_toby_walkup: {
+    id: 'pm_toby_walkup',
+    realmId: 'port-mercer-realm',
+    isLandmarkOnly: true,
+    buildingName: "Toby's 3-Story Walk-Up",
+    shortLabel: "Toby's Apt",
+    npcName: 'Stairwell',
+    npcRole: 'Rundown 3-Story Tenement (Walk-Up to 3F)',
+    npcTexture: 'pt_npc_hector',
+    npcPos: { x: 7, y: 5 },
+    spawnPos: { x: 9, y: 6 },
+    buildingRect: { minX: 6, minY: 4, maxX: 10, maxY: 8 },
+    markerColor: '#eab308',
+    deliveryResponses: {
+      excellent: ['Made it up to Toby’s walk-up!'],
+      good: ['Made it up to Toby’s walk-up!'],
+      fair: ['Made it up to Toby’s walk-up!'],
+      poor: ['Made it up to Toby’s walk-up!'],
+      abysmal: ['Made it up to Toby’s walk-up!']
+    }
+  },
+  pm_junkyard: {
+    id: 'pm_junkyard',
+    realmId: 'port-mercer-realm',
+    buildingName: "Rusty's Salvage & Junkyard",
+    shortLabel: 'Junkyard',
+    npcName: 'Rusty',
+    npcRole: 'West-End Salvage & Scrap Yard Boss',
+    npcTexture: 'pt_npc_rusty',
+    npcPos: { x: -3, y: 15 },
+    spawnPos: { x: -3, y: 16 },
+    buildingRect: { minX: -5, minY: 13, maxX: -1, maxY: 17 },
+    markerColor: '#ea580c',
+    deliveryResponses: {
+      excellent: [
+        'All the way across Port Mercer from the smog belt without a scratch! Best runner on Canal St!',
+        'Lightning fast through the scrap lots—spotless handoff!'
+      ],
+      good: [
+        'Solid haul over to the West Junkyards! Still on pace and intact.',
+        'Nice work dodging those Mercer Blvd red-light runners.'
+      ],
+      fair: [
+        'Made it to the yard in decent shape—those cracked lots eat up time fast.',
+        'Acceptable drop—watch for factory smog on the East side!'
+      ],
+      poor: [
+        'Oof, pretty beat up and overdue—tough hike across town.',
+        'Looks like traffic or a thug slowed you down out there.'
+      ],
+      abysmal: [
+        'Yikes! That crate belongs in my scrap pile now!',
+        'Abysmal trip—flag down Margo’s taco cart before taking another haul!'
+      ]
+    }
+  },
+  pm_factory: {
+    id: 'pm_factory',
+    realmId: 'port-mercer-realm',
+    buildingName: 'Harbor Foundry & Smelter',
+    shortLabel: 'Foundry',
+    npcName: 'Vince',
+    npcRole: 'East-End Smelter Shift Foreman',
+    npcTexture: 'pt_npc_vince',
+    npcPos: { x: 28, y: 15 },
+    spawnPos: { x: 28, y: 16 },
+    buildingRect: { minX: 26, minY: 13, maxX: 30, maxY: 17 },
+    markerColor: '#84cc16',
+    deliveryResponses: {
+      excellent: [
+        'Straight through the smelter smog clouds ahead of shift change! Legendary lungs on you!',
+        'Spotless cross-town dash from the West Junkyards—top-tier courier hustle!'
+      ],
+      good: [
+        'Good run into the East Factory Belt! Timed those vapor clouds cleanly.',
+        'Solid handoff at Harbor Foundry—just a touch off record pace.'
+      ],
+      fair: [
+        'Made it through the smog in one piece, even if the vents slowed you down.',
+        'Passable run—grab a Ginger Smog Cooler from Margo’s rolling cart next time!'
+      ],
+      poor: [
+        'Whew, those vapor clouds really chewed up your stamina and clock, huh?',
+        'Late arrival at the foundry and the crate took a few knocks.'
+      ],
+      abysmal: [
+        'Shift already turned over and half the gaskets are bent! Brutal crossing!',
+        'Abysmal haul—rest up out of the smog before trying that East-West run again.'
+      ]
+    }
   }
 };
 
@@ -891,6 +1216,133 @@ export const PORTER_JOBS: PorterJobConfig[] = [
         pitch: 'Tip: Gus back at Cedar Corner Diner always has fresh lunch tickets rolling off the griddle.'
       }
     ]
+  },
+  {
+    id: 'pm-dockside-rush',
+    chapter: 'chapter2',
+    title: 'Dockside Supply Run',
+    subtitle: "Sal's Pet Food & Liquor → Manny's Pawn & Repair",
+    originLocationId: 'pm_pet_liquor',
+    destinationLocationId: 'pm_pawn_shop',
+    requiredZones: [],
+    defaultWeather: 'mild',
+    parTimeSec: 26,
+    basePay: 7,
+    maxTip: 10,
+    packageName: 'Sealed Tube Amp Kit',
+    packageNote: 'Watch out for corner thugs, meaner dogs, cracked sidewalks, and occasional red-light runners on Mercer Blvd!',
+    pickupGreeting:
+      "Need this tube amp kit run north up Mercer Blvd to Manny's Pawn on Dock St. Heads up—Port Mercer ain't Maple Ave: steer clear of thugs on the corners, give mean dogs a wide berth, watch for red-light runners, and avoid cracked sidewalk slabs!",
+    hazardTags: ['🐕 Mean Dogs', '👊 Corner Thugs', '🚨 Red-Light Runners', '🪨 Cracked Sidewalks'],
+    outboundJob: {
+      jobId: 'pm-pawn-to-junkyard',
+      pitch:
+        "Got a heavy carburetor crate heading WEST along Dock & Canal St to Rusty's Salvage & Junkyard—much longer horizontal haul than Maple Ave!"
+    },
+    jobTips: [
+      {
+        jobId: 'pm-foundry-return',
+        pitch:
+          "Or you can run Manny's wrapped receipt ledger south back to Sal's Pet Food & Liquor."
+      }
+    ]
+  },
+  {
+    id: 'pm-foundry-return',
+    chapter: 'chapter2',
+    title: 'Foundry Back-Alley Drop',
+    subtitle: "Manny's Pawn & Repair → Sal's Pet Food & Liquor",
+    originLocationId: 'pm_pawn_shop',
+    destinationLocationId: 'pm_pet_liquor',
+    requiredZones: [],
+    defaultWeather: 'cold',
+    parTimeSec: 25,
+    basePay: 7.5,
+    maxTip: 10.5,
+    packageName: 'Pawn Ledger & Cash Envelope',
+    packageNote: 'Cold harbor wind! Hug the sunny East sidewalk where safe, dodge thugs & red-light runners heading south!',
+    pickupGreeting:
+      "Take this wrapped ledger south down Mercer Blvd back to Sal's Pet Food & Liquor. Freezing wind off the docks—cross over when it's safe and don't let the corner thug box you in!",
+    hazardTags: ['❄️ Cold 28°F', '🐕 Mean Dogs', '👊 Corner Thug', '🚨 Red-Light Runners'],
+    outboundJob: {
+      jobId: 'pm-dockside-rush',
+      pitch: "Sal's got another supply run ready to head back north to Manny's Pawn whenever you're up for it."
+    },
+    jobTips: [
+      {
+        jobId: 'pm-scrap-to-smelter',
+        pitch:
+          "Tip: Rusty way out WEST at the Salvage & Junkyard pays top dollar for full East–West hauls straight into the smoggy East factories!"
+      }
+    ]
+  },
+  {
+    id: 'pm-pawn-to-junkyard',
+    chapter: 'chapter2',
+    title: 'West-End Salvage Run',
+    subtitle: "Manny's Pawn & Repair → Rusty's Salvage & Junkyard",
+    originLocationId: 'pm_pawn_shop',
+    destinationLocationId: 'pm_junkyard',
+    requiredZones: [],
+    defaultWeather: 'mild',
+    parTimeSec: 28,
+    basePay: 8,
+    maxTip: 11,
+    packageName: 'Rebuilt Carburetor Crate',
+    packageNote: 'Head WEST past Toby’s Walk-Up into the Rustbelt Junkyards—watch for cracked slabs & red-light runners!',
+    pickupGreeting:
+      "Haul this rebuilt carburetor WEST across Mercer Blvd and down into the junkyards for Rusty. Keep an eye out for Margo's rolling food cart if you need a quick bite along Dock St!",
+    hazardTags: ['↔️ East-West Run', '🪨 Junkyard Lots', '🚨 Red-Light Runners'],
+    outboundJob: {
+      jobId: 'pm-scrap-to-smelter',
+      pitch:
+        "Perfect timing! I need these salvaged copper coils hauled all the way EAST across Port Mercer into the smoggy factory belt for Vince at Harbor Foundry!"
+    }
+  },
+  {
+    id: 'pm-scrap-to-smelter',
+    chapter: 'chapter2',
+    title: 'Junkyard-to-Smelter Cross-Town',
+    subtitle: "Rusty's Salvage Yard → Harbor Foundry & Smelter",
+    originLocationId: 'pm_junkyard',
+    destinationLocationId: 'pm_factory',
+    requiredZones: [],
+    defaultWeather: 'hot',
+    parTimeSec: 38,
+    basePay: 10,
+    maxTip: 14,
+    packageName: 'Salvaged Copper Coil Bundle',
+    packageNote: 'Full West→East Port Mercer run! Time your dash through the East-side factory smog clouds—they drain stamina fast!',
+    pickupGreeting:
+      "Biggest payout in the district! Run these copper coils all the way EAST from the junkyards, across Mercer Blvd, and straight past the smokestacks to Vince at Harbor Foundry. Don't linger inside the green smog clouds—they'll drain your lungs dry!",
+    hazardTags: ['↔️ Full West→East', '🌫️ Factory Smog', '🚨 Red-Light Runners', '🪨 Cracked Slabs'],
+    outboundJob: {
+      jobId: 'pm-foundry-to-junkyard',
+      pitch:
+        "While you're catching your breath indoors, rush these fresh-cast smelter gaskets all the way back WEST to Rusty's Salvage Yard!"
+    }
+  },
+  {
+    id: 'pm-foundry-to-junkyard',
+    chapter: 'chapter2',
+    title: 'Smog-Belt Return Express',
+    subtitle: "Harbor Foundry & Smelter → Rusty's Salvage Yard",
+    originLocationId: 'pm_factory',
+    destinationLocationId: 'pm_junkyard',
+    requiredZones: [],
+    defaultWeather: 'cold',
+    parTimeSec: 37,
+    basePay: 10.5,
+    maxTip: 14.5,
+    packageName: 'Hot-Cast Smelter Gaskets',
+    packageNote: 'Dash cleanly out of the East smog clouds, cross Mercer Blvd, and navigate West into the Junkyards!',
+    pickupGreeting:
+      "Get these freshly cast gaskets out of the factory smog and all the way WEST to Rusty's Salvage & Junkyard! Catch Margo's rolling food cart on the clean blocks if you need a Ginger Smog Cooler!",
+    hazardTags: ['↔️ Full East→West', '🌫️ Factory Smog', '❄️ Cold Wind', '🌮 Mobile Cart'],
+    outboundJob: {
+      jobId: 'pm-scrap-to-smelter',
+      pitch: "Got another heavy copper coil haul ready to go back EAST to Harbor Foundry whenever you're ready!"
+    }
   }
 ];
 
@@ -965,6 +1417,89 @@ export const MAPLE_AVENUE_SCENARIO: PorterScenarioConfig = {
   ]
 };
 
+export const PORT_MERCER_SCENARIO: PorterScenarioConfig = {
+  id: 'port-mercer-chapter2',
+  chapter: 'chapter2',
+  realmId: 'port-mercer-realm',
+  title: 'Port Mercer Harbor District',
+  subtitle: "Chapter 2 — Junkyards, Walk-Up & Factory Smog Belt",
+  mapCols: 50,
+  mapRows: 36,
+  westSidewalkCol: 11,
+  southboundLaneCol: 12,
+  northboundLaneCol: 13,
+  eastSidewalkCol: 14,
+  defaultWeather: 'mild',
+  parTimeSec: 26,
+  basePay: 7,
+  maxTip: 10,
+  shadedCols: [10, 11],
+  sunnyCols: [14, 15],
+  grittyMode: true,
+  redLightRunnerChance: 0.24,
+  thugCorners: [
+    { x: 11, y: 18, label: 'Canal St NW Corner' }
+  ],
+  smogVents: [
+    { x: 24, y: 8, driftX: -0.6, driftY: 2.2, radiusPx: 62, label: 'North Annex Stack' },
+    { x: 29, y: 8, driftX: -0.4, driftY: 2.1, radiusPx: 64, label: 'East Dock Stack' },
+    { x: 23, y: 17, driftX: 0.9, driftY: 2.0, radiusPx: 66, label: 'Smelter Vent' },
+    { x: 25, y: 26, driftX: -0.5, driftY: 2.1, radiusPx: 62, label: 'Canning Plant Vent' },
+    { x: 29, y: 26, driftX: -0.6, driftY: 2.0, radiusPx: 62, label: 'East Foundry Stack' }
+  ],
+  // Margo's Rolling Cart patrols clean sidewalks & crosswalks — stays out of East smog (x <= 20) & avoids Canal NW thug!
+  foodCartRoute: [
+    { x: -5, y: 27 },
+    { x: 14, y: 27 },
+    { x: 20, y: 27 },
+    { x: 14, y: 27 },
+    { x: 14, y: 12 },
+    { x: 20, y: 12 },
+    { x: 14, y: 12 },
+    { x: -5, y: 12 },
+    { x: 14, y: 12 },
+    { x: 14, y: 27 }
+  ],
+  intersections: [
+    {
+      id: 'foundry_st',
+      streetName: 'Foundry St',
+      centerY: 28.5,
+      westboundRows: [28],
+      eastboundRows: [29],
+      initialPhaseOffsetSec: 4.0,
+      nsGreenDurationSec: 5.5,
+      ewGreenDurationSec: 6.0,
+      yellowDurationSec: 1.4,
+      speedMultiplier: 1.25
+    },
+    {
+      id: 'canal_st',
+      streetName: 'Canal St',
+      centerY: 19.5,
+      westboundRows: [19],
+      eastboundRows: [20],
+      initialPhaseOffsetSec: 1.0,
+      nsGreenDurationSec: 5.5,
+      ewGreenDurationSec: 6.5,
+      yellowDurationSec: 1.4,
+      speedMultiplier: 1.35
+    },
+    {
+      id: 'dock_st',
+      streetName: 'Dock St',
+      centerY: 10.5,
+      westboundRows: [10],
+      eastboundRows: [11],
+      initialPhaseOffsetSec: 7.5,
+      nsGreenDurationSec: 5.5,
+      ewGreenDurationSec: 6.5,
+      yellowDurationSec: 1.4,
+      speedMultiplier: 1.45
+    }
+  ]
+};
+
 export function createPorterRealmManager(
   biomes: BiomeRegistry,
   semantics: SemanticTileRegistry
@@ -977,6 +1512,9 @@ export function createPorterRealmManager(
   manager.registerSegment(['north-grand-tower', 'north_grand_tower.segment.txt'], northGrandTowerRaw);
   manager.registerSegment(['street-stub-6x4', 'street_stub_6x4.segment.txt'], streetStubRaw);
   manager.registerSegment(['grand-blvd-stub-6x6', 'grand_blvd_stub_6x6.segment.txt'], grandBlvdStubRaw);
+  manager.registerSegment(['port-mercer', 'port_mercer.segment.txt'], portMercerRaw);
+  manager.registerSegment(['toby-floor2', 'toby_floor2.segment.txt'], tobyFloor2Raw);
+  manager.registerSegment(['toby-floor3', 'toby_floor3.segment.txt'], tobyFloor3Raw);
 
   const mapleRegion: RegionDefinition = {
     id: 'maple_avenue_region',
@@ -1129,6 +1667,133 @@ export function createPorterRealmManager(
     ]
   };
   manager.registerRealm(mapleRealm);
+
+  // Chapter 2: Port Mercer Streets + Toby's 3-Story Walk-Up (2F & 3F stairwell realms)
+  const portMercerRegion: RegionDefinition = {
+    id: 'port_mercer_region',
+    name: 'Port Mercer Harbor District',
+    biome: 'port-mercer',
+    segments: [{ id: 'port_mercer_main', file: 'port_mercer.segment.txt', x: 0, y: 0, biome: 'port-mercer' }]
+  };
+  const tobyFloor2Region: RegionDefinition = {
+    id: 'toby_floor2_region',
+    name: "Toby's Walk-Up — 2nd Floor",
+    biome: 'toby-walkup',
+    segments: [{ id: 'toby_floor2_main', file: 'toby_floor2.segment.txt', x: 0, y: 0, biome: 'toby-walkup' }]
+  };
+  const tobyFloor3Region: RegionDefinition = {
+    id: 'toby_floor3_region',
+    name: "Toby's Walk-Up — 3rd Floor Apartment",
+    biome: 'toby-walkup',
+    segments: [{ id: 'toby_floor3_main', file: 'toby_floor3.segment.txt', x: 0, y: 0, biome: 'toby-walkup' }]
+  };
+
+  manager.registerRegion(portMercerRegion);
+  manager.registerRegion(tobyFloor2Region);
+  manager.registerRegion(tobyFloor3Region);
+
+  const portMercerRealm: RealmDefinition = {
+    id: 'port-mercer-realm',
+    name: 'Port Mercer Harbor District',
+    defaultBiome: 'port-mercer',
+    defaultTile: '^t1',
+    playerSpawn: { x: 18, y: 25 },
+    chests: [
+      {
+        id: 'pm_foundry_stash',
+        position: { x: 15, y: 22 },
+        name: 'Foundry Alley Stash',
+        loot: [{ id: 'cash_5_pm', name: '$5.00 Cash', quantity: 5 }]
+      },
+      {
+        id: 'pm_junkyard_stash',
+        position: { x: -6, y: 13 },
+        name: 'Junkyard Scrap Stash',
+        loot: [{ id: 'cash_6_pm', name: '$6.00 Cash', quantity: 6 }]
+      },
+      {
+        id: 'pm_factory_stash',
+        position: { x: 31, y: 14 },
+        name: 'Smelter Catwalk Stash',
+        loot: [{ id: 'cash_6_5_pm', name: '$6.50 Cash', quantity: 6.5 }]
+      }
+    ],
+    portals: [
+      {
+        id: 'toby_1f_to_2f',
+        position: { x: 7, y: 5 },
+        targetRealm: 'toby-floor2-realm',
+        targetPosition: { x: 2, y: 5 },
+        name: 'Stairs to 2nd Floor',
+        variant: 'stairs_up'
+      }
+    ],
+    regions: [
+      { id: 'port_mercer_core', region: portMercerRegion, origin: { x: -12, y: 0 }, precedence: 10, condition: 'true' }
+    ]
+  };
+
+  const tobyFloor2Realm: RealmDefinition = {
+    id: 'toby-floor2-realm',
+    name: "Toby's Walk-Up — 2nd Floor",
+    defaultBiome: 'toby-walkup',
+    defaultTile: '#w2',
+    playerSpawn: { x: 2, y: 5 },
+    portals: [
+      {
+        id: 'toby_2f_to_1f',
+        position: { x: 2, y: 6 },
+        targetRealm: 'port-mercer-realm',
+        targetPosition: { x: 8, y: 6 },
+        name: 'Stairs to Lobby (1F)',
+        variant: 'stairs_down'
+      },
+      {
+        id: 'toby_2f_to_3f',
+        position: { x: 6, y: 2 },
+        targetRealm: 'toby-floor3-realm',
+        targetPosition: { x: 2, y: 6 },
+        name: "Stairs to Toby's Apt (3F)",
+        variant: 'stairs_up'
+      }
+    ],
+    regions: [
+      { id: 'toby_2f_core', region: tobyFloor2Region, origin: { x: 0, y: 0 }, precedence: 10, condition: 'true' }
+    ]
+  };
+
+  const tobyFloor3Realm: RealmDefinition = {
+    id: 'toby-floor3-realm',
+    name: "Toby's 3rd-Floor Walk-Up Apartment",
+    defaultBiome: 'toby-walkup',
+    defaultTile: '#w2',
+    playerSpawn: { x: 2, y: 6 },
+    chests: [
+      {
+        id: 'toby_couch_change',
+        position: { x: 8, y: 6 },
+        name: "Toby's Couch Cushion Stash",
+        loot: [{ id: 'cash_4_toby', name: '$4.00 Cash', quantity: 4 }]
+      }
+    ],
+    portals: [
+      {
+        id: 'toby_3f_to_2f',
+        position: { x: 2, y: 7 },
+        targetRealm: 'toby-floor2-realm',
+        targetPosition: { x: 6, y: 3 },
+        name: 'Stairs to 2nd Floor',
+        variant: 'stairs_down'
+      }
+    ],
+    regions: [
+      { id: 'toby_3f_core', region: tobyFloor3Region, origin: { x: 0, y: 0 }, precedence: 10, condition: 'true' }
+    ]
+  };
+
+  manager.registerRealm(portMercerRealm);
+  manager.registerRealm(tobyFloor2Realm);
+  manager.registerRealm(tobyFloor3Realm);
 
   return manager;
 }

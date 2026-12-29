@@ -101,6 +101,42 @@
   color: #ffffff;
 }
 
+.pt-btn-bus {
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.3), rgba(124, 58, 237, 0.24));
+  border-color: rgba(192, 132, 252, 0.65);
+  color: #f3e8ff;
+}
+
+.pt-btn-bus:hover {
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.45), rgba(124, 58, 237, 0.38));
+  border-color: #d8b4fe;
+  color: #ffffff;
+}
+
+.pt-goal-travel-btn {
+  margin-top: 0.45rem;
+  font-size: 0.76rem;
+  padding: 0.36rem 0.65rem;
+}
+
+.pt-pets-val {
+  font-size: 0.74rem;
+  color: #86efac;
+  font-variant-numeric: tabular-nums;
+}
+
+.pt-pets-val.hungry {
+  color: #fb923c;
+}
+
+.pt-bar-fill.pets {
+  background: linear-gradient(90deg, #16a34a, #4ade80);
+}
+
+.pt-bar-fill.pets.hungry {
+  background: linear-gradient(90deg, #ea580c, #facc15);
+}
+
 .pt-subtitle {
   display: block;
   font-size: 0.78rem;

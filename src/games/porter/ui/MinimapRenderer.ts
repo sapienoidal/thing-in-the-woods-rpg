@@ -12,6 +12,7 @@ const CELL_COLORS: Record<MinimapCellKind, string> = {
   lawn: '#1f3b28',
   tree: '#142a1c',
   sidewalk: '#6e737b',
+  cracked: '#92400e',
   road: '#232833',
   crosswalk: '#94a3b8',
   barricade: '#f97316',
@@ -75,16 +76,37 @@ export class PorterMinimapRenderer {
     ctx.fillStyle = '#0c1512';
     ctx.fillRect(0, 0, w, h);
 
-    // Compute visible grid window: trim deep outer scenic tree buffers slightly so playable blocks read crisply,
-    // and expand view automatically if previewing a job that unlocks a new zone!
+    // Compute visible grid window per active realm
     const unlocked = new Set<PorterZoneId>(terrain.unlockedZones);
-    let viewMinX = unlocked.has('zone_west_birch') ? -1 : 3;
-    let viewMaxX = unlocked.has('zone_east_elm') || unlocked.has('zone_north_grand') ? 27 : 21;
-    let viewMinY = unlocked.has('zone_north_grand') ? -20 : 3;
-    let viewMaxY = 39;
+    const realmId = terrain.currentRealmId;
+    const isMaple = realmId === 'maple-avenue-realm';
+    const isPortMercer = realmId === 'port-mercer-realm';
+    const isStreetRealm = isMaple || isPortMercer;
+
+    let viewMinX: number;
+    let viewMaxX: number;
+    let viewMinY: number;
+    let viewMaxY: number;
+
+    if (isMaple) {
+      viewMinX = unlocked.has('zone_west_birch') ? -1 : 3;
+      viewMaxX = unlocked.has('zone_east_elm') || unlocked.has('zone_north_grand') ? 27 : 21;
+      viewMinY = unlocked.has('zone_north_grand') ? -20 : 3;
+      viewMaxY = 39;
+    } else if (isPortMercer) {
+      viewMinX = -7;
+      viewMaxX = 32;
+      viewMinY = 2;
+      viewMaxY = 33;
+    } else {
+      viewMinX = terrain.bounds.minX;
+      viewMaxX = terrain.bounds.maxX;
+      viewMinY = terrain.bounds.minY;
+      viewMaxY = terrain.bounds.maxY;
+    }
 
     const previewNewZones: PorterZoneId[] = [];
-    if (this.previewJob) {
+    if (isMaple && this.previewJob) {
       for (const z of this.previewJob.requiredZones) {
         if (!unlocked.has(z)) {
           previewNewZones.push(z);
@@ -95,7 +117,7 @@ export class PorterMinimapRenderer {
           viewMaxY = Math.max(viewMaxY, rect.maxY + 1);
         }
       }
-    } else if (this.previewLocationId) {
+    } else if (isMaple && this.previewLocationId) {
       const loc = PORTER_LOCATIONS[this.previewLocationId];
       if (loc.requiredZone && !unlocked.has(loc.requiredZone)) {
         previewNewZones.push(loc.requiredZone);
@@ -130,11 +152,21 @@ export class PorterMinimapRenderer {
       }
     }
 
-    // 2. Subtle sun vs shade sidewalk strips along Maple Ave
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
-    ctx.fillRect(toPxX(11), toPxY(viewMinY), scale, rows * scale);
-    ctx.fillStyle = 'rgba(251, 191, 36, 0.18)';
-    ctx.fillRect(toPxX(14), toPxY(viewMinY), scale, rows * scale);
+    // 2. Subtle sun vs shade sidewalk strips along main avenue (outdoor street realms only)
+    if (isStreetRealm) {
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+      ctx.fillRect(toPxX(11), toPxY(viewMinY), scale, rows * scale);
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.18)';
+      ctx.fillRect(toPxX(14), toPxY(viewMinY), scale, rows * scale);
+    }
+
+    // 2b. Port Mercer East Factory Smog Belt haze & West Junkyard tint on minimap
+    if (isPortMercer) {
+      ctx.fillStyle = 'rgba(132, 204, 22, 0.14)';
+      ctx.fillRect(toPxX(22), toPxY(4), 10 * scale, 27 * scale);
+      ctx.fillStyle = 'rgba(234, 88, 12, 0.08)';
+      ctx.fillRect(toPxX(-6), toPxY(4), 10 * scale, 27 * scale);
+    }
 
     // 3. Highlight newly unlocking expansion zones when previewing a job
     for (const z of previewNewZones) {
@@ -193,9 +225,11 @@ export class PorterMinimapRenderer {
       ctx.fillText(loc.shortLabel, rx + rw / 2, ry + rh / 2 + 2.5, Math.max(12, rw - 2));
     };
 
-    // Deduplicate multi-suite office buildings so Metro Tower draws once cleanly
+    // Deduplicate multi-suite office buildings so Metro Tower draws once cleanly (filter to active realm)
     const drawnGroups = new Set<string>();
-    const allLocs = Object.values(PORTER_LOCATIONS);
+    const allLocs = Object.values(PORTER_LOCATIONS).filter(
+      loc => (loc.realmId ?? 'maple-avenue-realm') === realmId
+    );
     for (const loc of allLocs) {
       if (loc.buildingGroup) {
         if (drawnGroups.has(loc.buildingGroup)) continue;
@@ -227,10 +261,11 @@ export class PorterMinimapRenderer {
       }
     }
 
-    // 6. Preview route overlay (takes visual precedence when hovering a job offer / board card)
+    // 6. Preview route overlay (takes visual precedence when hovering a job offer / board card in same realm)
     if (this.previewJob) {
       const orig = PORTER_LOCATIONS[this.previewJob.originLocationId];
       const dest = PORTER_LOCATIONS[this.previewJob.destinationLocationId];
+      if ((orig.realmId ?? 'maple-avenue-realm') !== realmId) return;
       const origPt = orig.entrancePos ?? orig.npcPos;
       const destPt = dest.entrancePos ?? dest.npcPos;
       const ox = toPxX(origPt.x + 0.5);
@@ -264,9 +299,10 @@ export class PorterMinimapRenderer {
       return;
     }
 
-    // 6b. NPC Lead location preview (when hovering a Hot Tip pointing to another NPC elsewhere)
+    // 6b. NPC Lead location preview (when hovering a Hot Tip pointing to another NPC in same realm)
     if (this.previewLocationId) {
       const targetLoc = PORTER_LOCATIONS[this.previewLocationId];
+      if ((targetLoc.realmId ?? 'maple-avenue-realm') !== realmId) return;
       const tx = toPxX(targetLoc.npcPos.x + 0.5);
       const ty = toPxY(targetLoc.npcPos.y + 0.5);
 
@@ -367,6 +403,17 @@ export class PorterMinimapRenderer {
           toPxY(hpPin.y + 0.5),
           hpPin.isPrimaryDiner ? '#ef4444' : '#f59e0b',
           '+'
+        );
+      }
+
+      // Live moving pin for Margo's Traveling Food Cart in Port Mercer!
+      if (dyn.foodCartPos) {
+        this.drawPin(
+          ctx,
+          toPxX(dyn.foodCartPos.x),
+          toPxY(dyn.foodCartPos.y),
+          '#14b8a6',
+          'C'
         );
       }
 

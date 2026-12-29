@@ -19,6 +19,7 @@ export function createPorterBiomes(): BiomeRegistry {
     tileVisuals: {
       '...': { frame: 'pt_lawn', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
       '---': { frame: 'pt_sidewalk', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '-cr': { frame: 'pt_pm_sidewalk_cracked', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
       '=rd': { frame: 'pt_asphalt', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
       '=in': { frame: 'pt_intersection', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
       '=cw': { frame: 'pt_crosswalk_ns', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
@@ -31,6 +32,9 @@ export function createPorterBiomes(): BiomeRegistry {
       '*tl': { frame: 'pt_signal_post', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
       '*tb': { frame: 'pt_signal_post', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
       '#cn': { frame: 'pt_cone', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '#jk': { frame: 'pt_junk_pile', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '#fn': { frame: 'pt_chain_fence', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '#sm': { frame: 'pt_smokestack', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
       '*c1': {
         frame: SHARED_CHEST_2D_CLOSED,
         origin: { x: 0.5, y: 0.5 },
@@ -142,6 +146,163 @@ export function createPorterBiomes(): BiomeRegistry {
     backdropOptions: {
       nearBarrierDensity: 0.35,
       farBarrierDensity: 0.65
+    }
+  });
+
+  // Chapter 2: Port Mercer Harbor District (gritty streets, cracked sidewalks, rundown walk-up)
+  registry.register({
+    id: 'port-mercer',
+    name: 'Port Mercer Harbor District',
+    tileVisuals: {
+      '...': { frame: 'pt_pm_lawn', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '---': { frame: 'pt_pm_sidewalk', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '-cr': { frame: 'pt_pm_sidewalk_cracked', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '=rd': { frame: 'pt_pm_asphalt', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '=in': { frame: 'pt_intersection', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '=cw': { frame: 'pt_crosswalk_ns', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '=ce': { frame: 'pt_crosswalk_ew', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '=bz': { frame: 'pt_zone_asphalt', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '^1':  { frame: 'pt_tree', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '^t1': { frame: 'pt_tree', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*b1': { frame: 'pt_bench', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*fl': { frame: 'pt_flowers', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '#cn': { frame: 'pt_cone', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '#jk': { frame: 'pt_junk_pile', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '#fn': { frame: 'pt_chain_fence', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '#sm': { frame: 'pt_smokestack', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*c1': {
+        frame: SHARED_CHEST_2D_CLOSED,
+        origin: { x: 0.5, y: 0.5 },
+        targetWidth: 48,
+        states: {
+          closed: SHARED_CHEST_2D_CLOSED,
+          open: SHARED_CHEST_2D_OPEN
+        }
+      },
+      '*p1': { frame: SHARED_PORTAL_2D, origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*pu': { frame: SHARED_STAIRS_UP_2D, origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*pd': { frame: SHARED_STAIRS_DOWN_2D, origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      'XXX': { frame: 'pt_tree', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 }
+    },
+    buildingVisuals: {
+      // Toby's Rundown 3-Story Walk-Up Lobby
+      w1: {
+        family: 'w1',
+        renderMode: 'modular',
+        floorFrame: 'pt_walkup_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_brick_wall',
+        roofFrame: 'pt_roof_walkup',
+        facadeFrame: 'pt_roof_walkup_edge',
+        doorFrame: 'pt_glass_door'
+      },
+      // Sal's Corner Pet Food & Liquor Store
+      l1: {
+        family: 'l1',
+        renderMode: 'modular',
+        floorFrame: 'pt_liquor_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_slate_wall',
+        roofFrame: 'pt_roof_liquor',
+        facadeFrame: 'pt_roof_liquor_edge',
+        doorFrame: 'pt_glass_door'
+      },
+      // Manny's Pawn & Repair
+      p1: {
+        family: 'p1',
+        renderMode: 'modular',
+        floorFrame: 'pt_pawn_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_brick_wall',
+        roofFrame: 'pt_roof_pawn',
+        facadeFrame: 'pt_roof_pawn_edge',
+        doorFrame: 'pt_glass_door'
+      },
+      // Port Mercer Bus Terminal
+      s1: {
+        family: 's1',
+        renderMode: 'modular',
+        floorFrame: 'pt_depot_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_slate_wall',
+        roofFrame: 'pt_roof_depot',
+        facadeFrame: 'pt_roof_depot_edge',
+        doorFrame: 'pt_glass_door'
+      },
+      // Rusty's Salvage & Junkyard (West Port Mercer)
+      j1: {
+        family: 'j1',
+        renderMode: 'modular',
+        floorFrame: 'pt_junkyard_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_brick_wall',
+        roofFrame: 'pt_roof_junkyard',
+        facadeFrame: 'pt_roof_junkyard_edge',
+        doorFrame: 'pt_glass_door'
+      },
+      // Harbor Foundry & Smelter (East Port Mercer)
+      f1: {
+        family: 'f1',
+        renderMode: 'modular',
+        floorFrame: 'pt_factory_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_slate_wall',
+        roofFrame: 'pt_roof_factory',
+        facadeFrame: 'pt_roof_factory_edge',
+        doorFrame: 'pt_glass_door'
+      },
+      // Gritty Harbor Tenements
+      h1: {
+        family: 'h1',
+        renderMode: 'modular',
+        floorFrame: 'pt_walkup_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_brick_wall',
+        roofFrame: 'pt_roof_brownstone',
+        facadeFrame: 'pt_roof_brownstone_edge',
+        doorFrame: 'pt_glass_door'
+      }
+    },
+    proceduralFill: {
+      passableGround: [{ frame: 'pt_pm_lawn', weight: 1.0 }],
+      barriers: [{ frame: 'pt_tree', weight: 0.7 }]
+    },
+    backdropOptions: {
+      nearBarrierDensity: 0.4,
+      farBarrierDensity: 0.7
+    }
+  });
+
+  // Interior Biome for Toby's 3-Story Walk-Up (2nd & 3rd Floors)
+  registry.register({
+    id: 'toby-walkup',
+    name: "Toby's Walk-Up Interior",
+    impassableBackdrop: true,
+    tileVisuals: {
+      '...': { frame: 'pt_walkup_floor', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '#w2': { frame: 'pt_walkup_wall', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*c1': {
+        frame: SHARED_CHEST_2D_CLOSED,
+        origin: { x: 0.5, y: 0.5 },
+        targetWidth: 48,
+        states: {
+          closed: SHARED_CHEST_2D_CLOSED,
+          open: SHARED_CHEST_2D_OPEN
+        }
+      },
+      '*p1': { frame: SHARED_PORTAL_2D, origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*pu': { frame: SHARED_STAIRS_UP_2D, origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*pd': { frame: SHARED_STAIRS_DOWN_2D, origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      'XXX': { frame: 'pt_walkup_wall', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 }
+    },
+    buildingVisuals: {},
+    proceduralFill: {
+      passableGround: [{ frame: 'pt_walkup_wall', weight: 1.0 }],
+      barriers: [{ frame: 'pt_walkup_wall', weight: 1.0 }]
+    },
+    backdropOptions: {
+      nearBarrierDensity: 0.85,
+      farBarrierDensity: 1.0
     }
   });
 

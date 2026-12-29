@@ -10,7 +10,9 @@ export function createPorterSemantics(): SemanticTileRegistry {
   registry.registerMany([
     // Sidewalks & Parks
     { code: '---', name: 'sidewalk', walkable: true, apCost: 1, layer: 'ground', occlusion: null, elementalImpact: null },
+    { code: '-cr', name: 'cracked_sidewalk', walkable: true, apCost: 1, layer: 'ground', occlusion: null, elementalImpact: null },
     { code: '...', name: 'park_lawn', walkable: true, apCost: 1, layer: 'ground', occlusion: null, elementalImpact: null },
+    { code: '#w2', name: 'tenement_wall', walkable: false, apCost: 0, layer: 'object', occlusion: null, elementalImpact: null },
     { code: '^1', name: 'street_tree', walkable: false, apCost: 0, layer: 'object', occlusion: 'SILHOUETTE', elementalImpact: null },
     { code: '^t1', name: 'maple_tree', walkable: false, apCost: 0, layer: 'object', occlusion: 'SILHOUETTE', elementalImpact: null },
     { code: '*b1', name: 'park_bench', walkable: false, apCost: 0, layer: 'object', occlusion: null, elementalImpact: null },
@@ -26,7 +28,12 @@ export function createPorterSemantics(): SemanticTileRegistry {
     // Traffic Signals & Street Furniture
     { code: '*tl', name: 'traffic_signal', walkable: false, apCost: 0, layer: 'object', occlusion: null, elementalImpact: null },
     { code: '*tb', name: 'broken_signal', walkable: false, apCost: 0, layer: 'object', occlusion: null, elementalImpact: null },
-    { code: '#cn', name: 'construction_cone', walkable: false, apCost: 0, layer: 'object', occlusion: null, elementalImpact: null }
+    { code: '#cn', name: 'construction_cone', walkable: false, apCost: 0, layer: 'object', occlusion: null, elementalImpact: null },
+
+    // Chapter 2 Industrial & Junkyard Props
+    { code: '#jk', name: 'junk_pile', walkable: false, apCost: 0, layer: 'object', occlusion: null, elementalImpact: null },
+    { code: '#fn', name: 'chain_link_fence', walkable: false, apCost: 0, layer: 'object', occlusion: null, elementalImpact: null },
+    { code: '#sm', name: 'factory_smokestack', walkable: false, apCost: 0, layer: 'object', occlusion: null, elementalImpact: null }
   ]);
 
   return registry;
