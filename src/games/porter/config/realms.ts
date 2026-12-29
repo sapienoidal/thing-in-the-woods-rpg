@@ -16,6 +16,7 @@ import grandBlvdStubRaw from '../data/segments/grand_blvd_stub_6x6.segment.txt?r
 export type DeliveryRatingTier = 'excellent' | 'good' | 'fair' | 'poor' | 'abysmal';
 export type PorterZoneId = 'zone_east_elm' | 'zone_west_birch' | 'zone_north_grand';
 export type PorterLocationId =
+  | 'cedar_bus_depot'
   | 'maple_dispatch'
   | 'shady_pines'
   | 'elm_bakery'
@@ -26,6 +27,11 @@ export type PorterLocationId =
   | 'metro_201'
   | 'metro_202'
   | 'metro_203';
+
+export const CHAPTER1_BUS_TICKET_COST = 100;
+export const CHAPTER1_INITIAL_BANK = 1;
+export const CHAPTER1_INITIAL_HEALTH = 50;
+export const BUS_DEPOT_POSTER_POS = { x: 19, y: 25 };
 
 export type PorterFoodCounterId = 'cedar_diner' | 'elm_bakery_pastry';
 
@@ -285,6 +291,25 @@ export const PORTER_ZONES: Record<PorterZoneId, PorterZoneConfig> = {
 };
 
 export const PORTER_LOCATIONS: Record<PorterLocationId, PorterLocationConfig> = {
+  cedar_bus_depot: {
+    id: 'cedar_bus_depot',
+    buildingName: 'Cedar Street Bus Depot',
+    shortLabel: 'Bus Depot',
+    npcName: 'Wanda',
+    npcRole: 'Port Mercer Express Ticket Clerk',
+    npcTexture: 'pt_npc_wanda',
+    npcPos: { x: 18, y: 24 },
+    spawnPos: { x: 18, y: 26 },
+    buildingRect: { minX: 16, minY: 23, maxX: 20, maxY: 27 },
+    markerColor: '#a855f7',
+    deliveryResponses: {
+      excellent: ['Right on schedule for the express coach!'],
+      good: ['Nice hustle getting over to Cedar Depot!'],
+      fair: ['Made it before boarding!'],
+      poor: ['Cutting it close on that bus schedule!'],
+      abysmal: ['The coach nearly left without you!']
+    }
+  },
   maple_dispatch: {
     id: 'maple_dispatch',
     buildingName: 'Maple Dispatch',
@@ -1021,7 +1046,7 @@ export function createPorterRealmManager(
     name: 'Maple Avenue Neighborhood',
     defaultBiome: 'maple-avenue',
     defaultTile: '^t1',
-    playerSpawn: { x: 17, y: 36 },
+    playerSpawn: { x: 18, y: 26 },
     chests: [
       {
         id: 'park_nook_chest',

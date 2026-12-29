@@ -134,6 +134,8 @@ export const porterGame: GameDefinition = {
     const clockEl = rootEl.querySelector('#pt-clock') as HTMLElement | null;
     const tipEl = rootEl.querySelector('#pt-tip') as HTMLElement | null;
     const crossingsEl = rootEl.querySelector('#pt-crossings') as HTMLElement | null;
+    const goalBar = rootEl.querySelector('#pt-goal-bar') as HTMLElement | null;
+    const goalVal = rootEl.querySelector('#pt-goal-val') as HTMLElement | null;
     const healthBar = rootEl.querySelector('#pt-health-bar') as HTMLElement | null;
     const healthVal = rootEl.querySelector('#pt-health-val') as HTMLElement | null;
     const staminaBar = rootEl.querySelector('#pt-stamina-bar') as HTMLElement | null;
@@ -740,6 +742,24 @@ export const porterGame: GameDefinition = {
           }
         }
 
+        if (goalBar && goalVal) {
+          if (t.chapter1Complete) {
+            goalBar.style.width = '100%';
+            goalBar.classList.add('ready');
+            goalVal.textContent = 'Ticket Punched! ✓';
+            goalVal.classList.add('ready');
+          } else {
+            const pct = Math.max(0, Math.min(100, (t.bankBalance / t.busTicketGoal) * 100));
+            const ready = t.bankBalance >= t.busTicketGoal;
+            goalBar.style.width = `${pct}%`;
+            goalBar.classList.toggle('ready', ready);
+            goalVal.textContent = ready
+              ? 'Ready at Bus Depot!'
+              : `${formatMoney(Math.max(0, t.bankBalance))} / $${t.busTicketGoal}`;
+            goalVal.classList.toggle('ready', ready);
+          }
+        }
+
         if (healthBar) {
           healthBar.style.width = `${t.health}%`;
           healthBar.classList.toggle('low', t.health < 35);
@@ -824,8 +844,14 @@ export const porterGame: GameDefinition = {
               : destLoc.buildingName;
           } else if (t.phase === 'awaiting_pickup') {
             mobObjectiveEl.textContent = `Talk to ${originLoc.npcName}`;
+          } else if (!t.chapter1Complete && t.bankBalance >= t.busTicketGoal) {
+            mobObjectiveEl.textContent = '🚌 Buy Ticket at Bus Depot!';
+          } else if (t.trackedLeadLabel) {
+            mobObjectiveEl.textContent = `→ ${t.trackedLeadLabel}`;
+          } else if (!t.chapter1Complete) {
+            mobObjectiveEl.textContent = `Goal: $${t.busTicketGoal} Bus Ticket`;
           } else {
-            mobObjectiveEl.textContent = t.trackedLeadLabel ? `→ ${t.trackedLeadLabel}` : 'Free Roam';
+            mobObjectiveEl.textContent = 'Free Roam';
           }
         }
         if (mobViolEl) {
@@ -878,6 +904,9 @@ export const porterGame: GameDefinition = {
         } else if (t.phase === 'free_roam' && dyn.trackedLeadPos) {
           compassTarget = { x: dyn.trackedLeadPos.x + 0.5, y: dyn.trackedLeadPos.y + 0.5 };
           compassTone = 'lead';
+        } else if (t.phase === 'free_roam' && dyn.busTicketReadyPin) {
+          compassTarget = { x: dyn.busTicketReadyPin.x + 0.5, y: dyn.busTicketReadyPin.y + 0.5 };
+          compassTone = 'pickup';
         } else if (t.phase === 'awaiting_pickup') {
           const pdx = dyn.pickupPos.x + 0.5 - dyn.playerGrid.x;
           const pdy = dyn.pickupPos.y + 0.5 - dyn.playerGrid.y;

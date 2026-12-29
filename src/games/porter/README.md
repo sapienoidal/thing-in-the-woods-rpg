@@ -8,11 +8,18 @@ For platform setup, shared engine documentation, and CLI tooling, see the root [
 
 ---
 
-## 1. Expanding Neighborhood & Hybrid Job Loop
+## 1. Story Premise & Expanding Neighborhood
+
+### Chapter 1 — Stranded on Maple Avenue (`$100` Bus Fare)
+- **The Premise:** Your chaotic **Cousin Toby** landed a last-minute touring food-truck gig and begged you to apartment-sit his rundown 3-story walk-up (and feed his exotic animals) in **Port Mercer** before his landlord evicts him. He swore he'd wire the **$100** bus fare—then his phone died on the highway.
+- **Starting at Cedar Street Bus Depot:** Begin stranded inside **Cedar Street Bus Depot** (East Cedar Street) with **50% Health** and **$1.00** in your pocket. Speak with **Wanda** at the ticket counter about the **$100** Port Mercer Express fare, read the **Maple Dispatch Hiring Poster** on the lobby wall (which drops a live compass waypoint straight to **Mina** at **Maple Dispatch**), grab a meal at **Cedar Corner Diner** once you scrape together a few bucks (or sniff out hidden neighborhood stash chests!), and hustle parcels until you can buy your ticket out of town.
+- **Chapter 2 Blueprint (Port Mercer — Planned):** Boarding the Port Mercer Express will transition into a rougher, higher-stakes district around Cousin Toby's rundown **3-story walk-up** (using shared stairwell portals), where you must periodically return with exotic pet food from the **corner pet-food & liquor store** while navigating **meaner dogs**, **corner thugs**, **red-light runners**, and **cracked sidewalks** that drain extra stamina.
+
+### Hybrid Job Loop & Progression
 
 Porter combines **in-world job chaining** with **Groundhog Day time-attack replays**:
 
-- **Starting Run — Maple Avenue Morning:** Begin inside **Maple Dispatch** (SE corner, Sunny East Side). Speak with **Mina** (`Space` / `E` / click) to pick up the fragile *Botanical Print Tube* and deliver north across **Cedar St**, **Birch St**, and **Elm St** to **Arthur** at **Shady Pines Studio** (NW corner, Shaded West Side).
+- **First Courier Run — Maple Avenue Morning:** Head south from Cedar Bus Depot into **Maple Dispatch** (SE corner, Sunny East Side). Click/tap **Mina** (or press `Space`/`E`) to pick up the fragile *Botanical Print Tube* and deliver north across **Cedar St**, **Birch St**, and **Elm St** to **Arthur** at **Shady Pines Studio** (NW corner, Shaded West Side).
 - **In-Person NPC Job Dialogs & Free Roam:** Full job details (parcel, destination, expected duration, base pay + tip, hazards, and live `A → B` minimap route preview) are only presented when standing next to the NPC offering that job. Upon completing a delivery, the recipient shows your receipt alongside:
   - **📦 Outbound Parcel (Available Here):** Since you are already standing next to this NPC, you see full contract details and can accept directly (e.g., Arthur hands off **East Elm Express** to **Clara** at **Elm Street Bakery**).
   - **💡 Word on the Street (Hot Tips):** Rumors about jobs offered by *other* NPCs elsewhere in town—selecting one drops you into **Free Roam** with a tracked waypoint on your minimap so you physically navigate there and talk to that NPC in person to hear full details and accept.

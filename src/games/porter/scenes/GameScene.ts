@@ -3,6 +3,10 @@ import { ChestController, GridMap, OrthographicProjection } from '../../../share
 import { createPorterSemantics } from '../config/semantics';
 import { createPorterBiomes } from '../config/biomes';
 import {
+  BUS_DEPOT_POSTER_POS,
+  CHAPTER1_BUS_TICKET_COST,
+  CHAPTER1_INITIAL_BANK,
+  CHAPTER1_INITIAL_HEALTH,
   createPorterRealmManager,
   DeliveryRatingTier,
   getPorterJob,
@@ -46,6 +50,8 @@ export interface PorterCareerState {
   unlockedZones: PorterZoneId[];
   unlockedJobs: string[];
   openedChests?: string[];
+  hasReadDispatchPoster?: boolean;
+  chapter1Complete?: boolean;
   recordsByJob: Record<string, PorterBestRecord>;
 }
 
@@ -85,6 +91,7 @@ export interface MinimapDynamicSnapshot {
   }>;
   trackedLeadPos: { x: number; y: number; label: string } | null;
   foodCounterHealPins: Array<{ x: number; y: number; isPrimaryDiner: boolean }>;
+  busTicketReadyPin: { x: number; y: number } | null;
 }
 
 export interface PorterTelemetry {
@@ -92,6 +99,8 @@ export interface PorterTelemetry {
   activeJob: PorterJobConfig;
   phase: DeliveryPhase;
   trackedLeadLabel: string | null;
+  busTicketGoal: number;
+  chapter1Complete: boolean;
   elapsedSec: number;
   health: number;
   stamina: number;
@@ -217,6 +226,8 @@ export class PorterGameScene extends Phaser.Scene {
   private parcelBadge!: Phaser.GameObjects.Rectangle;
   private npcSprites: Map<PorterLocationId, Phaser.GameObjects.Image> = new Map();
   private foodNpcSprites: Map<PorterFoodCounterId, Phaser.GameObjects.Image> = new Map();
+  private posterSprite?: Phaser.GameObjects.Image;
+  private depotLabels: Phaser.GameObjects.Text[] = [];
   private bakeryCounterLabels: Phaser.GameObjects.Text[] = [];
   private metroTowerLabels: Phaser.GameObjects.Text[] = [];
   private metroTowerExteriorLabel?: Phaser.GameObjects.Text;
@@ -236,11 +247,13 @@ export class PorterGameScene extends Phaser.Scene {
 
   // Career & active job state
   private career: PorterCareerState = {
-    bankBalance: 0,
-    health: 100,
+    bankBalance: CHAPTER1_INITIAL_BANK,
+    health: CHAPTER1_INITIAL_HEALTH,
     unlockedZones: [],
     unlockedJobs: [...INITIAL_UNLOCKED_JOBS],
     openedChests: [],
+    hasReadDispatchPoster: false,
+    chapter1Complete: false,
     recordsByJob: {}
   };
   private activeJob: PorterJobConfig = PORTER_JOBS[0];
@@ -256,13 +269,14 @@ export class PorterGameScene extends Phaser.Scene {
   private moveTargetCell: { gx: number; gy: number } | null = null;
   private pendingChestTarget: { gx: number; gy: number } | null = null;
   private pendingNpcTalkId: PorterLocationId | null = null;
+  private pendingPosterRead: boolean = false;
   private stuckTimerSec: number = 0;
 
   // Delivery & Groundhog Day run state
   private dayLoop: number = 1;
-  private phase: DeliveryPhase = 'awaiting_pickup';
+  private phase: DeliveryPhase = 'free_roam';
   private elapsedSec: number = 0;
-  private health: number = 100;
+  private health: number = CHAPTER1_INITIAL_HEALTH;
   private stamina: number = 100;
   private lastStaminaRate: number = 0;
   private packageCondition: number = 100;
@@ -398,9 +412,9 @@ export class PorterGameScene extends Phaser.Scene {
 
     this.beaconGraphics = this.add.graphics().setDepth(1650);
 
-    // Spawn player sprite + carried parcel badge
-    const originLoc = this.getOriginLocation();
-    const spawnScreen = this.map.gridToScreen(originLoc.spawnPos.x, originLoc.spawnPos.y);
+    // Spawn player sprite + carried parcel badge inside Cedar Street Bus Depot
+    const startLoc = PORTER_LOCATIONS.cedar_bus_depot;
+    const spawnScreen = this.map.gridToScreen(startLoc.spawnPos.x, startLoc.spawnPos.y);
     this.playerSprite = this.add.image(spawnScreen.x, spawnScreen.y, 'pt_courier').setOrigin(0.5, 0.5).setDepth(1500);
     this.parcelBadge = this.add
       .rectangle(spawnScreen.x + 10, spawnScreen.y + 4, 10, 8, 0xd97706)
@@ -458,14 +472,64 @@ export class PorterGameScene extends Phaser.Scene {
       this.setNavigationTarget(pointer, false);
     });
 
-    // Start initial job (Maple Avenue Morning) preserving persisted health, with dialog deferred until player clicks Mina
-    this.startJob(PORTER_JOBS[0].id, {
-      keepPosition: false,
-      autoAccept: false,
-      resetLoopCount: true,
-      preserveHealth: true,
-      deferDialogue: true
-    });
+    // Chapter 1 start: stranded inside Cedar Street Bus Depot (Free Roam, no popup already open)
+    this.startAtBusDepot();
+  }
+
+  /**
+   * Places the courier inside Cedar Street Bus Depot in Free Roam so they can talk to Wanda
+   * about the $100 Port Mercer bus ticket and inspect the Maple Dispatch hiring poster.
+   */
+  public startAtBusDepot() {
+    const depot = PORTER_LOCATIONS.cedar_bus_depot;
+    this.phase = 'free_roam';
+    this.isDialogueOpen = false;
+    this.activeConversationSingleAccept = null;
+    this.elapsedSec = 0;
+    this.stamina = 100;
+    this.packageCondition = 100;
+    this.avenueCrossings = 0;
+    this.nearMisses = 0;
+    this.trafficFines = 0;
+    this.violationSeconds = 0;
+    this.violationTickAccum = 0;
+    this.activeViolation = 'none';
+    this.isRetreating = false;
+    this.invulnUntilMs = 0;
+    this.clearNavigationPath();
+    this.parcelBadge.setVisible(false);
+
+    this.traffic.setBrokenIntersections([]);
+    this.weatherShade.setWeather('hot');
+
+    const screen = this.map.gridToScreen(depot.spawnPos.x, depot.spawnPos.y);
+    this.playerX = screen.x;
+    this.playerY = screen.y;
+    this.lastSafePos = { x: screen.x, y: screen.y };
+    this.lastGridCell = { x: depot.spawnPos.x, y: depot.spawnPos.y };
+    this.lastAvenueSide = 'east';
+
+    this.tweens.killTweensOf(this.playerSprite);
+    this.playerSprite.setPosition(this.playerX, this.playerY);
+    this.parcelBadge.setPosition(this.playerX + 10, this.playerY + 4);
+
+    this.cameras.main.centerOn(this.playerX, this.playerY);
+    this.map.updateFrustum(this.cameras.main, depot.spawnPos.x, depot.spawnPos.y, true);
+    this.map.checkBuildingCutaway(depot.spawnPos.x, depot.spawnPos.y);
+
+    this.traffic.reset();
+    this.pedestrians.reset();
+
+    const hpNow = Math.round(this.health);
+    const bankStr = `$${this.career.bankBalance.toFixed(2)}`;
+    this.hud?.onDialogue?.(null);
+    this.hud?.onLog?.(
+      this.career.chapter1Complete
+        ? `🚌 Welcome back to Cedar Bus Depot! Your Port Mercer Express ticket is punched—explore Maple Ave or chase personal records anytime.`
+        : `🚌 Chapter 1 — Stranded at Cedar Bus Depot (${bankStr} · ${hpNow}% HP)! Cousin Toby's phone died before sending the $${CHAPTER1_BUS_TICKET_COST} bus fare to Port Mercer. Tap Wanda at the ticket window or read the Maple Dispatch jobs poster on the wall!`,
+      'system'
+    );
+    this.pushTelemetry(true);
   }
 
   private syncOpenedChests() {
@@ -526,6 +590,46 @@ export class PorterGameScene extends Phaser.Scene {
         existing.destroy();
         this.foodNpcSprites.delete(counter.id);
       }
+    }
+
+    // Interactive Maple Dispatch Hiring Poster + indoor tags inside Cedar Street Bus Depot
+    if (!this.posterSprite || !this.posterSprite.active) {
+      const pPos = this.map.gridToScreen(BUS_DEPOT_POSTER_POS.x, BUS_DEPOT_POSTER_POS.y);
+      this.posterSprite = this.add
+        .image(pPos.x, pPos.y, 'pt_poster_jobs')
+        .setOrigin(0.5, 0.5)
+        .setDepth(1420)
+        .setInteractive({ useHandCursor: true });
+      this.posterSprite.on('pointerdown', () => this.handlePosterClick());
+    }
+    for (const lbl of this.depotLabels) {
+      lbl.destroy();
+    }
+    this.depotLabels = [];
+    {
+      const wandaPos = this.map.gridToScreen(
+        PORTER_LOCATIONS.cedar_bus_depot.npcPos.x,
+        PORTER_LOCATIONS.cedar_bus_depot.npcPos.y
+      );
+      const posterPos = this.map.gridToScreen(BUS_DEPOT_POSTER_POS.x, BUS_DEPOT_POSTER_POS.y);
+      const makeDepotTag = (x: number, y: number, text: string, color: string) =>
+        this.add
+          .text(x, y - 21, text, {
+            fontFamily: 'Outfit, sans-serif',
+            fontSize: '9px',
+            fontStyle: 'bold',
+            color,
+            backgroundColor: 'rgba(15, 23, 42, 0.86)',
+            padding: { x: 4, y: 1 }
+          })
+          .setOrigin(0.5)
+          .setDepth(1435)
+          .setVisible(false);
+
+      this.depotLabels.push(
+        makeDepotTag(wandaPos.x, wandaPos.y, 'TICKETS $100', '#d8b4fe'),
+        makeDepotTag(posterPos.x, posterPos.y, 'JOBS AD', '#fde047')
+      );
     }
 
     // Crisp indoor counter tags inside Elm Street Bakery (visible when East Elm is open)
@@ -648,6 +752,7 @@ export class PorterGameScene extends Phaser.Scene {
     if (!keepPending) {
       this.pendingChestTarget = null;
       this.pendingNpcTalkId = null;
+      this.pendingPosterRead = false;
     }
   }
 
@@ -780,8 +885,14 @@ export class PorterGameScene extends Phaser.Scene {
       return;
     }
 
-    // Clear pending chest target on normal movement (preserve pendingNpcTalkId if this click also targeted an NPC sprite)
+    // Clear pending chest target on normal movement (preserve pendingNpcTalkId/poster if this click targeted them)
     this.pendingChestTarget = null;
+    if (
+      this.pendingPosterRead &&
+      (Math.abs(clickedGrid.x - BUS_DEPOT_POSTER_POS.x) > 1 || Math.abs(clickedGrid.y - BUS_DEPOT_POSTER_POS.y) > 1)
+    ) {
+      this.pendingPosterRead = false;
+    }
     if (this.pendingNpcTalkId) {
       const npcLoc = PORTER_LOCATIONS[this.pendingNpcTalkId];
       if (Math.abs(clickedGrid.x - npcLoc.npcPos.x) > 1 || Math.abs(clickedGrid.y - npcLoc.npcPos.y) > 1) {
@@ -858,27 +969,24 @@ export class PorterGameScene extends Phaser.Scene {
       realmManager.setStoryFlag(zoneId, false);
     }
     this.career = {
-      bankBalance: 0,
-      health: 100,
+      bankBalance: CHAPTER1_INITIAL_BANK,
+      health: CHAPTER1_INITIAL_HEALTH,
       unlockedZones: [],
       unlockedJobs: [...INITIAL_UNLOCKED_JOBS],
       openedChests: [],
+      hasReadDispatchPoster: false,
+      chapter1Complete: false,
       recordsByJob: {}
     };
-    this.health = 100;
+    this.health = CHAPTER1_INITIAL_HEALTH;
     this.saveCareerState();
     this.map.loadRealm(this.scenario.realmId);
     this.syncWorldBoundsAndNpcs();
-    this.hud?.onLog?.('Career reset — neighborhood barricades restored to Day 1.', 'system');
+    this.hud?.onLog?.('Career reset — back at Cedar Street Bus Depot with $1.00 and 50% Health.', 'system');
     this.trackedLeadLocationId = null;
     this.trackedLeadJobId = null;
     this.suppressAutoTalkId = null;
-    this.startJob(PORTER_JOBS[0].id, {
-      keepPosition: false,
-      autoAccept: false,
-      resetLoopCount: true,
-      deferDialogue: true
-    });
+    this.startAtBusDepot();
   }
 
   private ensureZonesUnlocked(zones: PorterZoneId[]) {
@@ -1133,6 +1241,10 @@ export class PorterGameScene extends Phaser.Scene {
       this.openFoodCounterDialog('cedar_diner', highlightJobId ? 'next' : undefined);
       return;
     }
+    if (locationId === 'cedar_bus_depot') {
+      this.openBusDepotDialog();
+      return;
+    }
 
     const loc = PORTER_LOCATIONS[locationId];
     const offeredJobs = this.getJobsOfferedByNpc(locationId);
@@ -1207,6 +1319,195 @@ export class PorterGameScene extends Phaser.Scene {
     });
 
     this.pushTelemetry(true);
+  }
+
+  /**
+   * Opens Wanda's ticket counter dialog at Cedar Street Bus Depot:
+   * frames the Chapter 1 objective ($100 bus fare to apartment-sit for Cousin Toby in Port Mercer)
+   * and sells the ticket once the player has earned $100.
+   */
+  public openBusDepotDialog() {
+    const depot = PORTER_LOCATIONS.cedar_bus_depot;
+    this.isDialogueOpen = true;
+    this.activeConversationSingleAccept = null;
+    this.clearNavigationPath();
+
+    const bank = this.career.bankBalance;
+    const goal = CHAPTER1_BUS_TICKET_COST;
+    const remaining = Math.max(0, Math.round((goal - bank) * 100) / 100);
+    const canAfford = bank + 0.0001 >= goal;
+
+    if (this.career.chapter1Complete) {
+      this.hud?.onDialogue?.({
+        speaker: depot.npcName,
+        role: `${depot.npcRole} · ${depot.buildingName}`,
+        text: `"Your Port Mercer Express ticket is punched and waiting! Cousin Toby's rundown 3-story walk-up (and his hungry exotic pets) aren't going anywhere—feel free to keep running Maple Ave routes and chasing personal records while Chapter 2 warms up!"`,
+        actions: [
+          {
+            label: '📋 Read Jobs Poster',
+            callback: () => this.openHiringPosterDialog()
+          },
+          {
+            label: '🚶 Back to Maple Ave',
+            primary: true,
+            callback: () => {
+              this.isDialogueOpen = false;
+              this.suppressAutoTalkId = 'cedar_bus_depot';
+              this.hud?.onDialogue?.(null);
+              this.pushTelemetry(true);
+            }
+          }
+        ]
+      });
+      this.pushTelemetry(true);
+      return;
+    }
+
+    if (canAfford) {
+      this.hud?.onDialogue?.({
+        speaker: depot.npcName,
+        role: `🚌 Ticket Ready! · ${depot.buildingName}`,
+        text: `"Well look at you—$${bank.toFixed(2)} in the bank! That covers the $${goal.toFixed(2)} Port Mercer Express fare with cash to spare. Ready to punch your ticket and head over to bail out Cousin Toby's apartment?"`,
+        actions: [
+          {
+            label: '🚶 Not Yet (Keep Running)',
+            callback: () => {
+              this.isDialogueOpen = false;
+              this.suppressAutoTalkId = 'cedar_bus_depot';
+              this.hud?.onDialogue?.(null);
+              this.pushTelemetry(true);
+            }
+          },
+          {
+            label: `🚌 Buy Port Mercer Ticket (-$${goal.toFixed(2)})`,
+            primary: true,
+            callback: () => this.purchaseBusTicket()
+          }
+        ]
+      });
+      this.pushTelemetry(true);
+      return;
+    }
+
+    const hpHint =
+      this.health < 75
+        ? ' Also, you look beat—once you scrape together a few bucks, grab a bite at Cedar Corner Diner just west across Maple Ave.'
+        : '';
+
+    this.hud?.onDialogue?.({
+      speaker: depot.npcName,
+      role: `Ticket Goal: $${bank.toFixed(2)} / $${goal.toFixed(2)}`,
+      text: `"Next express coach to Port Mercer is $${goal.toFixed(2)} flat—no IOUs, even if your chaotic cousin Toby swore he'd wire the fare before his phone died on the highway! You've got $${bank.toFixed(2)} on hand ($${remaining.toFixed(2)} to go). Check the yellow Maple Dispatch hiring poster right there on the wall—Mina pays same-day cash for foot couriers.${hpHint}"`,
+      actions: [
+        {
+          label: '📋 Read Maple Dispatch Poster',
+          primary: true,
+          callback: () => this.openHiringPosterDialog()
+        },
+        {
+          label: '🚶 Step Away',
+          callback: () => {
+            this.isDialogueOpen = false;
+            this.suppressAutoTalkId = 'cedar_bus_depot';
+            this.hud?.onDialogue?.(null);
+            this.pushTelemetry(true);
+          }
+        }
+      ]
+    });
+    this.pushTelemetry(true);
+  }
+
+  private purchaseBusTicket() {
+    if (this.career.bankBalance + 0.0001 < CHAPTER1_BUS_TICKET_COST) return;
+    this.career.bankBalance = Math.round((this.career.bankBalance - CHAPTER1_BUS_TICKET_COST) * 100) / 100;
+    this.career.chapter1Complete = true;
+    this.saveCareerState();
+
+    const depot = PORTER_LOCATIONS.cedar_bus_depot;
+    const pos = this.map.gridToScreen(depot.npcPos.x, depot.npcPos.y);
+    this.spawnFloatingAlert(pos.x, pos.y - 24, '🚌 TICKET PURCHASED!', '#c084fc');
+    this.hud?.onLog?.(
+      `🚌 Chapter 1 Complete! Purchased the $${CHAPTER1_BUS_TICKET_COST.toFixed(2)} Port Mercer Express ticket! Remaining Bank: $${this.career.bankBalance.toFixed(2)}.`,
+      'success'
+    );
+
+    this.hud?.onDialogue?.({
+      speaker: 'Chapter 1 Complete — Port Mercer Bound!',
+      role: `🚌 Express Ticket Punched · Bank: $${this.career.bankBalance.toFixed(2)}`,
+      text: `You hand Wanda $${CHAPTER1_BUS_TICKET_COST.toFixed(2)} and slip the Port Mercer Express ticket into your jacket. Coming in Chapter 2: Cousin Toby's rundown 3-story walk-up, hauling exotic pet supplies from the corner pet-food & liquor store, dodging meaner dogs, corner thugs, red-light runners, and cracked sidewalks! Until the bus boards, you can keep exploring Maple Ave and chasing records.`,
+      actions: [
+        {
+          label: '📋 Past Runs & Records',
+          callback: () => {
+            this.isDialogueOpen = false;
+            this.hud?.onDialogue?.(null);
+            this.hud?.onOpenJobBoard?.();
+          }
+        },
+        {
+          label: '🚶 Keep Exploring Maple Ave',
+          primary: true,
+          callback: () => {
+            this.isDialogueOpen = false;
+            this.suppressAutoTalkId = 'cedar_bus_depot';
+            this.hud?.onDialogue?.(null);
+            this.pushTelemetry(true);
+          }
+        }
+      ]
+    });
+    this.pushTelemetry(true);
+  }
+
+  public openHiringPosterDialog() {
+    this.isDialogueOpen = true;
+    this.activeConversationSingleAccept = null;
+    this.clearNavigationPath();
+    if (!this.career.hasReadDispatchPoster) {
+      this.career.hasReadDispatchPoster = true;
+      this.saveCareerState();
+    }
+
+    this.hud?.onDialogue?.({
+      speaker: 'MAPLE DISPATCH — NOW HIRING!',
+      role: '📌 Cedar Bus Depot Bulletin Board',
+      text: `"FOOT COURIERS WANTED — SAME-DAY CASH & TIPS! Quick on your feet? Report to Mina inside Maple Dispatch (head out the depot door, turn left onto Maple Ave, and head one block south on the sunny east sidewalk). Earn cash per drop—just obey the lights and watch out for traffic!"`,
+      actions: [
+        {
+          label: '✕ Close',
+          callback: () => {
+            this.isDialogueOpen = false;
+            this.hud?.onDialogue?.(null);
+            this.pushTelemetry(true);
+          }
+        },
+        {
+          label: '🧭 Track Maple Dispatch (Mina)',
+          primary: true,
+          callback: () => {
+            this.isDialogueOpen = false;
+            this.hud?.onDialogue?.(null);
+            this.enterFreeRoam({
+              trackLocationId: 'maple_dispatch',
+              trackJobId: PORTER_JOBS[0].id
+            });
+          }
+        }
+      ]
+    });
+    this.pushTelemetry(true);
+  }
+
+  private handlePosterClick() {
+    if (this.isPaused || this.isDialogueOpen || this.isRetreating) return;
+    const pos = this.map.gridToScreen(BUS_DEPOT_POSTER_POS.x, BUS_DEPOT_POSTER_POS.y);
+    const dist = Phaser.Math.Distance.Between(this.playerX, this.playerY, pos.x, pos.y);
+    if (dist < 116) {
+      this.openHiringPosterDialog();
+      return;
+    }
+    this.pendingPosterRead = true;
   }
 
   /**
@@ -1368,6 +1669,11 @@ export class PorterGameScene extends Phaser.Scene {
 
     if (locationId === 'cedar_diner' && dist < 116) {
       this.openFoodCounterDialog('cedar_diner');
+      return;
+    }
+
+    if (locationId === 'cedar_bus_depot' && dist < 116) {
+      this.openBusDepotDialog();
       return;
     }
 
@@ -1708,6 +2014,15 @@ export class PorterGameScene extends Phaser.Scene {
       }
     }
 
+    // Show Cedar Street Bus Depot indoor tags ("TICKETS $100" / "JOBS AD") only while inside the depot
+    if (this.depotLabels.length > 0) {
+      const r = PORTER_LOCATIONS.cedar_bus_depot.buildingRect;
+      const inDepot = gridPos.x >= r.minX && gridPos.x <= r.maxX && gridPos.y >= r.minY && gridPos.y <= r.maxY;
+      for (const lbl of this.depotLabels) {
+        lbl.setVisible(inDepot);
+      }
+    }
+
     // Show indoor Bakery counter labels ("JOBS" vs "PASTRIES") only while inside Elm Street Bakery
     if (this.bakeryCounterLabels.length > 0) {
       const r = PORTER_LOCATIONS.elm_bakery.buildingRect;
@@ -1744,6 +2059,14 @@ export class PorterGameScene extends Phaser.Scene {
           const target = this.pendingChestTarget;
           this.clearNavigationPath();
           this.chestController.searchAt(target.gx, target.gy);
+        }
+      }
+
+      if (this.pendingPosterRead && !this.isDialogueOpen) {
+        const posterPos = this.map.gridToScreen(BUS_DEPOT_POSTER_POS.x, BUS_DEPOT_POSTER_POS.y);
+        if (Phaser.Math.Distance.Between(this.playerX, this.playerY, posterPos.x, posterPos.y) < 76) {
+          this.clearNavigationPath();
+          this.openHiringPosterDialog();
         }
       }
 
@@ -1792,9 +2115,13 @@ export class PorterGameScene extends Phaser.Scene {
         if (nearCounter && nearCounter.id !== this.suppressAutoTalkId && (!nearNpc || nearCounter.id === 'elm_bakery_pastry' || nearNpc.id === 'cedar_diner')) {
           this.openFoodCounterDialog(nearCounter.id);
         } else if (nearNpc && nearNpc.id !== this.suppressAutoTalkId) {
-          const hasJobs = this.getJobsOfferedByNpc(nearNpc.id).length > 0;
-          if (hasJobs || this.trackedLeadLocationId === nearNpc.id) {
-            this.openNpcConversation(nearNpc.id);
+          if (nearNpc.id === 'cedar_bus_depot') {
+            this.openBusDepotDialog();
+          } else {
+            const hasJobs = this.getJobsOfferedByNpc(nearNpc.id).length > 0;
+            if (hasJobs || this.trackedLeadLocationId === nearNpc.id) {
+              this.openNpcConversation(nearNpc.id);
+            }
           }
         }
       }
@@ -1990,6 +2317,12 @@ export class PorterGameScene extends Phaser.Scene {
     const adjChest = this.findAdjacentChest();
     if (adjChest) {
       this.chestController.searchAt(adjChest.gx, adjChest.gy);
+      return;
+    }
+
+    const posterPos = this.map.gridToScreen(BUS_DEPOT_POSTER_POS.x, BUS_DEPOT_POSTER_POS.y);
+    if (Phaser.Math.Distance.Between(this.playerX, this.playerY, posterPos.x, posterPos.y) < 62) {
+      this.openHiringPosterDialog();
       return;
     }
 
@@ -2374,6 +2707,30 @@ export class PorterGameScene extends Phaser.Scene {
       }
     }
 
+    // Highlight Cedar Street Bus Depot ticket counter & jobs poster when relevant
+    const canBuyTicket =
+      !this.career.chapter1Complete && this.career.bankBalance + 0.0001 >= CHAPTER1_BUS_TICKET_COST;
+    if (canBuyTicket) {
+      const wp = this.map.gridToScreen(
+        PORTER_LOCATIONS.cedar_bus_depot.npcPos.x,
+        PORTER_LOCATIONS.cedar_bus_depot.npcPos.y
+      );
+      this.beaconGraphics.lineStyle(3, 0xc084fc, 0.95);
+      this.beaconGraphics.strokeCircle(wp.x, wp.y, 21 * pulse);
+      this.beaconGraphics.fillStyle(0xc084fc, 0.2);
+      this.beaconGraphics.fillCircle(wp.x, wp.y, 14 * pulse);
+    } else if (!this.career.hasReadDispatchPoster && this.phase === 'free_roam') {
+      const pp = this.map.gridToScreen(BUS_DEPOT_POSTER_POS.x, BUS_DEPOT_POSTER_POS.y);
+      this.beaconGraphics.lineStyle(2.4, 0xfde047, 0.92);
+      this.beaconGraphics.strokeCircle(pp.x, pp.y, 17 * pulse);
+      const wp = this.map.gridToScreen(
+        PORTER_LOCATIONS.cedar_bus_depot.npcPos.x,
+        PORTER_LOCATIONS.cedar_bus_depot.npcPos.y
+      );
+      this.beaconGraphics.lineStyle(2, 0xa855f7, 0.85);
+      this.beaconGraphics.strokeCircle(wp.x, wp.y, 17 * pulse);
+    }
+
     // Subtle healing beacons on unlocked food counters (Diner + Bakery Pastry Counter) whenever injured
     if (this.health < 100 && (this.phase === 'free_roam' || this.phase === 'in_transit')) {
       for (const counter of Object.values(PORTER_FOOD_COUNTERS)) {
@@ -2567,7 +2924,11 @@ export class PorterGameScene extends Phaser.Scene {
                 y: c.npcPos.y,
                 isPrimaryDiner: c.id === 'cedar_diner'
               }))
-          : []
+          : [],
+      busTicketReadyPin:
+        !this.career.chapter1Complete && this.career.bankBalance + 0.0001 >= CHAPTER1_BUS_TICKET_COST
+          ? { ...PORTER_LOCATIONS.cedar_bus_depot.npcPos }
+          : null
     };
 
     this.hud?.onTelemetry?.({
@@ -2575,6 +2936,8 @@ export class PorterGameScene extends Phaser.Scene {
       activeJob: this.activeJob,
       phase: this.phase,
       trackedLeadLabel: trackedLeadPos ? trackedLeadPos.label : null,
+      busTicketGoal: CHAPTER1_BUS_TICKET_COST,
+      chapter1Complete: Boolean(this.career.chapter1Complete),
       elapsedSec: this.elapsedSec,
       health: Math.round(this.health),
       stamina: Math.round(this.stamina),
@@ -2618,11 +2981,13 @@ export class PorterGameScene extends Phaser.Scene {
 
   private loadCareerState(): PorterCareerState {
     const fallback: PorterCareerState = {
-      bankBalance: 0,
-      health: 100,
+      bankBalance: CHAPTER1_INITIAL_BANK,
+      health: CHAPTER1_INITIAL_HEALTH,
       unlockedZones: [],
       unlockedJobs: [...INITIAL_UNLOCKED_JOBS],
       openedChests: [],
+      hasReadDispatchPoster: false,
+      chapter1Complete: false,
       recordsByJob: {}
     };
     try {
@@ -2635,12 +3000,19 @@ export class PorterGameScene extends Phaser.Scene {
             : [...INITIAL_UNLOCKED_JOBS];
         const unlockedJobs = Array.from(new Set([...rawJobs, ...INITIAL_UNLOCKED_JOBS]));
         return {
-          bankBalance: typeof parsed.bankBalance === 'number' ? Math.round(parsed.bankBalance * 100) / 100 : 0,
+          bankBalance:
+            typeof parsed.bankBalance === 'number'
+              ? Math.round(parsed.bankBalance * 100) / 100
+              : CHAPTER1_INITIAL_BANK,
           health:
-            typeof parsed.health === 'number' ? Phaser.Math.Clamp(Math.round(parsed.health), 1, 100) : 100,
+            typeof parsed.health === 'number'
+              ? Phaser.Math.Clamp(Math.round(parsed.health), 1, 100)
+              : CHAPTER1_INITIAL_HEALTH,
           unlockedZones: Array.isArray(parsed.unlockedZones) ? parsed.unlockedZones : [],
           unlockedJobs,
           openedChests: Array.isArray(parsed.openedChests) ? parsed.openedChests : [],
+          hasReadDispatchPoster: Boolean(parsed.hasReadDispatchPoster),
+          chapter1Complete: Boolean(parsed.chapter1Complete),
           recordsByJob: parsed.recordsByJob ?? {}
         };
       }

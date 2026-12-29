@@ -79,7 +79,7 @@ export class PorterMinimapRenderer {
     // and expand view automatically if previewing a job that unlocks a new zone!
     const unlocked = new Set<PorterZoneId>(terrain.unlockedZones);
     let viewMinX = unlocked.has('zone_west_birch') ? -1 : 3;
-    let viewMaxX = unlocked.has('zone_east_elm') || unlocked.has('zone_north_grand') ? 27 : 20;
+    let viewMaxX = unlocked.has('zone_east_elm') || unlocked.has('zone_north_grand') ? 27 : 21;
     let viewMinY = unlocked.has('zone_north_grand') ? -20 : 3;
     let viewMaxY = 39;
 
@@ -367,6 +367,17 @@ export class PorterMinimapRenderer {
           toPxY(hpPin.y + 0.5),
           hpPin.isPrimaryDiner ? '#ef4444' : '#f59e0b',
           '+'
+        );
+      }
+
+      // Highlight Cedar Street Bus Depot once the player has earned $100 for the Port Mercer ticket
+      if (dyn.busTicketReadyPin) {
+        this.drawPin(
+          ctx,
+          toPxX(dyn.busTicketReadyPin.x + 0.5),
+          toPxY(dyn.busTicketReadyPin.y + 0.5),
+          '#c084fc',
+          '$'
         );
       }
 

@@ -206,6 +206,17 @@ export class PorterPreloader extends Phaser.Scene {
       g.strokeRect(0.5, 0.5, s - 1, s - 1);
     });
 
+    // Cedar Street Bus Depot terrazzo tile floor
+    this.makeTile('pt_depot_floor', s, s, g => {
+      g.fillStyle(0xe9d5ff, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0xd8b4fe, 0.55);
+      g.fillRect(0, 0, 24, 24);
+      g.fillRect(24, 24, 24, 24);
+      g.lineStyle(1, 0x9333ea, 0.22);
+      g.strokeRect(0.5, 0.5, s - 1, s - 1);
+    });
+
     // Metro Commerce Tower modern office carpet & interior partition wall
     this.makeTile('pt_office_floor', s, s, g => {
       g.fillStyle(0xdbeafe, 1);
@@ -279,6 +290,8 @@ export class PorterPreloader extends Phaser.Scene {
     this.makeRoof('pt_roof_florist_edge', 0x701a3c, 0x9d174d, 0x3b0719);
     this.makeRoof('pt_roof_diner', 0xb91c1c, 0xef4444, 0x7f1d1d);
     this.makeRoof('pt_roof_diner_edge', 0x7f1d1d, 0x991b1b, 0x450a0a);
+    this.makeRoof('pt_roof_depot', 0x6d28d9, 0x8b5cf6, 0x4c1d95);
+    this.makeRoof('pt_roof_depot_edge', 0x4c1d95, 0x5b21b6, 0x2e1065);
     this.makeRoof('pt_roof_office', 0x1d4ed8, 0x3b82f6, 0x1e3a8a);
     this.makeRoof('pt_roof_office_edge', 0x1e3a8a, 0x2563eb, 0x172554);
 
@@ -298,6 +311,7 @@ export class PorterPreloader extends Phaser.Scene {
     this.makePerson('pt_npc_benny', 0xd97706, 0xfef3c7, false);
     this.makePerson('pt_npc_leo', 0x22c55e, 0xdcfce7, false);
     this.makePerson('pt_npc_gus', 0xdc2626, 0xfef2f2, false);
+    this.makePerson('pt_npc_wanda', 0x7c3aed, 0xf3e8ff, false);
     this.makePerson('pt_npc_diane', 0x6366f1, 0xe0e7ff, false);
     this.makePerson('pt_npc_devon', 0x14b8a6, 0xccfbf1, false);
     this.makePerson('pt_npc_priya', 0xa855f7, 0xf3e8ff, false);
@@ -309,6 +323,29 @@ export class PorterPreloader extends Phaser.Scene {
     this.makeDog('pt_dog_gold', 0xd97706);
     this.makeDog('pt_dog_brown', 0x78350f);
     this.makeDog('pt_dog_white', 0xe2e8f0);
+
+    // Interactive Maple Dispatch Hiring Poster (bulletin board inside Cedar Street Bus Depot)
+    this.makeTile('pt_poster_jobs', 36, 36, g => {
+      // Wooden bulletin frame
+      g.fillStyle(0x78350f, 1);
+      g.fillRoundedRect(2, 2, 32, 32, 4);
+      // Cork interior
+      g.fillStyle(0xb45309, 1);
+      g.fillRoundedRect(5, 5, 26, 26, 2);
+      // Bright yellow hiring flyer pinned to board
+      g.fillStyle(0xfef08a, 1);
+      g.fillRect(8, 7, 20, 22);
+      // Red pushpin
+      g.fillStyle(0xef4444, 1);
+      g.fillCircle(18, 9, 2.2);
+      // Bold header bar + text lines
+      g.fillStyle(0xd97706, 1);
+      g.fillRect(10, 12, 16, 3);
+      g.fillStyle(0x1e293b, 0.85);
+      g.fillRect(10, 17, 16, 2);
+      g.fillRect(10, 21, 13, 2);
+      g.fillRect(10, 25, 15, 2);
+    });
 
     this.scene.start('PorterGameScene');
   }

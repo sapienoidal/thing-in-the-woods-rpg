@@ -112,6 +112,17 @@ export function createPorterBiomes(): BiomeRegistry {
         facadeFrame: 'pt_roof_diner_edge',
         doorFrame: 'pt_glass_door'
       },
+      // East Cedar Street (Open from Start): Cedar Street Bus Depot (transit indigo-purple roof)
+      s1: {
+        family: 's1',
+        renderMode: 'modular',
+        floorFrame: 'pt_depot_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_slate_wall',
+        roofFrame: 'pt_roof_depot',
+        facadeFrame: 'pt_roof_depot_edge',
+        doorFrame: 'pt_glass_door'
+      },
       // North Grand Blvd Expansion: Metro Commerce Tower (modern steel-blue office building)
       t1: {
         family: 't1',

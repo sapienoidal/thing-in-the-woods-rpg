@@ -210,6 +210,14 @@ export function getPorterTemplate(): string {
               </div>
             </div>
 
+            <div id="pt-goal-block" class="pt-meter-block pt-goal-block">
+              <div class="pt-meter-label">
+                <span>🚌 Bus Ticket (Ch. 1)</span>
+                <strong id="pt-goal-val" class="pt-goal-val">$1.00 / $100</strong>
+              </div>
+              <div class="pt-bar-track"><div id="pt-goal-bar" class="pt-bar-fill goal" style="width: 1%;"></div></div>
+            </div>
+
             <div class="pt-meter-block">
               <div class="pt-meter-label">
                 <span>Health</span>
