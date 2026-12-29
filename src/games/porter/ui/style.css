@@ -1503,9 +1503,15 @@
   }
 
   /* Top-Layer Right-Side Slide-Out Drawer (popover="manual" + native scroll-snap swipe) */
-  .pt-sidebar[popover] {
+  /* CRITICAL: Author .pt-sidebar sets display: flex for desktop, so explicitly hide closed popovers! */
+  .pt-sidebar[popover]:not(:popover-open) {
+    display: none;
+  }
+
+  .pt-sidebar[popover]:popover-open {
     --drawer-width: min(22.5rem, 86dvw, calc(100dvw - 36px));
     --pt-drawer-backdrop: 0;
+    display: block;
     position: fixed;
     inset: 0;
     width: 100%;

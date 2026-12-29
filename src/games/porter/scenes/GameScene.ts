@@ -663,7 +663,8 @@ export class PorterGameScene extends Phaser.Scene {
       return;
     }
 
-    const dest = this.resolveClickableTile(pointer.worldX, pointer.worldY);
+    const worldPt = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+    const dest = this.resolveClickableTile(worldPt.x, worldPt.y);
     if (!dest) return;
 
     const targetScreen = this.map.gridToScreen(dest.gx, dest.gy);
