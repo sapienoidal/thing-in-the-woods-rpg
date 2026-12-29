@@ -799,23 +799,27 @@ export const porterGame: GameDefinition = {
         });
 
         // Compact Floating Mobile HUD Strip + Drawer Bank Pill
+        const isActiveRun = t.phase === 'in_transit';
         if (drawerBankEl) {
           drawerBankEl.textContent = `💵 ${formatMoney(t.bankBalance)}`;
           drawerBankEl.classList.toggle('pt-negative', t.bankBalance < 0);
         }
         if (mobPrimaryEl) {
-          mobPrimaryEl.textContent = isFreeRoam ? formatMoney(t.bankBalance) : formatTime(t.elapsedSec);
-          mobPrimaryEl.classList.toggle('free-roam', isFreeRoam && t.bankBalance >= 0);
-          mobPrimaryEl.classList.toggle('negative', isFreeRoam && t.bankBalance < 0);
+          mobPrimaryEl.textContent = isActiveRun ? formatTime(t.elapsedSec) : formatMoney(t.bankBalance);
+          mobPrimaryEl.classList.toggle('free-roam', !isActiveRun && t.bankBalance > 0);
+          mobPrimaryEl.classList.toggle('negative', !isActiveRun && t.bankBalance < 0);
         }
         if (mobObjectiveEl) {
+          const originLoc = PORTER_LOCATIONS[t.activeJob.originLocationId];
           const destLoc = PORTER_LOCATIONS[t.activeJob.destinationLocationId];
-          if (isFreeRoam) {
-            mobObjectiveEl.textContent = t.trackedLeadLabel ? `→ ${t.trackedLeadLabel}` : 'Free Roam';
-          } else {
+          if (isActiveRun) {
             mobObjectiveEl.textContent = destLoc.suiteNumber
               ? `Suite ${destLoc.suiteNumber} · ${destLoc.npcName}`
               : destLoc.buildingName;
+          } else if (t.phase === 'awaiting_pickup') {
+            mobObjectiveEl.textContent = `Talk to ${originLoc.npcName}`;
+          } else {
+            mobObjectiveEl.textContent = t.trackedLeadLabel ? `→ ${t.trackedLeadLabel}` : 'Free Roam';
           }
         }
         if (mobViolEl) {
@@ -840,7 +844,7 @@ export const porterGame: GameDefinition = {
           mobStamBar.classList.toggle('mid', t.stamina >= 30 && t.stamina < 60);
         }
         if (mobCondWrap) {
-          mobCondWrap.style.display = isFreeRoam ? 'none' : 'inline-flex';
+          mobCondWrap.style.display = isActiveRun ? 'inline-flex' : 'none';
         }
         if (mobCondBar) {
           mobCondBar.style.width = `${t.packageCondition}%`;

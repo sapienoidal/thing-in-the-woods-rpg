@@ -173,7 +173,7 @@ export function getPorterTemplate(): string {
               </div>
               <div class="pt-kpi">
                 <span class="pt-kpi-label">Est. Tip</span>
-                <strong id="pt-tip" class="pt-kpi-val pt-gold">$12.00</strong>
+                <strong id="pt-tip" class="pt-kpi-val pt-gold">$5.50</strong>
               </div>
               <div class="pt-kpi">
                 <span class="pt-kpi-label">Crossings</span>

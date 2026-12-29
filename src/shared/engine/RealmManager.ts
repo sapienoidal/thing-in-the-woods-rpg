@@ -105,6 +105,8 @@ export interface RealmChestConfig {
   position: { x: number; y: number };
   name?: string;
   locked?: boolean;
+  /** Optional story condition expression required for this chest to exist in the active realm. */
+  condition?: string;
   /** Story condition expression required to unlock (evaluated via RealmManager.evaluateCondition). */
   requiredFlag?: string;
   loot?: ChestLootItem[];
@@ -607,6 +609,7 @@ export class RealmManager {
     // Merge or add realm-level chest definitions (enriching segment '*c1' entities or placing new ones)
     if (this.activeRealm?.chests) {
       for (const chest of this.activeRealm.chests) {
+        if (chest.condition && !this.evaluateCondition(chest.condition)) continue;
         const existing = aggregated.find(
           e => e.type === 'CHEST' && e.x === chest.position.x && e.y === chest.position.y
         );
@@ -676,11 +679,14 @@ export class RealmManager {
 
   public getChestConfigAt(gx: number, gy: number): RealmChestConfig | undefined {
     if (!this.activeRealm?.chests) return undefined;
-    return this.activeRealm.chests.find(c => c.position.x === gx && c.position.y === gy);
+    return this.activeRealm.chests.find(
+      c => c.position.x === gx && c.position.y === gy && (!c.condition || this.evaluateCondition(c.condition))
+    );
   }
 
   public getAllChestConfigs(): RealmChestConfig[] {
-    return this.activeRealm?.chests ? [...this.activeRealm.chests] : [];
+    if (!this.activeRealm?.chests) return [];
+    return this.activeRealm.chests.filter(c => !c.condition || this.evaluateCondition(c.condition));
   }
 
   public setCellState(gx: number, gy: number, state: string, realmId?: string) {

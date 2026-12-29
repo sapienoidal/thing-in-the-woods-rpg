@@ -650,7 +650,7 @@ export const PORTER_JOBS: PorterJobConfig[] = [
     defaultWeather: 'hot',
     parTimeSec: 28,
     basePay: 4,
-    maxTip: 12,
+    maxTip: 5.5,
     packageName: 'Botanical Print Tube (Fragile)',
     packageNote: 'Keep out of traffic—near-misses dent the tube!',
     pickupGreeting:
@@ -684,7 +684,7 @@ export const PORTER_JOBS: PorterJobConfig[] = [
     defaultWeather: 'hot',
     parTimeSec: 18,
     basePay: 4.5,
-    maxTip: 14,
+    maxTip: 6,
     packageName: 'Framed Botanical Proof',
     packageNote: 'Cross Maple Ave cleanly at Elm St—East Elm barricades are cleared!',
     pickupGreeting:
@@ -713,7 +713,7 @@ export const PORTER_JOBS: PorterJobConfig[] = [
     defaultWeather: 'cold',
     parTimeSec: 26,
     basePay: 5,
-    maxTip: 15,
+    maxTip: 7,
     packageName: 'Winter Orchid Crate',
     packageNote: 'Cold snap! Stay on the sunny East side as long as you can, and watch the broken Birch signal!',
     pickupGreeting:
@@ -743,7 +743,7 @@ export const PORTER_JOBS: PorterJobConfig[] = [
     defaultWeather: 'mild',
     parTimeSec: 28,
     basePay: 6,
-    maxTip: 18,
+    maxTip: 8.5,
     packageName: 'Warm Croissant Box',
     packageNote: 'Full cross-neighborhood run—from East Elm across Maple Ave and west down Birch!',
     pickupGreeting:
@@ -772,7 +772,7 @@ export const PORTER_JOBS: PorterJobConfig[] = [
     defaultWeather: 'cold',
     parTimeSec: 25,
     basePay: 5,
-    maxTip: 15,
+    maxTip: 7,
     packageName: 'Pressed Fern Manifest',
     packageNote: 'Cross back to the sunny East side at Birch St to beat the chill on your run south!',
     pickupGreeting:
@@ -800,7 +800,7 @@ export const PORTER_JOBS: PorterJobConfig[] = [
     defaultWeather: 'hot',
     parTimeSec: 40,
     basePay: 5.5,
-    maxTip: 18,
+    maxTip: 7.5,
     packageName: 'Hot Patty Melt & Fries (Suite 101)',
     packageNote: 'Cross 4-lane Grand Blvd north of Elm St, enter Metro Commerce Tower, and find Suite 101 (Diane)!',
     pickupGreeting:
@@ -829,7 +829,7 @@ export const PORTER_JOBS: PorterJobConfig[] = [
     defaultWeather: 'mild',
     parTimeSec: 44,
     basePay: 6,
-    maxTip: 22,
+    maxTip: 8.5,
     packageName: 'Boardroom Club Platter (Suite 202)',
     packageNote: 'Cross 4-lane Grand Blvd, head straight through Metro Tower’s center hall to the north wing double doors: Suite 202!',
     pickupGreeting:
@@ -853,7 +853,7 @@ export const PORTER_JOBS: PorterJobConfig[] = [
     defaultWeather: 'cold',
     parTimeSec: 46,
     basePay: 6.5,
-    maxTip: 26,
+    maxTip: 9.5,
     packageName: 'Double Espresso & Chili Bowl (Suite 203)',
     packageNote: 'Cold snap + BROKEN 4-lane Grand Blvd signal! Time the express lanes carefully and find Suite 203 (NE corner office)!',
     pickupGreeting:
@@ -887,7 +887,7 @@ export const MAPLE_AVENUE_SCENARIO: PorterScenarioConfig = {
   defaultWeather: 'hot',
   parTimeSec: 28,
   basePay: 4,
-  maxTip: 12,
+  maxTip: 5.5,
   shadedCols: [10, 11],
   sunnyCols: [14, 15],
   intersections: [
@@ -1022,6 +1022,42 @@ export function createPorterRealmManager(
     defaultBiome: 'maple-avenue',
     defaultTile: '^t1',
     playerSpawn: { x: 17, y: 36 },
+    chests: [
+      {
+        id: 'park_nook_chest',
+        position: { x: 9, y: 36 },
+        name: 'Park Stash Chest',
+        loot: [{ id: 'cash_2', name: '$2.00 Cash', quantity: 2 }]
+      },
+      {
+        id: 'east_elm_alley_chest',
+        position: { x: 19, y: 5 },
+        name: 'East Elm Alley Stash',
+        condition: 'zone_east_elm',
+        loot: [{ id: 'cash_3', name: '$3.00 Cash', quantity: 3 }]
+      },
+      {
+        id: 'west_birch_garden_chest',
+        position: { x: 6, y: 15 },
+        name: 'Florist Garden Stash',
+        condition: 'zone_west_birch',
+        loot: [{ id: 'cash_3_5', name: '$3.50 Cash', quantity: 3.5 }]
+      },
+      {
+        id: 'grand_blvd_corner_chest',
+        position: { x: 10, y: -7 },
+        name: 'Grand Blvd Corner Stash',
+        condition: 'zone_north_grand',
+        loot: [{ id: 'cash_4', name: '$4.00 Cash', quantity: 4 }]
+      },
+      {
+        id: 'metro_plaza_chest',
+        position: { x: 26, y: -7 },
+        name: 'Metro Plaza Stash',
+        condition: 'zone_north_grand',
+        loot: [{ id: 'cash_5', name: '$5.00 Cash', quantity: 5 }]
+      }
+    ],
     portals: [],
     regions: [
       { id: 'maple_corridor', region: mapleRegion, origin: { x: 0, y: 0 }, precedence: 10, condition: 'true' },

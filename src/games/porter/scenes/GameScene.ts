@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GridMap, OrthographicProjection } from '../../../shared/engine';
+import { ChestController, GridMap, OrthographicProjection } from '../../../shared/engine';
 import { createPorterSemantics } from '../config/semantics';
 import { createPorterBiomes } from '../config/biomes';
 import {
@@ -45,6 +45,7 @@ export interface PorterCareerState {
   health: number;
   unlockedZones: PorterZoneId[];
   unlockedJobs: string[];
+  openedChests?: string[];
   recordsByJob: Record<string, PorterBestRecord>;
 }
 
@@ -207,6 +208,7 @@ export class PorterGameScene extends Phaser.Scene {
   private readonly scenario: PorterScenarioConfig = MAPLE_AVENUE_SCENARIO;
 
   private map!: GridMap;
+  private chestController!: ChestController;
   private traffic!: TrafficSystem;
   private pedestrians!: PedestrianSystem;
   private weatherShade!: WeatherShadeSystem;
@@ -238,6 +240,7 @@ export class PorterGameScene extends Phaser.Scene {
     health: 100,
     unlockedZones: [],
     unlockedJobs: [...INITIAL_UNLOCKED_JOBS],
+    openedChests: [],
     recordsByJob: {}
   };
   private activeJob: PorterJobConfig = PORTER_JOBS[0];
@@ -251,6 +254,8 @@ export class PorterGameScene extends Phaser.Scene {
   private lastGridCell = { x: -1, y: -1 };
   private moveWaypoints: Array<{ x: number; y: number }> = [];
   private moveTargetCell: { gx: number; gy: number } | null = null;
+  private pendingChestTarget: { gx: number; gy: number } | null = null;
+  private pendingNpcTalkId: PorterLocationId | null = null;
   private stuckTimerSec: number = 0;
 
   // Delivery & Groundhog Day run state
@@ -340,6 +345,42 @@ export class PorterGameScene extends Phaser.Scene {
     });
     this.map.enableStreaming(true);
 
+    // Shared chest interaction controller (park stash chests, etc.)
+    this.chestController = new ChestController(this.map, {
+      onOpen: result => {
+        const cashFound = result.loot.reduce((sum, item) => sum + (item.quantity ?? 1), 0);
+        if (cashFound > 0) {
+          this.career.bankBalance = Math.round((this.career.bankBalance + cashFound) * 100) / 100;
+        }
+        const chestId = result.entity?.id ?? `${result.gx},${result.gy}`;
+        if (!this.career.openedChests) this.career.openedChests = [];
+        if (!this.career.openedChests.includes(chestId)) {
+          this.career.openedChests.push(chestId);
+        }
+        this.saveCareerState();
+
+        const pos = this.map.gridToScreen(result.gx, result.gy);
+        this.spawnFloatingAlert(
+          pos.x,
+          pos.y - 22,
+          cashFound > 0 ? `💰 +$${cashFound.toFixed(2)}!` : `🧰 Opened!`,
+          '#fde047'
+        );
+        this.hud?.onLog?.(
+          cashFound > 0
+            ? `🧰 Opened ${result.chestName ?? 'Chest'} — found $${cashFound.toFixed(2)}! Added to your Bank Balance.`
+            : `🧰 Opened ${result.chestName ?? 'Chest'}.`,
+          'pickup'
+        );
+        this.pushTelemetry(true);
+      },
+      onAlreadyOpen: result => {
+        const pos = this.map.gridToScreen(result.gx, result.gy);
+        this.spawnFloatingAlert(pos.x, pos.y - 20, 'Empty', '#94a3b8');
+        this.hud?.onLog?.(`🧰 ${result.chestName ?? 'Chest'} is already open and empty.`, 'system');
+      }
+    });
+
     // Real-time neighborhood systems
     this.weatherShade = new WeatherShadeSystem(this, this.scenario, this.tileSize, this.scenario.mapRows);
     this.traffic = new TrafficSystem(
@@ -417,8 +458,23 @@ export class PorterGameScene extends Phaser.Scene {
       this.setNavigationTarget(pointer, false);
     });
 
-    // Start initial job (Maple Avenue Morning) preserving persisted health
-    this.startJob(PORTER_JOBS[0].id, { keepPosition: false, autoAccept: false, resetLoopCount: true, preserveHealth: true });
+    // Start initial job (Maple Avenue Morning) preserving persisted health, with dialog deferred until player clicks Mina
+    this.startJob(PORTER_JOBS[0].id, {
+      keepPosition: false,
+      autoAccept: false,
+      resetLoopCount: true,
+      preserveHealth: true,
+      deferDialogue: true
+    });
+  }
+
+  private syncOpenedChests() {
+    const opened = new Set(this.career.openedChests ?? []);
+    const rm = this.map.getRealmManager();
+    for (const chest of rm.getAllChestConfigs()) {
+      const key = chest.id ?? `${chest.position.x},${chest.position.y}`;
+      this.map.setCellState(chest.position.x, chest.position.y, opened.has(key) ? 'open' : 'closed', true);
+    }
   }
 
   private syncWorldBoundsAndNpcs() {
@@ -581,13 +637,18 @@ export class PorterGameScene extends Phaser.Scene {
         .setDepth(1700);
     }
 
+    this.syncOpenedChests();
     this.hud?.onMapChanged?.(this.buildMinimapTerrain());
   }
 
-  private clearNavigationPath() {
+  private clearNavigationPath(keepPending: boolean = false) {
     this.moveWaypoints = [];
     this.moveTargetCell = null;
     this.stuckTimerSec = 0;
+    if (!keepPending) {
+      this.pendingChestTarget = null;
+      this.pendingNpcTalkId = null;
+    }
   }
 
   private resolveClickableTile(worldX: number, worldY: number): { gx: number; gy: number } | null {
@@ -664,6 +725,37 @@ export class PorterGameScene extends Phaser.Scene {
     }
 
     const worldPt = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+    const startGrid = this.map.screenToGrid(this.playerX, this.playerY);
+    const clickedGrid = this.map.screenToGrid(worldPt.x, worldPt.y);
+
+    // Clicking/tapping directly on a chest searches it if adjacent, or pathfinds to the nearest adjacent tile
+    if (this.chestController.isChestAt(clickedGrid.x, clickedGrid.y)) {
+      if (!allowTapSelfToStop) return;
+      if (this.chestController.isAdjacent(startGrid.x, startGrid.y, clickedGrid.x, clickedGrid.y, true)) {
+        this.clearNavigationPath();
+        this.chestController.searchAt(clickedGrid.x, clickedGrid.y);
+        return;
+      }
+      const adj = this.chestController.findWalkableAdjacent(startGrid.x, startGrid.y, clickedGrid.x, clickedGrid.y);
+      if (!adj) return;
+      const gridPath = this.map.findPath(startGrid.x, startGrid.y, adj.x, adj.y);
+      if (!gridPath) return;
+      const adjScreen = this.map.gridToScreen(adj.x, adj.y);
+      const rawPoints: Array<{ x: number; y: number }> = [
+        { x: this.playerX, y: this.playerY },
+        ...gridPath.map(p => this.map.gridToScreen(p.x, p.y))
+      ];
+      if (rawPoints.length === 1) {
+        rawPoints.push({ x: adjScreen.x, y: adjScreen.y });
+      }
+      this.moveWaypoints = this.smoothWaypoints(rawPoints);
+      this.moveTargetCell = { gx: adj.x, gy: adj.y };
+      this.pendingChestTarget = { gx: clickedGrid.x, gy: clickedGrid.y };
+      this.pendingNpcTalkId = null;
+      this.stuckTimerSec = 0;
+      return;
+    }
+
     const dest = this.resolveClickableTile(worldPt.x, worldPt.y);
     if (!dest) return;
 
@@ -688,7 +780,15 @@ export class PorterGameScene extends Phaser.Scene {
       return;
     }
 
-    const startGrid = this.map.screenToGrid(this.playerX, this.playerY);
+    // Clear pending chest target on normal movement (preserve pendingNpcTalkId if this click also targeted an NPC sprite)
+    this.pendingChestTarget = null;
+    if (this.pendingNpcTalkId) {
+      const npcLoc = PORTER_LOCATIONS[this.pendingNpcTalkId];
+      if (Math.abs(clickedGrid.x - npcLoc.npcPos.x) > 1 || Math.abs(clickedGrid.y - npcLoc.npcPos.y) > 1) {
+        this.pendingNpcTalkId = null;
+      }
+    }
+
     // BFS treats all walkable tiles equally (including roadways, intersections, and red-light crosswalks)
     const gridPath = this.map.findPath(startGrid.x, startGrid.y, dest.gx, dest.gy);
     if (!gridPath) return;
@@ -762,6 +862,7 @@ export class PorterGameScene extends Phaser.Scene {
       health: 100,
       unlockedZones: [],
       unlockedJobs: [...INITIAL_UNLOCKED_JOBS],
+      openedChests: [],
       recordsByJob: {}
     };
     this.health = 100;
@@ -772,7 +873,12 @@ export class PorterGameScene extends Phaser.Scene {
     this.trackedLeadLocationId = null;
     this.trackedLeadJobId = null;
     this.suppressAutoTalkId = null;
-    this.startJob(PORTER_JOBS[0].id, { keepPosition: false, autoAccept: false, resetLoopCount: true });
+    this.startJob(PORTER_JOBS[0].id, {
+      keepPosition: false,
+      autoAccept: false,
+      resetLoopCount: true,
+      deferDialogue: true
+    });
   }
 
   private ensureZonesUnlocked(zones: PorterZoneId[]) {
@@ -894,7 +1000,13 @@ export class PorterGameScene extends Phaser.Scene {
    */
   public startJob(
     jobId: string,
-    opts: { keepPosition?: boolean; autoAccept?: boolean; resetLoopCount?: boolean; preserveHealth?: boolean } = {}
+    opts: {
+      keepPosition?: boolean;
+      autoAccept?: boolean;
+      resetLoopCount?: boolean;
+      preserveHealth?: boolean;
+      deferDialogue?: boolean;
+    } = {}
   ) {
     const job = getPorterJob(jobId);
     const isSwitchingJob = job.id !== this.activeJob.id;
@@ -921,7 +1033,8 @@ export class PorterGameScene extends Phaser.Scene {
     this.restartDay(false, {
       keepPosition: opts.keepPosition,
       autoAccept: opts.autoAccept,
-      preserveHealth: opts.preserveHealth
+      preserveHealth: opts.preserveHealth,
+      deferDialogue: opts.deferDialogue
     });
   }
 
@@ -930,7 +1043,12 @@ export class PorterGameScene extends Phaser.Scene {
    */
   public restartDay(
     incrementLoop: boolean = true,
-    opts: { keepPosition?: boolean; autoAccept?: boolean; preserveHealth?: boolean } = {}
+    opts: {
+      keepPosition?: boolean;
+      autoAccept?: boolean;
+      preserveHealth?: boolean;
+      deferDialogue?: boolean;
+    } = {}
   ) {
     if (incrementLoop) {
       this.dayLoop += 1;
@@ -983,6 +1101,15 @@ export class PorterGameScene extends Phaser.Scene {
 
     if (opts.autoAccept) {
       this.acceptPickup();
+    } else if (opts.deferDialogue) {
+      this.isDialogueOpen = false;
+      this.activeConversationSingleAccept = null;
+      this.hud?.onDialogue?.(null);
+      this.hud?.onLog?.(
+        `☀️ ${this.activeJob.title} (Loop #${this.dayLoop}) — Click/tap ${originLoc.npcName} (or press Space/E) inside ${originLoc.buildingName} to start, or explore first!`,
+        'system'
+      );
+      this.pushTelemetry(true);
     } else {
       this.hud?.onLog?.(
         `☀️ ${this.activeJob.title} (Loop #${this.dayLoop}) — Talk to ${originLoc.npcName} inside ${originLoc.buildingName} to head for ${destLoc.buildingName}.`,
@@ -1239,12 +1366,12 @@ export class PorterGameScene extends Phaser.Scene {
     const pos = this.map.gridToScreen(loc.npcPos.x, loc.npcPos.y);
     const dist = Phaser.Math.Distance.Between(this.playerX, this.playerY, pos.x, pos.y);
 
-    if (locationId === 'cedar_diner' && dist < 92) {
+    if (locationId === 'cedar_diner' && dist < 116) {
       this.openFoodCounterDialog('cedar_diner');
       return;
     }
 
-    if (this.phase === 'in_transit' && dist < 92) {
+    if (this.phase === 'in_transit' && dist < 116) {
       if (locationId === this.activeJob.destinationLocationId) {
         this.completeDelivery();
         return;
@@ -1255,8 +1382,14 @@ export class PorterGameScene extends Phaser.Scene {
       }
     }
 
-    if ((this.phase === 'free_roam' || this.phase === 'awaiting_pickup') && dist < 92) {
+    if ((this.phase === 'free_roam' || this.phase === 'awaiting_pickup') && dist < 116) {
       this.openNpcConversation(locationId);
+      return;
+    }
+
+    // Clicked an NPC from across the room/street: queue conversation on arrival (pointerdown walks there)
+    if (this.phase === 'free_roam' || this.phase === 'awaiting_pickup' || this.phase === 'in_transit') {
+      this.pendingNpcTalkId = locationId;
     }
   }
 
@@ -1389,7 +1522,7 @@ export class PorterGameScene extends Phaser.Scene {
         isMoving = movedDist > 0.1;
 
         if (this.moveWaypoints.length === 0) {
-          this.clearNavigationPath();
+          this.clearNavigationPath(true);
         } else if (movedDist < 0.1) {
           this.stuckTimerSec += deltaSec;
           if (this.stuckTimerSec >= 0.15) {
@@ -1596,8 +1729,34 @@ export class PorterGameScene extends Phaser.Scene {
       }
     }
 
-    // 7. Auto-trigger destination handoff, Food Counter (Diner/Bakery), or NPC job conversation
+    // 7. Auto-trigger chest search on arrival, destination handoff, Food Counter, or NPC job conversation
     if (!this.isDialogueOpen) {
+      if (this.pendingChestTarget) {
+        if (
+          this.chestController.isAdjacent(
+            gridPos.x,
+            gridPos.y,
+            this.pendingChestTarget.gx,
+            this.pendingChestTarget.gy,
+            true
+          )
+        ) {
+          const target = this.pendingChestTarget;
+          this.clearNavigationPath();
+          this.chestController.searchAt(target.gx, target.gy);
+        }
+      }
+
+      if (this.pendingNpcTalkId && !this.isDialogueOpen) {
+        const targetLoc = PORTER_LOCATIONS[this.pendingNpcTalkId];
+        const targetPos = this.map.gridToScreen(targetLoc.npcPos.x, targetLoc.npcPos.y);
+        if (Phaser.Math.Distance.Between(this.playerX, this.playerY, targetPos.x, targetPos.y) < 76) {
+          const talkId = this.pendingNpcTalkId;
+          this.clearNavigationPath();
+          this.handleNpcSpriteClick(talkId);
+        }
+      }
+
       if (this.suppressAutoTalkId) {
         const supLoc = PORTER_LOCATIONS[this.suppressAutoTalkId as PorterLocationId];
         const supCounter = PORTER_FOOD_COUNTERS[this.suppressAutoTalkId as PorterFoodCounterId];
@@ -1627,7 +1786,7 @@ export class PorterGameScene extends Phaser.Scene {
             this.openFoodCounterDialog(nearCounter.id);
           }
         }
-      } else if (this.phase === 'free_roam') {
+      } else if (this.phase === 'free_roam' || this.phase === 'awaiting_pickup') {
         const nearCounter = this.findNearestUnlockedFoodCounter(38);
         const nearNpc = this.findNearestUnlockedNpc(38);
         if (nearCounter && nearCounter.id !== this.suppressAutoTalkId && (!nearNpc || nearCounter.id === 'elm_bakery_pastry' || nearNpc.id === 'cedar_diner')) {
@@ -1817,12 +1976,33 @@ export class PorterGameScene extends Phaser.Scene {
     this.pushTelemetry(true);
   }
 
+  private findAdjacentChest(): { gx: number; gy: number } | null {
+    const g = this.map.screenToGrid(this.playerX, this.playerY);
+    for (const chest of this.map.getRealmManager().getAllChestConfigs()) {
+      if (this.chestController.isAdjacent(g.x, g.y, chest.position.x, chest.position.y, true)) {
+        return { gx: chest.position.x, gy: chest.position.y };
+      }
+    }
+    return null;
+  }
+
   private tryInteractWithNPC() {
+    const adjChest = this.findAdjacentChest();
+    if (adjChest) {
+      this.chestController.searchAt(adjChest.gx, adjChest.gy);
+      return;
+    }
+
     if (this.phase === 'awaiting_pickup') {
       const originLoc = this.getOriginLocation();
       const pos = this.map.gridToScreen(originLoc.npcPos.x, originLoc.npcPos.y);
-      if (Phaser.Math.Distance.Between(this.playerX, this.playerY, pos.x, pos.y) < 76) {
+      if (Phaser.Math.Distance.Between(this.playerX, this.playerY, pos.x, pos.y) < 116) {
         this.openPickupDialogue();
+        return;
+      }
+      const nearCounter = this.findNearestUnlockedFoodCounter(92);
+      if (nearCounter) {
+        this.openFoodCounterDialog(nearCounter.id);
       }
     } else if (this.phase === 'in_transit') {
       const destLoc = this.getDestinationLocation();
@@ -1858,10 +2038,27 @@ export class PorterGameScene extends Phaser.Scene {
 
     let tip = 0;
     if (this.packageCondition > 0) {
-      const graceWindow = Math.max(8, this.activeJob.parTimeSec * 0.5);
-      const decayPerSec = this.activeJob.maxTip / Math.max(20, this.activeJob.parTimeSec * 1.35);
-      const timePenalty = Math.max(0, (this.elapsedSec - graceWindow) * decayPerSec);
-      const timeTip = Math.max(0, this.activeJob.maxTip - timePenalty);
+      const par = Math.max(1, this.activeJob.parTimeSec);
+      const goodTip = Math.min(baseFee, this.activeJob.maxTip);
+      const bonusCeiling = Math.max(goodTip, this.activeJob.maxTip);
+
+      let timeTip: number;
+      if (this.elapsedSec <= par) {
+        // On-schedule delivery earns a solid tip equal to the base fee;
+        // finishing meaningfully ahead of schedule with 100% condition & $0 fines climbs up to maxTip
+        const fastTarget = par * 0.72;
+        const earlyFactor = Phaser.Math.Clamp((par - this.elapsedSec) / Math.max(1, par - fastTarget), 0, 1);
+        const qualifiesAboveAndBeyond = this.packageCondition === 100 && this.trafficFines === 0;
+        timeTip = qualifiesAboveAndBeyond
+          ? goodTip + (bonusCeiling - goodTip) * earlyFactor
+          : goodTip;
+      } else {
+        // Past expected duration, tip tapers cleanly from baseFee down to $0 by 1.65x par
+        const lateSpan = Math.max(8, par * 0.65);
+        const lateRatio = Phaser.Math.Clamp((this.elapsedSec - par) / lateSpan, 0, 1);
+        timeTip = goodTip * (1 - lateRatio);
+      }
+
       tip = Math.round(timeTip * (this.packageCondition / 100) * 100) / 100;
     }
 
@@ -2425,6 +2622,7 @@ export class PorterGameScene extends Phaser.Scene {
       health: 100,
       unlockedZones: [],
       unlockedJobs: [...INITIAL_UNLOCKED_JOBS],
+      openedChests: [],
       recordsByJob: {}
     };
     try {
@@ -2442,6 +2640,7 @@ export class PorterGameScene extends Phaser.Scene {
             typeof parsed.health === 'number' ? Phaser.Math.Clamp(Math.round(parsed.health), 1, 100) : 100,
           unlockedZones: Array.isArray(parsed.unlockedZones) ? parsed.unlockedZones : [],
           unlockedJobs,
+          openedChests: Array.isArray(parsed.openedChests) ? parsed.openedChests : [],
           recordsByJob: parsed.recordsByJob ?? {}
         };
       }

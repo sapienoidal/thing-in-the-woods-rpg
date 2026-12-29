@@ -1,5 +1,7 @@
 import { BiomeRegistry } from '../../../shared/engine';
 import {
+  SHARED_CHEST_2D_CLOSED,
+  SHARED_CHEST_2D_OPEN,
   SHARED_PORTAL_2D,
   SHARED_STAIRS_DOWN_2D,
   SHARED_STAIRS_UP_2D
@@ -29,6 +31,15 @@ export function createPorterBiomes(): BiomeRegistry {
       '*tl': { frame: 'pt_signal_post', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
       '*tb': { frame: 'pt_signal_post', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
       '#cn': { frame: 'pt_cone', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*c1': {
+        frame: SHARED_CHEST_2D_CLOSED,
+        origin: { x: 0.5, y: 0.5 },
+        targetWidth: 48,
+        states: {
+          closed: SHARED_CHEST_2D_CLOSED,
+          open: SHARED_CHEST_2D_OPEN
+        }
+      },
       '*p1': { frame: SHARED_PORTAL_2D, origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
       '*pu': { frame: SHARED_STAIRS_UP_2D, origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
       '*pd': { frame: SHARED_STAIRS_DOWN_2D, origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
