@@ -721,7 +721,9 @@ export const porterGame: GameDefinition = {
               t.currentRealmId === 'midtown-subway-realm' ? 'Ch. 3 · Subway Concourse' : 'Ch. 3 · Metro Midtown';
           } else if (isCh2) {
             zonesPillEl.textContent =
-              t.currentRealmId === 'toby-floor3-realm'
+              t.currentRealmId === 'pm-sewer-maze-realm'
+                ? 'Ch. 2 · Sewer Tunnels'
+                : t.currentRealmId === 'toby-floor3-realm'
                 ? "Ch. 2 · Toby's Apt (3F)"
                 : t.currentRealmId === 'toby-floor2-realm'
                 ? "Ch. 2 · Toby's Walk-Up (2F)"
@@ -741,6 +743,8 @@ export const porterGame: GameDefinition = {
             } else if (isCh2) {
               jobSubtitleEl.textContent = t.trackedLeadLabel
                 ? `Port Mercer — Navigate to ${t.trackedLeadLabel}`
+                : t.currentRealmId === 'pm-sewer-maze-realm'
+                ? 'Port Mercer Sewer Maze — Follow the underground tunnels to the sealed East Factory'
                 : t.currentRealmId === 'toby-floor3-realm'
                 ? "Toby's 3rd-Floor Apartment — Feed Spike & Pretzel with Exotic Critter Chow from Sal's"
                 : t.currentRealmId === 'toby-floor2-realm'
@@ -976,7 +980,9 @@ export const porterGame: GameDefinition = {
               t.currentRealmId === 'midtown-subway-realm' ? '🚇 Subway Concourse' : '🚇 Metro Midtown';
           } else if (isCh2) {
             mobObjectiveEl.textContent =
-              t.currentRealmId === 'toby-floor3-realm'
+              t.currentRealmId === 'pm-sewer-maze-realm'
+                ? '🕳️ Sewer Maze'
+                : t.currentRealmId === 'toby-floor3-realm'
                 ? "🦎 Toby's Apt (3F)"
                 : t.currentRealmId === 'toby-floor2-realm'
                 ? "Toby's Walk-Up (2F)"

@@ -686,6 +686,42 @@ export class PorterPreloader extends Phaser.Scene {
     this.makeRoof('pt_roof_deli', 0x9f1239, 0xe11d48, 0xfda4af);
     this.makeRoof('pt_roof_deli_edge', 0x881337, 0xbe123c, 0xfb7185);
 
+    // Chapter 2 Underground Sewer Maze textures
+    this.makeTile('pt_sewer_floor', 48, 48, g => {
+      g.fillStyle(0x2d3436, 1);
+      g.fillRect(0, 0, 48, 48);
+      g.fillStyle(0x3b4446, 0.6);
+      g.fillRect(2, 2, 20, 20);
+      g.fillRect(26, 26, 20, 20);
+      g.fillStyle(0x365314, 0.28);
+      g.fillRect(6, 32, 10, 5);
+      g.fillRect(30, 8, 9, 4);
+      g.lineStyle(1, 0x1c2123, 0.8);
+      g.strokeRect(0.5, 0.5, 47, 47);
+    });
+    this.makeTile('pt_sewer_wall', 48, 48, g => {
+      g.fillStyle(0x141819, 1);
+      g.fillRect(0, 0, 48, 48);
+      g.fillStyle(0x272d2f, 1);
+      g.fillRect(2, 2, 20, 12);
+      g.fillRect(26, 2, 20, 12);
+      g.fillRect(10, 18, 28, 12);
+      g.fillRect(2, 34, 20, 12);
+      g.fillRect(26, 34, 20, 12);
+      g.lineStyle(1, 0x365314, 0.35);
+      g.strokeRect(1.5, 1.5, 45, 45);
+    });
+    this.makeTile('pt_sewer_water', 48, 48, g => {
+      g.fillStyle(0x0f3d33, 1);
+      g.fillRect(0, 0, 48, 48);
+      g.fillStyle(0x115e59, 0.75);
+      g.fillRect(0, 6, 48, 8);
+      g.fillRect(0, 28, 48, 8);
+      g.fillStyle(0x65a30d, 0.38);
+      g.fillRoundedRect(8, 12, 14, 4, 2);
+      g.fillRoundedRect(26, 32, 15, 4, 2);
+    });
+
     this.scene.start('PorterGameScene');
   }
 

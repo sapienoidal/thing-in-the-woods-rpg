@@ -306,6 +306,40 @@ export function createPorterBiomes(): BiomeRegistry {
     }
   });
 
+  // Chapter 2 Underground Sewer Labyrinth Biome
+  registry.register({
+    id: 'port-mercer-sewer',
+    name: 'Port Mercer Sewer Tunnels',
+    impassableBackdrop: true,
+    tileVisuals: {
+      '...': { frame: 'pt_sewer_floor', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '#w2': { frame: 'pt_sewer_wall', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '~sw': { frame: 'pt_sewer_water', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*c1': {
+        frame: SHARED_CHEST_2D_CLOSED,
+        origin: { x: 0.5, y: 0.5 },
+        targetWidth: 48,
+        states: {
+          closed: SHARED_CHEST_2D_CLOSED,
+          open: SHARED_CHEST_2D_OPEN
+        }
+      },
+      '*p1': { frame: SHARED_PORTAL_2D, origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*pu': { frame: SHARED_STAIRS_UP_2D, origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*pd': { frame: SHARED_STAIRS_DOWN_2D, origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      'XXX': { frame: 'pt_sewer_wall', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 }
+    },
+    buildingVisuals: {},
+    proceduralFill: {
+      passableGround: [{ frame: 'pt_sewer_wall', weight: 1.0 }],
+      barriers: [{ frame: 'pt_sewer_wall', weight: 1.0 }]
+    },
+    backdropOptions: {
+      nearBarrierDensity: 0.85,
+      farBarrierDensity: 1.0
+    }
+  });
+
   // Chapter 3: Metro Midtown Downtown (Big Glass Skyscrapers & 4-Lane Expressways)
   registry.register({
     id: 'metro-midtown',

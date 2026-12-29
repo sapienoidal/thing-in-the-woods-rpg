@@ -30,10 +30,11 @@ export function createPorterSemantics(): SemanticTileRegistry {
     { code: '*tb', name: 'broken_signal', walkable: false, apCost: 0, layer: 'object', occlusion: null, elementalImpact: null },
     { code: '#cn', name: 'construction_cone', walkable: false, apCost: 0, layer: 'object', occlusion: null, elementalImpact: null },
 
-    // Chapter 2 Industrial & Junkyard Props
+    // Chapter 2 Industrial, Junkyard & Underground Sewer Props
     { code: '#jk', name: 'junk_pile', walkable: false, apCost: 0, layer: 'object', occlusion: null, elementalImpact: null },
     { code: '#fn', name: 'chain_link_fence', walkable: false, apCost: 0, layer: 'object', occlusion: null, elementalImpact: null },
-    { code: '#sm', name: 'factory_smokestack', walkable: false, apCost: 0, layer: 'object', occlusion: null, elementalImpact: null }
+    { code: '#sm', name: 'factory_smokestack', walkable: false, apCost: 0, layer: 'object', occlusion: null, elementalImpact: null },
+    { code: '~sw', name: 'sewer_water', walkable: false, apCost: 0, layer: 'ground', occlusion: null, elementalImpact: null }
   ]);
 
   return registry;

@@ -17,7 +17,8 @@ const CELL_COLORS: Record<MinimapCellKind, string> = {
   crosswalk: '#94a3b8',
   barricade: '#f97316',
   building: '#475569',
-  door: '#38bdf8'
+  door: '#38bdf8',
+  water: '#0f766e'
 };
 
 /**
@@ -179,10 +180,10 @@ export class PorterMinimapRenderer {
     // 2c. Metro Midtown Subway Concourse corner entrances
     if (isMidtown) {
       for (const [sx, sy] of [
-        [13, 13],
-        [20, 13],
-        [13, 35],
-        [20, 35]
+        [13, 11],
+        [20, 11],
+        [13, 37],
+        [20, 37]
       ]) {
         this.drawPin(ctx, toPxX(sx + 0.5), toPxY(sy + 0.5), '#eab308', 'M');
       }

@@ -14,6 +14,8 @@ export class FoodCartSystem {
   private active: boolean = false;
 
   private waypointsPx: Array<{ x: number; y: number }> = [];
+  private customRoute: Array<{ x: number; y: number }> | null = null;
+  private labelText: string = "🌮 MARGO'S CART";
   private targetIdx: number = 1;
   private x: number = 0;
   private y: number = 0;
@@ -48,9 +50,17 @@ export class FoodCartSystem {
   }
 
   public setScenario(scenario: PorterScenarioConfig) {
-    if (this.scenario.id === scenario.id) return;
+    this.customRoute = null;
+    this.labelText = "🌮 MARGO'S CART";
     this.scenario = scenario;
     this.rebuildRoute();
+  }
+
+  public setCustomRoute(route: Array<{ x: number; y: number }>, labelText: string) {
+    this.customRoute = route;
+    this.labelText = labelText;
+    this.rebuildRoute();
+    this.setActive(route.length >= 2);
   }
 
   public reset() {
@@ -62,7 +72,7 @@ export class FoodCartSystem {
   }
 
   private rebuildRoute() {
-    const route = this.scenario.foodCartRoute ?? [];
+    const route = this.customRoute ?? this.scenario.foodCartRoute ?? [];
     const s = this.tileSize;
     this.waypointsPx = route.map(pt => ({ x: (pt.x + 0.5) * s, y: (pt.y + 0.5) * s }));
 
@@ -90,7 +100,7 @@ export class FoodCartSystem {
     }
     if (!this.label || !this.label.active) {
       this.label = this.scene.add
-        .text(this.x, this.y - 24, "🌮 MARGO'S CART", {
+        .text(this.x, this.y - 24, this.labelText, {
           fontFamily: 'Outfit, sans-serif',
           fontSize: '9px',
           fontStyle: 'bold',
@@ -100,6 +110,8 @@ export class FoodCartSystem {
         })
         .setOrigin(0.5)
         .setDepth(1440);
+    } else {
+      this.label.setText(this.labelText);
     }
 
     this.syncVisuals();

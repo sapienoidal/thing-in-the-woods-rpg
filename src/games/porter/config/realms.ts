@@ -15,6 +15,7 @@ import grandBlvdStubRaw from '../data/segments/grand_blvd_stub_6x6.segment.txt?r
 import portMercerRaw from '../data/segments/port_mercer.segment.txt?raw';
 import tobyFloor2Raw from '../data/segments/toby_floor2.segment.txt?raw';
 import tobyFloor3Raw from '../data/segments/toby_floor3.segment.txt?raw';
+import pmSewerMazeRaw from '../data/segments/pm_sewer_maze.segment.txt?raw';
 import metroMidtownRaw from '../data/segments/metro_midtown.segment.txt?raw';
 import midtownSubwayRaw from '../data/segments/midtown_subway.segment.txt?raw';
 
@@ -64,7 +65,8 @@ export type PorterFoodCounterId =
   | 'elm_bakery_pastry'
   | 'pm_pet_liquor'
   | 'pm_food_cart'
-  | 'mt_espresso_deli';
+  | 'mt_espresso_deli'
+  | 'mt_subway_cart';
 
 export interface PorterDinerMenuItem {
   id: string;
@@ -274,6 +276,33 @@ export const MIDTOWN_DELI_MENU: PorterDinerMenuItem[] = [
   }
 ];
 
+export const SUBWAY_CART_MENU: PorterDinerMenuItem[] = [
+  {
+    id: 'subway_pretzel',
+    name: '🥨 Hot Salted Soft Pretzel',
+    description: 'Warm off Vera’s concourse cart—fast stamina recharge between expressway sprints.',
+    cost: 2.5,
+    healHp: 25,
+    restoreStamina: 85
+  },
+  {
+    id: 'subway_cold_brew',
+    name: '☕ Concourse Cold Brew',
+    description: 'Chilled rocket fuel for underground shortcut runners—instant full stamina!',
+    cost: 3.0,
+    healHp: 20,
+    restoreStamina: 100
+  },
+  {
+    id: 'subway_dumplings',
+    name: '🥟 Steaming Subway Dumplings',
+    description: 'Hearty concourse favorite—great HP recovery without heading back up to street level.',
+    cost: 4.5,
+    healHp: 65,
+    restoreStamina: 100
+  }
+];
+
 export const PORTER_FOOD_COUNTERS: Record<PorterFoodCounterId, PorterFoodCounterConfig> = {
   cedar_diner: {
     id: 'cedar_diner',
@@ -379,6 +408,27 @@ export const PORTER_FOOD_COUNTERS: Record<PorterFoodCounterId, PorterFoodCounter
       injured: hp =>
         `"Welcome to Midtown Deli & Espresso! You're at ${hp}% Health—grab a quick bite or check our Tower Deliveries tab for big corporate tips!"`,
       full: `"Welcome to Midtown Deli! Looking sharp at 100% HP—switch to Tower Deliveries if you're ready to run rush espresso up into Pinnacle Tower!"`
+    }
+  },
+  mt_subway_cart: {
+    id: 'mt_subway_cart',
+    realmId: 'midtown-subway-realm',
+    venueName: "Vera's Subway Pretzel & Dumpling Cart",
+    npcName: 'Vera',
+    npcRole: 'Subway Concourse Cart Vendor',
+    npcTexture: 'pt_food_cart',
+    npcPos: { x: 5, y: 3 },
+    recoveryPos: { x: 24, y: 39 },
+    menu: SUBWAY_CART_MENU,
+    minPaidCost: 2.5,
+    allowBrokeFallback: false,
+    valueTag: 'Subway Cart',
+    greetings: {
+      low: hp =>
+        `"Whoa—did the concourse thug or 4-lane traffic get you (${hp}% HP)? Grab steaming dumplings before you head back upstairs!"`,
+      injured: hp =>
+        `"Fresh pretzels and dumplings on wheels! You're at ${hp}% Health—I circle the outer concourse to stay away from the prowler in the center hall!"`,
+      full: `"Smart taking the subway below the expressways! Need a pretzel or cold brew before popping up to the skyscrapers?"`
     }
   }
 };
@@ -1979,6 +2029,7 @@ export function createPorterRealmManager(
   manager.registerSegment(['port-mercer', 'port_mercer.segment.txt'], portMercerRaw);
   manager.registerSegment(['toby-floor2', 'toby_floor2.segment.txt'], tobyFloor2Raw);
   manager.registerSegment(['toby-floor3', 'toby_floor3.segment.txt'], tobyFloor3Raw);
+  manager.registerSegment(['pm-sewer-maze', 'pm_sewer_maze.segment.txt'], pmSewerMazeRaw);
   manager.registerSegment(['metro-midtown', 'metro_midtown.segment.txt'], metroMidtownRaw);
   manager.registerSegment(['midtown-subway', 'midtown_subway.segment.txt'], midtownSubwayRaw);
 
@@ -2182,6 +2233,25 @@ export function createPorterRealmManager(
         position: { x: 31, y: 14 },
         name: 'Smelter Catwalk Stash',
         loot: [{ id: 'cash_6_5_pm', name: '$6.50 Cash', quantity: 6.5 }]
+      },
+      // 3 Secret Chests inside the otherwise inaccessible Sealed East Factory Compound (reached via Sewer Maze!)
+      {
+        id: 'pm_secret_factory_chest_1',
+        position: { x: 23, y: 23 },
+        name: 'Fenced Courtyard Lockbox',
+        loot: [{ id: 'cash_7_sf', name: '$7.00 Cash', quantity: 7 }]
+      },
+      {
+        id: 'pm_secret_factory_chest_2',
+        position: { x: 28, y: 23 },
+        name: 'Abandoned Smelter Crate',
+        loot: [{ id: 'cash_8_sf', name: '$8.00 Cash', quantity: 8 }]
+      },
+      {
+        id: 'pm_secret_factory_chest_3',
+        position: { x: 28, y: 24 },
+        name: "Foreman's Sealed Safebox",
+        loot: [{ id: 'cash_10_sf', name: '$10.00 Cash', quantity: 10 }]
       }
     ],
     portals: [
@@ -2192,6 +2262,22 @@ export function createPorterRealmManager(
         targetPosition: { x: 2, y: 5 },
         name: 'Stairs to 2nd Floor',
         variant: 'stairs_up'
+      },
+      {
+        id: 'pm_sewer_entry',
+        position: { x: 0, y: 15 },
+        targetRealm: 'pm-sewer-maze-realm',
+        targetPosition: { x: 2, y: 8 },
+        name: 'Sewer Access Hatch',
+        variant: 'stairs_down'
+      },
+      {
+        id: 'pm_factory_sewer_back',
+        position: { x: 23, y: 24 },
+        targetRealm: 'pm-sewer-maze-realm',
+        targetPosition: { x: 20, y: 8 },
+        name: 'Factory Sewer Hatch',
+        variant: 'stairs_down'
       }
     ],
     regions: [
@@ -2265,9 +2351,61 @@ export function createPorterRealmManager(
     ]
   };
 
+  const pmSewerMazeRegion: RegionDefinition = {
+    id: 'pm_sewer_maze_region',
+    name: 'Port Mercer Sewer Tunnels',
+    biome: 'port-mercer-sewer',
+    segments: [{ id: 'pm_sewer_maze_main', file: 'pm_sewer_maze.segment.txt', x: 0, y: 0, biome: 'port-mercer-sewer' }]
+  };
+  manager.registerRegion(pmSewerMazeRegion);
+
+  const pmSewerMazeRealm: RealmDefinition = {
+    id: 'pm-sewer-maze-realm',
+    name: 'Port Mercer Underground Sewer Maze',
+    defaultBiome: 'port-mercer-sewer',
+    defaultTile: '#w2',
+    playerSpawn: { x: 2, y: 8 },
+    chests: [
+      {
+        id: 'pm_sewer_north_chest',
+        position: { x: 11, y: 1 },
+        name: 'North Drainpipe Stash',
+        loot: [{ id: 'cash_5_5_sew', name: '$5.50 Cash', quantity: 5.5 }]
+      },
+      {
+        id: 'pm_sewer_sw_chest',
+        position: { x: 1, y: 14 },
+        name: 'Sluice Gate Stash',
+        loot: [{ id: 'cash_4_5_sew', name: '$4.50 Cash', quantity: 4.5 }]
+      }
+    ],
+    portals: [
+      {
+        id: 'pm_sewer_to_junkyard',
+        position: { x: 1, y: 8 },
+        targetRealm: 'port-mercer-realm',
+        targetPosition: { x: 0, y: 16 },
+        name: 'Exit to Junkyard Alley',
+        variant: 'stairs_up'
+      },
+      {
+        id: 'pm_sewer_to_factory',
+        position: { x: 21, y: 8 },
+        targetRealm: 'port-mercer-realm',
+        targetPosition: { x: 24, y: 24 },
+        name: 'Exit to Sealed East Factory',
+        variant: 'stairs_up'
+      }
+    ],
+    regions: [
+      { id: 'pm_sewer_core', region: pmSewerMazeRegion, origin: { x: 0, y: 0 }, precedence: 10, condition: 'true' }
+    ]
+  };
+
   manager.registerRealm(portMercerRealm);
   manager.registerRealm(tobyFloor2Realm);
   manager.registerRealm(tobyFloor3Realm);
+  manager.registerRealm(pmSewerMazeRealm);
 
   // Chapter 3: Metro Midtown Downtown + Underground Subway Concourse
   const metroMidtownRegion: RegionDefinition = {
@@ -2308,7 +2446,7 @@ export function createPorterRealmManager(
     portals: [
       {
         id: 'mt_sub_sw_down',
-        position: { x: 13, y: 35 },
+        position: { x: 13, y: 37 },
         targetRealm: 'midtown-subway-realm',
         targetPosition: { x: 4, y: 18 },
         name: 'Subway Concourse (SW)',
@@ -2316,7 +2454,7 @@ export function createPorterRealmManager(
       },
       {
         id: 'mt_sub_se_down',
-        position: { x: 20, y: 35 },
+        position: { x: 20, y: 37 },
         targetRealm: 'midtown-subway-realm',
         targetPosition: { x: 17, y: 18 },
         name: 'Subway Concourse (SE)',
@@ -2324,7 +2462,7 @@ export function createPorterRealmManager(
       },
       {
         id: 'mt_sub_nw_down',
-        position: { x: 13, y: 13 },
+        position: { x: 13, y: 11 },
         targetRealm: 'midtown-subway-realm',
         targetPosition: { x: 4, y: 3 },
         name: 'Subway Concourse (NW)',
@@ -2332,7 +2470,7 @@ export function createPorterRealmManager(
       },
       {
         id: 'mt_sub_ne_down',
-        position: { x: 20, y: 13 },
+        position: { x: 20, y: 11 },
         targetRealm: 'midtown-subway-realm',
         targetPosition: { x: 17, y: 3 },
         name: 'Subway Concourse (NE)',
@@ -2363,7 +2501,7 @@ export function createPorterRealmManager(
         id: 'mt_sub_sw_up',
         position: { x: 3, y: 18 },
         targetRealm: 'metro-midtown-realm',
-        targetPosition: { x: 12, y: 35 },
+        targetPosition: { x: 13, y: 36 },
         name: 'Exit to Grand Central (SW)',
         variant: 'stairs_up'
       },
@@ -2371,7 +2509,7 @@ export function createPorterRealmManager(
         id: 'mt_sub_se_up',
         position: { x: 18, y: 18 },
         targetRealm: 'metro-midtown-realm',
-        targetPosition: { x: 21, y: 35 },
+        targetPosition: { x: 20, y: 36 },
         name: 'Exit to Midtown Deli (SE)',
         variant: 'stairs_up'
       },
@@ -2379,7 +2517,7 @@ export function createPorterRealmManager(
         id: 'mt_sub_nw_up',
         position: { x: 3, y: 3 },
         targetRealm: 'metro-midtown-realm',
-        targetPosition: { x: 12, y: 13 },
+        targetPosition: { x: 13, y: 12 },
         name: 'Exit to Pinnacle Tower (NW)',
         variant: 'stairs_up'
       },
@@ -2387,7 +2525,7 @@ export function createPorterRealmManager(
         id: 'mt_sub_ne_up',
         position: { x: 18, y: 3 },
         targetRealm: 'metro-midtown-realm',
-        targetPosition: { x: 21, y: 13 },
+        targetPosition: { x: 20, y: 12 },
         name: 'Exit to Vanguard Tower (NE)',
         variant: 'stairs_up'
       }

@@ -23,6 +23,21 @@ interface CornerThug {
   phase: number;
   label: string;
   lastHitMs: number;
+  /** Optional waypoint patrol loop for wandering thugs (e.g. Midtown Subway Concourse). */
+  patrolPoints?: Array<{ x: number; y: number }>;
+  patrolIdx?: number;
+  patrolSpeed?: number;
+  sprite: Phaser.GameObjects.Image;
+}
+
+interface SubwayCommuter {
+  x: number;
+  y: number;
+  axis: 'x' | 'y';
+  minPos: number;
+  maxPos: number;
+  dir: 1 | -1;
+  speed: number;
   sprite: Phaser.GameObjects.Image;
 }
 
@@ -32,15 +47,17 @@ export interface StreetHazardHit {
 }
 
 /**
- * Neighborhood pedestrians walking dogs (friendly on Maple Ave, mean guard dogs in Port Mercer)
- * plus corner thugs hanging around street intersections in Chapter 2.
+ * Neighborhood pedestrians walking dogs (friendly on Maple Ave, mean guard dogs in Port Mercer),
+ * corner thugs, plus underground Midtown Subway commuters & a wandering subway thug.
  */
 export class PedestrianSystem {
   private scene: Phaser.Scene;
   private scenario: PorterScenarioConfig;
   private tileSize: number;
   private active: boolean = true;
+  private subwayMode: boolean = false;
   private walkers: DogWalker[] = [];
+  private commuters: SubwayCommuter[] = [];
   private thugs: CornerThug[] = [];
   private leashGraphics: Phaser.GameObjects.Graphics;
   private hazardGraphics: Phaser.GameObjects.Graphics;
@@ -57,10 +74,19 @@ export class PedestrianSystem {
   public setActive(active: boolean) {
     this.active = active;
     if (!active) {
+      this.subwayMode = false;
       this.clearAll();
       return;
     }
-    if (this.walkers.length === 0 && this.thugs.length === 0) {
+    if (this.walkers.length === 0 && this.commuters.length === 0 && this.thugs.length === 0) {
+      this.reset();
+    }
+  }
+
+  public setSubwayMode(enabled: boolean) {
+    this.subwayMode = enabled;
+    if (enabled) {
+      this.active = true;
       this.reset();
     }
   }
@@ -68,9 +94,9 @@ export class PedestrianSystem {
   public setScenario(scenario: PorterScenarioConfig) {
     if (this.scenario.id === scenario.id) return;
     this.scenario = scenario;
-    if (this.active) {
+    if (this.active && !this.subwayMode) {
       this.reset();
-    } else {
+    } else if (!this.active) {
       this.clearAll();
     }
   }
@@ -81,6 +107,10 @@ export class PedestrianSystem {
       w.dogSprite?.destroy();
     }
     this.walkers = [];
+    for (const c of this.commuters) {
+      c.sprite?.destroy();
+    }
+    this.commuters = [];
     for (const t of this.thugs) {
       t.sprite?.destroy();
     }
@@ -94,6 +124,79 @@ export class PedestrianSystem {
     if (!this.active) return;
 
     const s = this.tileSize;
+
+    // Underground Midtown Subway Concourse: commuters hurrying between stairwells + 1 wandering subway thug
+    if (this.subwayMode) {
+      const commuterPresets: Array<{
+        axis: 'x' | 'y';
+        fixedCoord: number;
+        startPos: number;
+        minPos: number;
+        maxPos: number;
+        dir: 1 | -1;
+        speed: number;
+        tex: string;
+      }> = [
+        // North concourse (NW <-> NE stairwells)
+        { axis: 'x', fixedCoord: 4.3, startPos: 6.5, minPos: 4.2, maxPos: 17.5, dir: 1, speed: 54, tex: 'pt_ped_1' },
+        { axis: 'x', fixedCoord: 2.8, startPos: 15.0, minPos: 4.2, maxPos: 17.5, dir: -1, speed: 48, tex: 'pt_npc_diane' },
+        // South concourse (SW <-> SE stairwells)
+        { axis: 'x', fixedCoord: 17.2, startPos: 7.5, minPos: 4.2, maxPos: 17.5, dir: 1, speed: 52, tex: 'pt_npc_devon' },
+        { axis: 'x', fixedCoord: 18.6, startPos: 14.5, minPos: 4.2, maxPos: 17.5, dir: -1, speed: 46, tex: 'pt_ped_2' },
+        // West & East connecting tunnels (N <-> S stairwells)
+        { axis: 'y', fixedCoord: 4.3, startPos: 8.5, minPos: 4.5, maxPos: 16.8, dir: 1, speed: 50, tex: 'pt_npc_marcus' },
+        { axis: 'y', fixedCoord: 17.3, startPos: 13.0, minPos: 4.5, maxPos: 16.8, dir: -1, speed: 50, tex: 'pt_npc_priya' }
+      ];
+
+      for (const p of commuterPresets) {
+        const x = p.axis === 'x' ? p.startPos * s : p.fixedCoord * s;
+        const y = p.axis === 'y' ? p.startPos * s : p.fixedCoord * s;
+        const sprite = this.scene.add.image(x, y, p.tex).setOrigin(0.5, 0.5).setDepth(1400);
+        this.commuters.push({
+          x,
+          y,
+          axis: p.axis,
+          minPos: p.minPos * s,
+          maxPos: p.maxPos * s,
+          dir: p.dir,
+          speed: p.speed,
+          sprite
+        });
+      }
+
+      // Wandering Subway Thug patrolling around the central transfer hall & connector tunnels
+      const patrolGrid = [
+        { x: 8.2, y: 8.3 },
+        { x: 13.4, y: 8.3 },
+        { x: 13.4, y: 13.3 },
+        { x: 10.9, y: 13.3 },
+        { x: 10.9, y: 16.2 },
+        { x: 10.9, y: 13.3 },
+        { x: 8.2, y: 13.3 },
+        { x: 8.2, y: 10.8 },
+        { x: 10.9, y: 10.8 },
+        { x: 10.9, y: 5.4 },
+        { x: 10.9, y: 8.3 }
+      ];
+      const patrolPoints = patrolGrid.map(pt => ({ x: pt.x * s, y: pt.y * s }));
+      const startPt = patrolPoints[0];
+      const thugSprite = this.scene.add.image(startPt.x, startPt.y, 'pt_thug').setOrigin(0.5, 0.5).setDepth(1405);
+      this.thugs.push({
+        x: startPt.x,
+        y: startPt.y,
+        anchorX: startPt.x,
+        anchorY: startPt.y,
+        phase: 0,
+        label: 'Subway Concourse',
+        lastHitMs: 0,
+        patrolPoints,
+        patrolIdx: 1,
+        patrolSpeed: 54,
+        sprite: thugSprite
+      });
+      return;
+    }
+
     const wCol = this.scenario.westSidewalkCol;
     const eCol = this.scenario.eastSidewalkCol;
 
@@ -211,13 +314,53 @@ export class PedestrianSystem {
       }
     }
 
+    for (const c of this.commuters) {
+      if (c.axis === 'x') {
+        c.x += c.dir * c.speed * deltaSec;
+        if (c.x <= c.minPos) {
+          c.x = c.minPos;
+          c.dir = 1;
+        } else if (c.x >= c.maxPos) {
+          c.x = c.maxPos;
+          c.dir = -1;
+        }
+      } else {
+        c.y += c.dir * c.speed * deltaSec;
+        if (c.y <= c.minPos) {
+          c.y = c.minPos;
+          c.dir = 1;
+        } else if (c.y >= c.maxPos) {
+          c.y = c.maxPos;
+          c.dir = -1;
+        }
+      }
+      c.sprite.setPosition(c.x, c.y);
+    }
+
     for (const t of this.thugs) {
-      const ang = timeMs * 0.0018 + t.phase;
-      t.x = t.anchorX + Math.sin(ang) * 11;
-      t.y = t.anchorY + Math.cos(ang * 1.6) * 8;
+      if (t.patrolPoints && t.patrolPoints.length >= 2) {
+        const idx = t.patrolIdx ?? 1;
+        const target = t.patrolPoints[idx];
+        const dx = target.x - t.x;
+        const dy = target.y - t.y;
+        const dist = Math.hypot(dx, dy);
+        const step = (t.patrolSpeed ?? 52) * deltaSec;
+        if (dist <= step) {
+          t.x = target.x;
+          t.y = target.y;
+          t.patrolIdx = (idx + 1) % t.patrolPoints.length;
+        } else if (dist > 0.01) {
+          t.x += (dx / dist) * step;
+          t.y += (dy / dist) * step;
+        }
+      } else {
+        const ang = timeMs * 0.0018 + t.phase;
+        t.x = t.anchorX + Math.sin(ang) * 11;
+        t.y = t.anchorY + Math.cos(ang * 1.6) * 8;
+      }
       t.sprite.setPosition(t.x, t.y);
 
-      // Readable crimson danger perimeter around corner thugs
+      // Readable crimson danger perimeter around thugs
       this.hazardGraphics.fillStyle(0xef4444, 0.13 * pulse);
       this.hazardGraphics.fillCircle(t.x, t.y, 26);
       this.hazardGraphics.lineStyle(1.8, 0xf43f5e, 0.7 * pulse);
@@ -226,7 +369,7 @@ export class PedestrianSystem {
   }
 
   /**
-   * Personal-space brush: briefly eases player speed if squeezing right past a dog walker.
+   * Personal-space brush: briefly eases player speed if squeezing right past a pedestrian.
    */
   public getCrowdSpeedFactor(playerX: number, playerY: number): number {
     if (!this.active) return 1.0;
@@ -237,14 +380,19 @@ export class PedestrianSystem {
         return 0.72;
       }
     }
+    for (const c of this.commuters) {
+      if (Phaser.Math.Distance.Between(playerX, playerY, c.x, c.y) < 19) {
+        return 0.76;
+      }
+    }
     return 1.0;
   }
 
   /**
-   * Checks active Port Mercer street hazards (mean guard dogs and corner thugs).
+   * Checks active hazards (Port Mercer mean dogs & corner thugs, plus Midtown Subway wandering thug).
    */
   public checkHazardCollision(playerX: number, playerY: number, nowMs: number): StreetHazardHit | null {
-    if (!this.active || !this.scenario.grittyMode) return null;
+    if (!this.active || (!this.scenario.grittyMode && !this.subwayMode)) return null;
 
     for (const t of this.thugs) {
       if (nowMs - t.lastHitMs < 3000) continue;

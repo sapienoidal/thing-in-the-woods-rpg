@@ -12,7 +12,7 @@
 #     - Midtown Galleria Atrium  (g1, cols 21..28, rows 20..27)
 #     - Grand Central Terminal   (r1, cols 5..12, rows 36..41)
 #     - Midtown Deli & Espresso  (e1, cols 21..28, rows 36..41)
-#   Subway Stairwell Portals (*pd): (13,13) NW, (20,13) NE, (13,35) SW, (20,35) SE
+#   Subway Stairwell Portals (*pd): (13,11) NW, (20,11) NE, (13,37) SW, (20,37) SE
 # ==============================================================================
 PROJECTION: orthographic
 BIOME: metro-midtown
