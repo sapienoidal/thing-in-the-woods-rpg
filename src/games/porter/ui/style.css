@@ -1530,6 +1530,8 @@
 
   .pt-mob-fab {
     position: relative;
+    overflow: hidden;
+    contain: layout paint;
     width: 44px;
     height: 44px;
     border-radius: 12px;

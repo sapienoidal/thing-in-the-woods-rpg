@@ -370,7 +370,7 @@ export const porterGame: GameDefinition = {
       setDrawerExpandedAttrs(false);
       syncPauseState();
       if (restoreFocus && lastDrawerOpener) {
-        lastDrawerOpener.focus();
+        lastDrawerOpener.focus({ preventScroll: true });
       }
       lastDrawerOpener = null;
     };
@@ -1349,9 +1349,18 @@ export const porterGame: GameDefinition = {
       scene: [PorterPreloader, gameScene],
       scale: {
         mode: Phaser.Scale.RESIZE,
-        autoCenter: Phaser.Scale.CENTER_BOTH
+        autoCenter: Phaser.Scale.NO_CENTER
       }
     });
+
+    const onViewportResize = () => {
+      if (window.scrollY !== 0 || window.scrollX !== 0) {
+        window.scrollTo(0, 0);
+      }
+      phaserGame.scale.refresh();
+    };
+    window.visualViewport?.addEventListener('resize', onViewportResize);
+    window.visualViewport?.addEventListener('scroll', onViewportResize);
 
     // Tab event listeners
     topStatusTabBtn?.addEventListener('click', () => setTopTab('status'));
@@ -1446,6 +1455,8 @@ export const porterGame: GameDefinition = {
       destroy() {
         document.removeEventListener('keydown', onDocumentKeydown);
         mobileMedia.removeEventListener('change', onMediaChange);
+        window.visualViewport?.removeEventListener('resize', onViewportResize);
+        window.visualViewport?.removeEventListener('scroll', onViewportResize);
         drawerObserver?.disconnect();
         setBackgroundInert(false);
         phaserGame.destroy(true);
