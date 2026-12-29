@@ -186,12 +186,39 @@ export const porterGame: GameDefinition = {
     const restartBtn = rootEl.querySelector('#pt-restart-day') as HTMLButtonElement | null;
     const clearBestBtn = rootEl.querySelector('#pt-clear-best') as HTMLButtonElement | null;
 
+    // Mobile HUD & Slide-Out Right Drawer elements
+    const headerEl = rootEl.querySelector('.pt-header') as HTMLElement | null;
+    const viewportEl = rootEl.querySelector('.pt-viewport') as HTMLElement | null;
+    const footerEl = rootEl.querySelector('.pt-footer') as HTMLElement | null;
+    const sidebarDrawer = rootEl.querySelector('#pt-sidebar-drawer') as HTMLElement | null;
+    const drawerScroller = rootEl.querySelector('#pt-drawer-scroller') as HTMLElement | null;
+    const drawerSheet = rootEl.querySelector('#pt-drawer-sheet') as HTMLElement | null;
+    const drawerCloseBtn = rootEl.querySelector('#pt-drawer-close') as HTMLButtonElement | null;
+    const drawerBankEl = rootEl.querySelector('#pt-drawer-bank') as HTMLElement | null;
+    const mobMapBtn = rootEl.querySelector('#pt-mob-map-btn') as HTMLButtonElement | null;
+    const mobDrawerBtn = rootEl.querySelector('#pt-mob-drawer-btn') as HTMLButtonElement | null;
+    const mobOpenJobsBtn = rootEl.querySelector('#pt-mob-open-jobs') as HTMLButtonElement | null;
+    const mobRestartBtn = rootEl.querySelector('#pt-mob-restart') as HTMLButtonElement | null;
+    const mobPrimaryEl = rootEl.querySelector('#pt-mob-primary') as HTMLElement | null;
+    const mobObjectiveEl = rootEl.querySelector('#pt-mob-objective') as HTMLElement | null;
+    const mobViolEl = rootEl.querySelector('#pt-mob-viol') as HTMLElement | null;
+    const mobHpBar = rootEl.querySelector('#pt-mob-hp-bar') as HTMLElement | null;
+    const mobStamBar = rootEl.querySelector('#pt-mob-stam-bar') as HTMLElement | null;
+    const mobCondWrap = rootEl.querySelector('#pt-mob-cond-wrap') as HTMLElement | null;
+    const mobCondBar = rootEl.querySelector('#pt-mob-cond-bar') as HTMLElement | null;
+
     let latestTelemetry: PorterTelemetry | null = null;
     let userTopTab: 'status' | 'map' = 'status';
     let activeBottomTab: 'records' | 'log' = 'records';
     let activeDialogTab: 'result' | 'next' = 'result';
     let dialogPrimaryMode: 'summary' | 'menu' = 'summary';
     let unreadLogs = 0;
+    let isDrawerOpen = false;
+    let drawerHasSettledOpen = false;
+    let isClosingDrawer = false;
+    let isJobBoardOpen = false;
+    let lastDrawerOpener: HTMLButtonElement | null = null;
+    const mobileMedia = window.matchMedia('(max-width: 960px)');
 
     const formatTime = (sec: number) => {
       const m = Math.floor(sec / 60);
@@ -305,13 +332,163 @@ export const porterGame: GameDefinition = {
 
     const gameScene = new PorterGameScene();
 
+    const syncPauseState = () => {
+      gameScene.setPaused(isDrawerOpen || isJobBoardOpen);
+    };
+
+    const setBackgroundInert = (inert: boolean) => {
+      if (headerEl) headerEl.inert = inert;
+      if (viewportEl) viewportEl.inert = inert;
+      if (footerEl) footerEl.inert = inert;
+    };
+
+    const setDrawerExpandedAttrs = (expanded: boolean) => {
+      mobMapBtn?.setAttribute('aria-expanded', String(expanded));
+      mobDrawerBtn?.setAttribute('aria-expanded', String(expanded));
+    };
+
+    const finishDrawerClose = (restoreFocus: boolean = true) => {
+      if (!isDrawerOpen) return;
+      isDrawerOpen = false;
+      drawerHasSettledOpen = false;
+      isClosingDrawer = false;
+      if (sidebarDrawer?.hasAttribute('popover')) {
+        try {
+          sidebarDrawer.hidePopover();
+        } catch {
+          // Ignore if already hidden
+        }
+      }
+      setBackgroundInert(false);
+      sidebarDrawer?.removeAttribute('aria-modal');
+      setDrawerExpandedAttrs(false);
+      syncPauseState();
+      if (restoreFocus && lastDrawerOpener) {
+        lastDrawerOpener.focus();
+      }
+      lastDrawerOpener = null;
+    };
+
+    const openDrawer = async (
+      preferredTopTab?: 'status' | 'map',
+      openerBtn?: HTMLButtonElement | null
+    ) => {
+      if (!mobileMedia.matches || !sidebarDrawer || !drawerScroller || !drawerSheet) return;
+      if (preferredTopTab) {
+        setTopTab(preferredTopTab);
+      }
+      if (isDrawerOpen) return;
+
+      lastDrawerOpener = openerBtn ?? null;
+      isDrawerOpen = true;
+      drawerHasSettledOpen = false;
+      isClosingDrawer = false;
+      syncPauseState();
+
+      if (sidebarDrawer.hasAttribute('popover')) {
+        try {
+          sidebarDrawer.showPopover();
+        } catch {
+          // Ignore if already open
+        }
+      }
+      setBackgroundInert(true);
+      sidebarDrawer.setAttribute('aria-modal', 'true');
+      setDrawerExpandedAttrs(true);
+
+      // Initial scroll position fallback for browsers without CSS scroll-initial-target (Safari/Firefox)
+      if (!CSS.supports('scroll-initial-target', 'nearest')) {
+        drawerScroller.scrollTo({ left: 0, behavior: 'instant' as ScrollBehavior });
+        await new Promise<void>(resolve =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        );
+      }
+
+      if (!isDrawerOpen) return;
+      drawerScroller.scrollTo({ left: drawerSheet.offsetWidth, behavior: 'auto' });
+      if (preferredTopTab === 'map') {
+        minimap?.render();
+      }
+    };
+
+    const closeDrawer = (immediate: boolean = false, restoreFocus: boolean = true) => {
+      if (!isDrawerOpen) return;
+      isClosingDrawer = true;
+      if (immediate || !drawerScroller || drawerScroller.scrollLeft <= 1) {
+        finishDrawerClose(restoreFocus);
+        return;
+      }
+      drawerScroller.scrollTo({ left: 0, behavior: 'auto' });
+    };
+
+    const syncDrawerMode = (isMobile: boolean) => {
+      if (!sidebarDrawer) return;
+      if (isMobile) {
+        sidebarDrawer.setAttribute('popover', 'manual');
+        sidebarDrawer.setAttribute('role', 'dialog');
+        sidebarDrawer.setAttribute('aria-label', 'Courier HUD and Neighborhood Map');
+      } else {
+        if (isDrawerOpen) {
+          finishDrawerClose(false);
+        }
+        sidebarDrawer.removeAttribute('popover');
+        sidebarDrawer.removeAttribute('role');
+        sidebarDrawer.removeAttribute('aria-modal');
+        sidebarDrawer.removeAttribute('aria-label');
+        sidebarDrawer.style.removeProperty('--pt-drawer-backdrop');
+      }
+    };
+
+    syncDrawerMode(mobileMedia.matches);
+    const onMediaChange = (e: MediaQueryListEvent) => syncDrawerMode(e.matches);
+    mobileMedia.addEventListener('change', onMediaChange);
+
+    // IntersectionObserver detects open/closed settles from swipe gestures, button clicks, or backdrop taps
+    let drawerObserver: IntersectionObserver | null = null;
+    if (sidebarDrawer && drawerSheet) {
+      const visibleThreshold = 1 / Math.max(window.innerWidth, 320);
+      drawerObserver = new IntersectionObserver(
+        entries => {
+          if (!mobileMedia.matches || !isDrawerOpen) return;
+          const entry = entries[entries.length - 1];
+          if (!entry) return;
+          if (entry.intersectionRatio >= 0.99) {
+            drawerHasSettledOpen = true;
+            setDrawerExpandedAttrs(true);
+            if (userTopTab === 'map') minimap?.render();
+          } else if (entry.intersectionRatio < visibleThreshold && (drawerHasSettledOpen || isClosingDrawer)) {
+            finishDrawerClose(true);
+          }
+        },
+        { root: sidebarDrawer, threshold: [visibleThreshold, 0.99] }
+      );
+      drawerObserver.observe(drawerSheet);
+    }
+
+    // Backdrop opacity fallback for browsers without CSS scroll-driven animations
+    if (!CSS.supports('animation-timeline: scroll()') && sidebarDrawer && drawerScroller && drawerSheet) {
+      drawerScroller.addEventListener('scroll', () => {
+        if (!mobileMedia.matches) return;
+        const w = drawerSheet.offsetWidth;
+        const ratio = w > 0 ? Math.min(1, Math.max(0, drawerScroller.scrollLeft / w)) : 0;
+        sidebarDrawer.style.setProperty('--pt-drawer-backdrop', String(ratio));
+      });
+    }
+
     const closeJobBoard = () => {
+      isJobBoardOpen = false;
       if (jobBoardOverlay) jobBoardOverlay.style.display = 'none';
       setMinimapPreview(null);
+      syncPauseState();
     };
 
     const openJobBoard = () => {
       if (!jobBoardOverlay || !jobBoardList) return;
+      if (isDrawerOpen) {
+        finishDrawerClose(false);
+      }
+      isJobBoardOpen = true;
+      syncPauseState();
       const career = gameScene.getCareerState();
       const activeJob = gameScene.getActiveJob();
       const totalZones = 1 + Object.keys(PORTER_ZONES).length;
@@ -620,6 +797,54 @@ export const porterGame: GameDefinition = {
         weatherButtons.forEach(btn => {
           btn.classList.toggle('active', btn.dataset.ptWeather === t.weather);
         });
+
+        // Compact Floating Mobile HUD Strip + Drawer Bank Pill
+        if (drawerBankEl) {
+          drawerBankEl.textContent = `💵 ${formatMoney(t.bankBalance)}`;
+          drawerBankEl.classList.toggle('pt-negative', t.bankBalance < 0);
+        }
+        if (mobPrimaryEl) {
+          mobPrimaryEl.textContent = isFreeRoam ? formatMoney(t.bankBalance) : formatTime(t.elapsedSec);
+          mobPrimaryEl.classList.toggle('free-roam', isFreeRoam && t.bankBalance >= 0);
+          mobPrimaryEl.classList.toggle('negative', isFreeRoam && t.bankBalance < 0);
+        }
+        if (mobObjectiveEl) {
+          const destLoc = PORTER_LOCATIONS[t.activeJob.destinationLocationId];
+          if (isFreeRoam) {
+            mobObjectiveEl.textContent = t.trackedLeadLabel ? `→ ${t.trackedLeadLabel}` : 'Free Roam';
+          } else {
+            mobObjectiveEl.textContent = destLoc.suiteNumber
+              ? `Suite ${destLoc.suiteNumber} · ${destLoc.npcName}`
+              : destLoc.buildingName;
+          }
+        }
+        if (mobViolEl) {
+          if (t.activeViolation === 'jaywalking') {
+            mobViolEl.style.display = 'inline-block';
+            mobViolEl.textContent = '🚨 Jaywalk';
+          } else if (t.activeViolation === 'red_light') {
+            mobViolEl.style.display = 'inline-block';
+            mobViolEl.textContent = '🚨 Red';
+          } else {
+            mobViolEl.style.display = 'none';
+          }
+        }
+        if (mobHpBar) {
+          mobHpBar.style.width = `${t.health}%`;
+          mobHpBar.classList.toggle('low', t.health < 35);
+          mobHpBar.classList.toggle('mid', t.health >= 35 && t.health < 70);
+        }
+        if (mobStamBar) {
+          mobStamBar.style.width = `${t.stamina}%`;
+          mobStamBar.classList.toggle('low', t.stamina < 30);
+          mobStamBar.classList.toggle('mid', t.stamina >= 30 && t.stamina < 60);
+        }
+        if (mobCondWrap) {
+          mobCondWrap.style.display = isFreeRoam ? 'none' : 'inline-flex';
+        }
+        if (mobCondBar) {
+          mobCondBar.style.width = `${t.packageCondition}%`;
+        }
       },
       onLog: appendLog,
       onDialogue: payload => {
@@ -1103,9 +1328,45 @@ export const porterGame: GameDefinition = {
       gameScene.resetCareer();
     });
 
+    // Mobile slide-out drawer triggers, light-dismiss, quick actions & Escape key
+    mobMapBtn?.addEventListener('click', () => openDrawer('map', mobMapBtn));
+    mobDrawerBtn?.addEventListener('click', () => openDrawer('status', mobDrawerBtn));
+    drawerCloseBtn?.addEventListener('click', () => closeDrawer(false, true));
+
+    sidebarDrawer?.addEventListener('click', event => {
+      if (!mobileMedia.matches || !isDrawerOpen || !drawerSheet) return;
+      if (!drawerSheet.contains(event.target as Node)) {
+        closeDrawer(false, true);
+      }
+    });
+
+    mobOpenJobsBtn?.addEventListener('click', () => {
+      openJobBoard();
+    });
+
+    mobRestartBtn?.addEventListener('click', () => {
+      closeDrawer(true, false);
+      closeJobBoard();
+      gameScene.restartDay(true);
+    });
+
+    const onDocumentKeydown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (isDrawerOpen) {
+        closeDrawer(false, true);
+      } else if (isJobBoardOpen) {
+        closeJobBoard();
+      }
+    };
+    document.addEventListener('keydown', onDocumentKeydown);
+
     return {
       phaserGame,
       destroy() {
+        document.removeEventListener('keydown', onDocumentKeydown);
+        mobileMedia.removeEventListener('change', onMediaChange);
+        drawerObserver?.disconnect();
+        setBackgroundInert(false);
         phaserGame.destroy(true);
       }
     };

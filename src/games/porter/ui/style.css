@@ -29,10 +29,11 @@
 
 .pt-title {
   font-family: 'Cinzel', Georgia, serif;
-  font-size: 1.55rem;
+  font-size: clamp(1.2rem, 1rem + 0.9vw, 1.55rem);
   letter-spacing: 0.14em;
   color: #fffbeb;
   margin: 0;
+  text-wrap: balance;
 }
 
 .pt-loop-pill {
@@ -176,20 +177,16 @@
   touch-action: none;
 }
 
-@media (max-width: 900px) {
-  .pt-app {
-    padding: 0.7rem 0.75rem;
-    height: auto;
-    min-height: 100%;
-  }
+/* Mobile Floating HUD & Slide-Out Drawer defaults (hidden / transparent on desktop) */
+.pt-mobile-hud,
+.pt-drawer-mobile-bar,
+.pt-drawer-mobile-controls {
+  display: none;
+}
 
-  .pt-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .pt-viewport {
-    min-height: 56vh;
-  }
+.pt-drawer-scroller,
+.pt-drawer-sheet {
+  display: contents;
 }
 
 .pt-dialogue-overlay {
@@ -1292,4 +1289,387 @@
   color: #f8fafc;
   font-family: inherit;
   font-size: 0.73rem;
+}
+
+.pt-dialogue-text,
+.pt-offer-pitch {
+  text-wrap: pretty;
+}
+
+.pt-job-board-head h3 {
+  text-wrap: balance;
+}
+
+/* Top-level registered custom property for scroll-driven drawer backdrop fade */
+@property --pt-drawer-backdrop {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+/* ============================================================================
+   Mobile & Compact Layout (<= 960px): Full-Screen Canvas + Slide-Out Right Drawer
+   ============================================================================ */
+@media (max-width: 960px) {
+  .pt-app {
+    padding: 0;
+    gap: 0;
+    height: 100%;
+    max-width: none;
+  }
+
+  .pt-header,
+  .pt-footer {
+    display: none;
+  }
+
+  .pt-layout {
+    grid-template-columns: 1fr;
+    gap: 0;
+    height: 100%;
+  }
+
+  .pt-viewport {
+    border: 0;
+    border-radius: 0;
+    min-height: 0;
+    height: 100%;
+  }
+
+  /* Compact Translucent Floating Mobile HUD Bar */
+  .pt-mobile-hud {
+    position: absolute;
+    inset: max(0.45rem, env(safe-area-inset-top, 0px)) max(0.5rem, env(safe-area-inset-right, 0px)) auto max(0.5rem, env(safe-area-inset-left, 0px));
+    z-index: 15;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    pointer-events: none;
+  }
+
+  .pt-mob-stats {
+    flex: 1;
+    min-width: 0;
+    max-width: 290px;
+    background: rgba(11, 15, 25, 0.84);
+    border: 1px solid rgba(245, 158, 11, 0.32);
+    border-radius: 12px;
+    padding: 0.38rem 0.6rem;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+  }
+
+  .pt-mob-row-top {
+    display: flex;
+    align-items: center;
+    gap: 0.42rem;
+    min-width: 0;
+  }
+
+  .pt-mob-primary {
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: #fde68a;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .pt-mob-primary.free-roam {
+    color: #6ee7b7;
+  }
+
+  .pt-mob-primary.negative {
+    color: #fda4af;
+  }
+
+  .pt-mob-objective {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.71rem;
+    font-weight: 600;
+    color: #cbd5e1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pt-mob-viol {
+    font-size: 0.68rem;
+    font-weight: 800;
+    padding: 0.06rem 0.36rem;
+    border-radius: 999px;
+    background: rgba(244, 63, 94, 0.3);
+    border: 1px solid rgba(244, 63, 94, 0.7);
+    color: #fecdd3;
+    white-space: nowrap;
+  }
+
+  .pt-mob-bars {
+    display: flex;
+    align-items: center;
+    gap: 0.48rem;
+  }
+
+  .pt-mob-bar-wrap {
+    flex: 1;
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.22rem;
+  }
+
+  .pt-mob-ico {
+    font-style: normal;
+    font-size: 0.68rem;
+    line-height: 1;
+  }
+
+  .pt-mob-track {
+    flex: 1;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+    display: block;
+  }
+
+  .pt-mob-track > i {
+    display: block;
+    font-style: normal;
+  }
+
+  .pt-mob-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    pointer-events: auto;
+    flex-shrink: 0;
+  }
+
+  .pt-mob-fab {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    border: 1px solid rgba(245, 158, 11, 0.48);
+    background: rgba(11, 15, 25, 0.88);
+    color: #fef3c7;
+    font-size: 1.1rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+
+  .pt-mob-fab:active {
+    transform: scale(0.95);
+    background: rgba(245, 158, 11, 0.25);
+  }
+
+  .pt-mob-fab-menu {
+    background: rgba(245, 158, 11, 0.22);
+    border-color: rgba(245, 158, 11, 0.65);
+  }
+
+  /* Compact & safe-area-aware NPC dialogues on phones */
+  .pt-dialogue-overlay {
+    inset: auto max(0.5rem, env(safe-area-inset-right, 0px)) max(0.55rem, env(safe-area-inset-bottom, 0px)) max(0.5rem, env(safe-area-inset-left, 0px));
+    max-height: calc(100% - 4.8rem);
+  }
+
+  .pt-dialogue-card {
+    padding: 0.78rem 0.88rem;
+    max-height: 100%;
+  }
+
+  .pt-dialogue-actions {
+    flex-wrap: wrap;
+  }
+
+  .pt-dialogue-actions .pt-btn {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+
+  .pt-job-board-overlay {
+    padding: max(0.6rem, env(safe-area-inset-top, 0px)) max(0.6rem, env(safe-area-inset-right, 0px)) max(0.6rem, env(safe-area-inset-bottom, 0px)) max(0.6rem, env(safe-area-inset-left, 0px));
+  }
+
+  /* Top-Layer Right-Side Slide-Out Drawer (popover="manual" + native scroll-snap swipe) */
+  .pt-sidebar[popover] {
+    --drawer-width: min(22.5rem, 86dvw, calc(100dvw - 36px));
+    --pt-drawer-backdrop: 0;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    overflow: visible;
+    color: #e2e8f0;
+    font-family: 'Outfit', system-ui, sans-serif;
+  }
+
+  .pt-sidebar[popover]::backdrop {
+    background: #020617;
+    opacity: calc(var(--pt-drawer-backdrop) * 0.68);
+  }
+
+  .pt-sidebar[popover] .pt-drawer-scroller {
+    position: relative;
+    display: grid;
+    grid-template-columns: 100% var(--drawer-width);
+    height: 100svh;
+    overflow-x: scroll;
+    overflow-y: hidden;
+    overscroll-behavior: none;
+    scrollbar-width: none;
+    scroll-snap-type: x mandatory;
+  }
+
+  .pt-sidebar[popover] .pt-drawer-scroller::-webkit-scrollbar {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .pt-sidebar[popover] .pt-drawer-scroller {
+      scroll-behavior: smooth;
+    }
+  }
+
+  /* Empty spacer on the left creates the "closed" snap stop (scrollLeft = 0) */
+  .pt-sidebar[popover] .pt-drawer-scroller::before {
+    content: '';
+    scroll-snap-align: start;
+    scroll-initial-target: nearest;
+  }
+
+  .pt-sidebar[popover] .pt-drawer-sheet {
+    display: flex;
+    flex-direction: column;
+    gap: 0.72rem;
+    height: 100svh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-snap-align: end;
+    scrollbar-width: thin;
+    background: rgba(11, 15, 25, 0.98);
+    border-left: 1px solid rgba(245, 158, 11, 0.35);
+    box-shadow: -12px 0 36px rgba(0, 0, 0, 0.72);
+    padding: max(0.75rem, env(safe-area-inset-top, 0px)) max(0.85rem, env(safe-area-inset-right, 0px)) max(1.1rem, env(safe-area-inset-bottom, 0px)) 0.85rem;
+  }
+
+  .pt-drawer-mobile-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    padding-bottom: 0.55rem;
+    border-bottom: 1px solid rgba(245, 158, 11, 0.22);
+    flex-shrink: 0;
+  }
+
+  .pt-drawer-mobile-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.86rem;
+  }
+
+  .pt-paused-pill {
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 0.18rem 0.5rem;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.22);
+    border: 1px solid rgba(245, 158, 11, 0.55);
+    color: #fde68a;
+  }
+
+  .pt-drawer-close-btn {
+    padding: 0.42rem 0.85rem;
+  }
+
+  .pt-drawer-mobile-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    flex-shrink: 0;
+  }
+
+  .pt-drawer-mobile-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.45rem;
+  }
+
+  .pt-drawer-weather {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.35rem;
+    width: 100%;
+  }
+
+  .pt-drawer-weather .pt-btn {
+    text-align: center;
+    padding-inline: 0.35rem;
+  }
+
+  .pt-sidebar[popover] .pt-bottom-card {
+    flex: 0 0 auto;
+    min-height: 250px;
+  }
+
+  .pt-sidebar[popover] .pt-log {
+    max-height: 230px;
+  }
+
+  /* Scroll-driven backdrop opacity fade (with JS scroll fallback in manifest.ts) */
+  @supports (animation-timeline: scroll()) {
+    .pt-sidebar[popover] {
+      timeline-scope: --pt-drawer-fade;
+      animation: pt-fade-drawer-backdrop linear both;
+      animation-timeline: --pt-drawer-fade;
+    }
+
+    .pt-sidebar[popover] .pt-drawer-scroller {
+      scroll-timeline: --pt-drawer-fade x;
+    }
+
+    @keyframes pt-fade-drawer-backdrop {
+      0% {
+        --pt-drawer-backdrop: 0;
+      }
+      100% {
+        --pt-drawer-backdrop: 1;
+      }
+    }
+  }
+}
+
+/* Touch-Friendly Target Sizing (WCAG 2.5.5) on coarse pointer devices */
+@media (pointer: coarse) {
+  .pt-btn,
+  .pt-tab-btn,
+  .pt-btn-clear {
+    min-block-size: 42px;
+    min-inline-size: 42px;
+  }
+
+  .pt-offer-card {
+    padding: 0.68rem 0.82rem;
+  }
 }

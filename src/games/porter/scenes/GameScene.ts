@@ -271,6 +271,7 @@ export class PorterGameScene extends Phaser.Scene {
   private exhaustionAlertAccum: number = 0;
   private wasExhausted: boolean = false;
   private isDialogueOpen: boolean = false;
+  private isPaused: boolean = false;
   private lastTelemetryPushMs: number = 0;
 
   // Free-roam & NPC conversation state
@@ -368,6 +369,10 @@ export class PorterGameScene extends Phaser.Scene {
 
     this.syncWorldBoundsAndNpcs();
     this.cameras.main.startFollow(this.playerSprite, true, 0.14, 0.14);
+    this.applyResponsiveCameraZoom(this.scale.width, this.scale.height);
+    this.scale.on('resize', (gameSize: Phaser.Structs.Size) => {
+      this.applyResponsiveCameraZoom(gameSize.width, gameSize.height);
+    });
 
     // Keyboard controls
     this.cursors = this.input.keyboard!.createCursorKeys();
@@ -381,8 +386,12 @@ export class PorterGameScene extends Phaser.Scene {
       R: this.input.keyboard!.addKey('R')
     };
 
-    this.keys.E.on('down', () => this.tryInteractWithNPC());
+    this.keys.E.on('down', () => {
+      if (this.isPaused) return;
+      this.tryInteractWithNPC();
+    });
     this.keys.SPACE.on('down', () => {
+      if (this.isPaused) return;
       if (this.isDialogueOpen && this.activeConversationSingleAccept) {
         const fn = this.activeConversationSingleAccept;
         this.activeConversationSingleAccept = null;
@@ -393,7 +402,10 @@ export class PorterGameScene extends Phaser.Scene {
         this.tryInteractWithNPC();
       }
     });
-    this.keys.R.on('down', () => this.restartDay(true));
+    this.keys.R.on('down', () => {
+      if (this.isPaused) return;
+      this.restartDay(true);
+    });
 
     // Click / Tap-to-move (BFS pathfinding around solid obstacles, without avoiding streets/traffic)
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
@@ -647,7 +659,7 @@ export class PorterGameScene extends Phaser.Scene {
   }
 
   private setNavigationTarget(pointer: Phaser.Input.Pointer, allowTapSelfToStop: boolean) {
-    if (this.isDialogueOpen || this.isRetreating || this.phase === 'delivered' || this.phase === 'failed') {
+    if (this.isPaused || this.isDialogueOpen || this.isRetreating || this.phase === 'delivered' || this.phase === 'failed') {
       return;
     }
 
@@ -697,6 +709,33 @@ export class PorterGameScene extends Phaser.Scene {
     this.weatherShade.setWeather(mode);
     this.hud?.onLog?.(`Weather set to ${this.weatherShade.getWeatherLabel()}.`, 'system');
     this.pushTelemetry(true);
+  }
+
+  /**
+   * Pauses or resumes real-time traffic, pedestrians, delivery timer, stamina, and movement
+   * (used when the mobile HUD/Map drawer or Past Runs overlay is open).
+   */
+  public setPaused(paused: boolean) {
+    if (this.isPaused === paused) return;
+    this.isPaused = paused;
+    if (paused) {
+      this.tweens.pauseAll();
+    } else {
+      this.tweens.resumeAll();
+    }
+    this.pushTelemetry(true);
+  }
+
+  public getIsPaused(): boolean {
+    return this.isPaused;
+  }
+
+  private applyResponsiveCameraZoom(width: number, height: number) {
+    if (!this.cameras?.main) return;
+    const minDim = Math.min(width, height);
+    // Zoom out slightly on narrow mobile screens so players have clear sightlines for fast Grand Blvd traffic
+    const zoom = width < 520 ? 0.78 : minDim < 620 ? 0.88 : 1.0;
+    this.cameras.main.setZoom(zoom);
   }
 
   /**
@@ -1171,10 +1210,10 @@ export class PorterGameScene extends Phaser.Scene {
   }
 
   private handleFoodCounterClick(counterId: PorterFoodCounterId) {
-    if (this.isDialogueOpen || this.isRetreating) return;
+    if (this.isPaused || this.isDialogueOpen || this.isRetreating) return;
     const counter = PORTER_FOOD_COUNTERS[counterId];
     const pos = this.map.gridToScreen(counter.npcPos.x, counter.npcPos.y);
-    if (Phaser.Math.Distance.Between(this.playerX, this.playerY, pos.x, pos.y) < 76) {
+    if (Phaser.Math.Distance.Between(this.playerX, this.playerY, pos.x, pos.y) < 92) {
       this.openFoodCounterDialog(counterId);
     }
   }
@@ -1193,18 +1232,18 @@ export class PorterGameScene extends Phaser.Scene {
   }
 
   private handleNpcSpriteClick(locationId: PorterLocationId) {
-    if (this.isDialogueOpen || this.isRetreating) return;
+    if (this.isPaused || this.isDialogueOpen || this.isRetreating) return;
 
     const loc = PORTER_LOCATIONS[locationId];
     const pos = this.map.gridToScreen(loc.npcPos.x, loc.npcPos.y);
     const dist = Phaser.Math.Distance.Between(this.playerX, this.playerY, pos.x, pos.y);
 
-    if (locationId === 'cedar_diner' && dist < 76) {
+    if (locationId === 'cedar_diner' && dist < 92) {
       this.openFoodCounterDialog('cedar_diner');
       return;
     }
 
-    if (this.phase === 'in_transit' && dist < 76) {
+    if (this.phase === 'in_transit' && dist < 92) {
       if (locationId === this.activeJob.destinationLocationId) {
         this.completeDelivery();
         return;
@@ -1215,7 +1254,7 @@ export class PorterGameScene extends Phaser.Scene {
       }
     }
 
-    if ((this.phase === 'free_roam' || this.phase === 'awaiting_pickup') && dist < 76) {
+    if ((this.phase === 'free_roam' || this.phase === 'awaiting_pickup') && dist < 92) {
       this.openNpcConversation(locationId);
     }
   }
@@ -1263,6 +1302,7 @@ export class PorterGameScene extends Phaser.Scene {
   }
 
   update(time: number, delta: number) {
+    if (this.isPaused) return;
     const deltaSec = Math.min(delta / 1000, 0.05);
 
     // 1. Always animate neighborhood traffic & dog walkers in real time

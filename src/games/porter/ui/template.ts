@@ -26,6 +26,53 @@ export function getPorterTemplate(): string {
       <section class="pt-viewport">
         <div id="pt-game-container" class="pt-canvas-frame"></div>
 
+        <!-- Compact Floating Mobile HUD Strip (shown <= 960px so the game gets full-screen space) -->
+        <div id="pt-mobile-hud" class="pt-mobile-hud" aria-label="Courier quick status">
+          <div class="pt-mob-stats">
+            <div class="pt-mob-row-top">
+              <strong id="pt-mob-primary" class="pt-mob-primary">0:00.0</strong>
+              <span id="pt-mob-objective" class="pt-mob-objective">Maple Avenue Morning</span>
+              <span id="pt-mob-viol" class="pt-mob-viol" style="display: none;">🚨</span>
+            </div>
+            <div class="pt-mob-bars">
+              <span class="pt-mob-bar-wrap" title="Health">
+                <i class="pt-mob-ico" aria-hidden="true">❤️</i>
+                <span class="pt-mob-track"><i id="pt-mob-hp-bar" class="pt-bar-fill health" style="width: 100%;"></i></span>
+              </span>
+              <span class="pt-mob-bar-wrap" title="Stamina">
+                <i class="pt-mob-ico" aria-hidden="true">⚡</i>
+                <span class="pt-mob-track"><i id="pt-mob-stam-bar" class="pt-bar-fill stamina" style="width: 100%;"></i></span>
+              </span>
+              <span id="pt-mob-cond-wrap" class="pt-mob-bar-wrap" title="Parcel Condition">
+                <i class="pt-mob-ico" aria-hidden="true">📦</i>
+                <span class="pt-mob-track"><i id="pt-mob-cond-bar" class="pt-bar-fill condition" style="width: 100%;"></i></span>
+              </span>
+            </div>
+          </div>
+          <div class="pt-mob-actions">
+            <button
+              type="button"
+              id="pt-mob-map-btn"
+              class="pt-mob-fab"
+              aria-label="Open neighborhood map and pause game"
+              aria-expanded="false"
+              aria-controls="pt-sidebar-drawer"
+            >
+              <span aria-hidden="true">🗺️</span>
+            </button>
+            <button
+              type="button"
+              id="pt-mob-drawer-btn"
+              class="pt-mob-fab pt-mob-fab-menu"
+              aria-label="Open courier HUD panel and pause game"
+              aria-expanded="false"
+              aria-controls="pt-sidebar-drawer"
+            >
+              <span aria-hidden="true">☰</span>
+            </button>
+          </div>
+        </div>
+
         <!-- Floating Indoor NPC Dialogue / Delivery Receipt & Next-Job Overlay -->
         <div id="pt-dialogue-overlay" class="pt-dialogue-overlay" style="display: none;">
           <div class="pt-dialogue-card">
@@ -74,9 +121,40 @@ export function getPorterTemplate(): string {
         </div>
       </section>
 
-      <aside class="pt-sidebar">
-        <!-- Sidebar Card 1: Active Delivery / Free Roam Status <-> Neighborhood Map -->
-        <div class="pt-card pt-top-card">
+      <aside id="pt-sidebar-drawer" class="pt-sidebar">
+        <div id="pt-drawer-scroller" class="pt-drawer-scroller">
+          <div id="pt-drawer-sheet" class="pt-drawer-sheet">
+            <!-- Mobile Slide-Out Drawer Header & Controls (hidden on desktop sidebar) -->
+            <div class="pt-drawer-mobile-bar">
+              <div class="pt-drawer-mobile-title">
+                <span class="pt-paused-pill">⏸ Paused</span>
+                <strong id="pt-drawer-bank" class="pt-gold">$0.00</strong>
+              </div>
+              <button
+                type="button"
+                id="pt-drawer-close"
+                class="pt-btn pt-btn-primary pt-drawer-close-btn"
+                aria-label="Close panel and resume game"
+                autofocus
+              >
+                ▶ Resume
+              </button>
+            </div>
+
+            <div class="pt-drawer-mobile-controls">
+              <div class="pt-drawer-mobile-actions">
+                <button type="button" id="pt-mob-open-jobs" class="pt-btn pt-btn-jobs">📋 Past Runs</button>
+                <button type="button" id="pt-mob-restart" class="pt-btn pt-btn-primary">🔁 Restart</button>
+              </div>
+              <div class="pt-weather-group pt-drawer-weather" role="group" aria-label="Weather Mode">
+                <button type="button" class="pt-btn active" data-pt-weather="hot">☀️ Hot</button>
+                <button type="button" class="pt-btn" data-pt-weather="mild">🌤️ Mild</button>
+                <button type="button" class="pt-btn" data-pt-weather="cold">❄️ Cold</button>
+              </div>
+            </div>
+
+            <!-- Sidebar Card 1: Active Delivery / Free Roam Status <-> Neighborhood Map -->
+            <div class="pt-card pt-top-card">
           <div class="pt-tab-bar" role="tablist">
             <button type="button" id="pt-top-status-tab" class="pt-tab-btn active" data-pt-top-tab="status" role="tab" aria-selected="true">
               📦 Active Delivery
@@ -242,6 +320,8 @@ export function getPorterTemplate(): string {
 
           <div id="pt-panel-log" class="pt-tab-panel pt-log-panel" style="display: none;">
             <div id="pt-log" class="pt-log"></div>
+          </div>
+        </div>
           </div>
         </div>
       </aside>
