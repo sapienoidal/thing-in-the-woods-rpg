@@ -34,7 +34,11 @@ export function createPorterSemantics(): SemanticTileRegistry {
     { code: '#jk', name: 'junk_pile', walkable: false, apCost: 0, layer: 'object', occlusion: null, elementalImpact: null },
     { code: '#fn', name: 'chain_link_fence', walkable: false, apCost: 0, layer: 'object', occlusion: null, elementalImpact: null },
     { code: '#sm', name: 'factory_smokestack', walkable: false, apCost: 0, layer: 'object', occlusion: null, elementalImpact: null },
-    { code: '~sw', name: 'sewer_water', walkable: false, apCost: 0, layer: 'ground', occlusion: null, elementalImpact: null }
+    { code: '~sw', name: 'sewer_water', walkable: false, apCost: 0, layer: 'ground', occlusion: null, elementalImpact: null },
+
+    // Chapter 4 Botanical Estate Props
+    { code: '#hg', name: 'boxwood_hedge', walkable: false, apCost: 0, layer: 'object', occlusion: null, elementalImpact: null },
+    { code: '#ft', name: 'marble_fountain', walkable: false, apCost: 0, layer: 'object', occlusion: null, elementalImpact: null }
   ]);
 
   return registry;

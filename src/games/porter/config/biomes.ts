@@ -478,6 +478,151 @@ export function createPorterBiomes(): BiomeRegistry {
     }
   });
 
+  // Chapter 4: Hawthorne Botanical Estate & Park Gala
+  registry.register({
+    id: 'botanical-estate',
+    name: 'Hawthorne Botanical Estate',
+    tileVisuals: {
+      '...': { frame: 'pt_estate_lawn', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '---': { frame: 'pt_estate_path', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '-cr': { frame: 'pt_pm_sidewalk_cracked', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '=rd': { frame: 'pt_estate_carriage', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '=in': { frame: 'pt_estate_carriage', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '=cw': { frame: 'pt_crosswalk_ns', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '=ce': { frame: 'pt_crosswalk_ew', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '=bz': { frame: 'pt_estate_hedge', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '^1':  { frame: 'pt_tree', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '^t1': { frame: 'pt_tree', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*b1': { frame: 'pt_bench', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*fl': { frame: 'pt_flowers', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '#hg': { frame: 'pt_estate_hedge', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '#ft': { frame: 'pt_estate_fountain', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '#cn': { frame: 'pt_cone', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*c1': {
+        frame: SHARED_CHEST_2D_CLOSED,
+        origin: { x: 0.5, y: 0.5 },
+        targetWidth: 48,
+        states: {
+          closed: SHARED_CHEST_2D_CLOSED,
+          open: SHARED_CHEST_2D_OPEN
+        }
+      },
+      '*p1': { frame: SHARED_PORTAL_2D, origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*pu': { frame: SHARED_STAIRS_UP_2D, origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*pd': { frame: SHARED_STAIRS_DOWN_2D, origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      'XXX': { frame: 'pt_tree', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 }
+    },
+    buildingVisuals: {
+      // Palm Court Conservatory (emerald glass conservatory)
+      o1: {
+        family: 'o1',
+        renderMode: 'modular',
+        floorFrame: 'pt_estate_marble',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_slate_wall',
+        roofFrame: 'pt_roof_conservatory',
+        facadeFrame: 'pt_roof_conservatory_edge',
+        doorFrame: 'pt_glass_door'
+      },
+      // Orchid Banquet Hall (rose-tinted botanical glasshouse)
+      f1: {
+        family: 'f1',
+        renderMode: 'modular',
+        floorFrame: 'pt_florist_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_slate_wall',
+        roofFrame: 'pt_roof_florist',
+        facadeFrame: 'pt_roof_florist_edge',
+        doorFrame: 'pt_glass_door'
+      },
+      // Rose Garden Wedding Pavilion (champagne-ivory canopy)
+      b1: {
+        family: 'b1',
+        renderMode: 'modular',
+        floorFrame: 'pt_bakery_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_brick_wall',
+        roofFrame: 'pt_roof_wedding',
+        facadeFrame: 'pt_roof_wedding_edge',
+        doorFrame: 'pt_glass_door'
+      },
+      // Moonlight Jazz Gazebo (twilight-violet pavilion)
+      s1: {
+        family: 's1',
+        renderMode: 'modular',
+        floorFrame: 'pt_depot_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_slate_wall',
+        roofFrame: 'pt_roof_depot',
+        facadeFrame: 'pt_roof_depot_edge',
+        doorFrame: 'pt_glass_door'
+      },
+      // Estate Shuttle Gatehouse (warm limestone lodge)
+      d1: {
+        family: 'd1',
+        renderMode: 'modular',
+        floorFrame: 'pt_lobby_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_brick_wall',
+        roofFrame: 'pt_roof_terracotta',
+        facadeFrame: 'pt_roof_terracotta_edge',
+        doorFrame: 'pt_glass_door'
+      },
+      // Cousin Toby's Catering Food Truck & Prep Courtyard (festive crimson-striped awning)
+      r1: {
+        family: 'r1',
+        renderMode: 'modular',
+        floorFrame: 'pt_diner_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_brick_wall',
+        roofFrame: 'pt_roof_diner',
+        facadeFrame: 'pt_roof_diner_edge',
+        doorFrame: 'pt_glass_door'
+      }
+    },
+    proceduralFill: {
+      passableGround: [{ frame: 'pt_estate_lawn', weight: 1.0 }],
+      barriers: [{ frame: 'pt_tree', weight: 0.75 }]
+    },
+    backdropOptions: {
+      nearBarrierDensity: 0.45,
+      farBarrierDensity: 0.75
+    }
+  });
+
+  // Chapter 4 Underground Catering Prep Kitchen & Service Tunnels
+  registry.register({
+    id: 'estate-prep-kitchen',
+    name: 'Estate Underground Prep Kitchen',
+    impassableBackdrop: true,
+    tileVisuals: {
+      '...': { frame: 'pt_kitchen_floor', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '#w2': { frame: 'pt_kitchen_counter', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*c1': {
+        frame: SHARED_CHEST_2D_CLOSED,
+        origin: { x: 0.5, y: 0.5 },
+        targetWidth: 48,
+        states: {
+          closed: SHARED_CHEST_2D_CLOSED,
+          open: SHARED_CHEST_2D_OPEN
+        }
+      },
+      '*p1': { frame: SHARED_PORTAL_2D, origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*pu': { frame: SHARED_STAIRS_UP_2D, origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '*pd': { frame: SHARED_STAIRS_DOWN_2D, origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      'XXX': { frame: 'pt_kitchen_counter', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 }
+    },
+    buildingVisuals: {},
+    proceduralFill: {
+      passableGround: [{ frame: 'pt_kitchen_counter', weight: 1.0 }],
+      barriers: [{ frame: 'pt_kitchen_counter', weight: 1.0 }]
+    },
+    backdropOptions: {
+      nearBarrierDensity: 0.85,
+      farBarrierDensity: 1.0
+    }
+  });
+
   registry.setFallbackBiome('maple-avenue');
   return registry;
 }

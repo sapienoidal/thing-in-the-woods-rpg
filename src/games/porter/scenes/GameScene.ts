@@ -3,12 +3,15 @@ import { ChestController, GridMap, OrthographicProjection } from '../../../share
 import { createPorterSemantics } from '../config/semantics';
 import { createPorterBiomes } from '../config/biomes';
 import {
+  BOTANICAL_ESTATE_SCENARIO,
   BUS_DEPOT_POSTER_POS,
   CHAPTER1_BUS_TICKET_COST,
   CHAPTER1_INITIAL_BANK,
   CHAPTER1_INITIAL_HEALTH,
   CHAPTER2_MIN_PET_FEEDINGS,
   CHAPTER2_RAIL_PASS_COST,
+  CHAPTER3_ESTATE_PASS_COST,
+  CHAPTER4_REPUTATION_GOAL,
   createPorterRealmManager,
   DeliveryRatingTier,
   getPorterJob,
@@ -62,6 +65,8 @@ export interface PorterCareerState {
   hasReadDispatchPoster?: boolean;
   chapter1Complete?: boolean;
   chapter2Complete?: boolean;
+  chapter3Complete?: boolean;
+  cateringReputation?: number;
   petFoodPacks?: number;
   petHunger?: number;
   petsFedCount?: number;
@@ -124,6 +129,10 @@ export interface PorterTelemetry {
   railPassGoal: number;
   minPetFeedings: number;
   chapter2Complete: boolean;
+  estatePassGoal: number;
+  chapter3Complete: boolean;
+  cateringReputation: number;
+  cateringRepGoal: number;
   petFoodPacks: number;
   petHunger: number;
   petsFedCount: number;
@@ -185,6 +194,8 @@ export interface PorterDeliverySummary {
   notesToSelf: string[];
   payment: PorterPaymentBreakdown;
   bankBalanceAfter: number;
+  cateringRepGain?: number;
+  cateringRepAfter?: number;
 }
 
 export interface PorterJobOffer {
@@ -368,11 +379,13 @@ export class PorterGameScene extends Phaser.Scene {
     return (
       realmId === 'maple-avenue-realm' ||
       realmId === 'port-mercer-realm' ||
-      realmId === 'metro-midtown-realm'
+      realmId === 'metro-midtown-realm' ||
+      realmId === 'botanical-estate-realm'
     );
   }
 
   private getScenarioForChapter(chapter: PorterChapterId): PorterScenarioConfig {
+    if (chapter === 'chapter4') return BOTANICAL_ESTATE_SCENARIO;
     if (chapter === 'chapter3') return METRO_MIDTOWN_SCENARIO;
     if (chapter === 'chapter2') return PORT_MERCER_SCENARIO;
     return MAPLE_AVENUE_SCENARIO;
@@ -411,6 +424,7 @@ export class PorterGameScene extends Phaser.Scene {
     if (counterId === 'elm_bakery_pastry') return PORTER_LOCATIONS.elm_bakery.buildingRect;
     if (counterId === 'pm_pet_liquor') return PORTER_LOCATIONS.pm_pet_liquor.buildingRect;
     if (counterId === 'mt_espresso_deli') return PORTER_LOCATIONS.mt_espresso_deli.buildingRect;
+    if (counterId === 'es_toby_truck') return PORTER_LOCATIONS.es_toby_truck.buildingRect;
     return undefined;
   }
 
@@ -453,6 +467,13 @@ export class PorterGameScene extends Phaser.Scene {
       );
       return;
     }
+    if (chapter === 'chapter4' && !this.career.chapter3Complete) {
+      this.hud?.onLog?.(
+        `🌿 Buy the $${CHAPTER3_ESTATE_PASS_COST} Estate Gala Shuttle Pass from Elena at Grand Central Rail Terminal (Ch. 3) first!`,
+        'warning'
+      );
+      return;
+    }
 
     this.activeChapter = chapter;
     this.scenario = this.getScenarioForChapter(chapter);
@@ -487,6 +508,21 @@ export class PorterGameScene extends Phaser.Scene {
           this.career.unlockedJobs.push(mtJobId);
         }
       }
+    } else if (chapter === 'chapter4') {
+      for (const esJobId of [
+        'es-jazz-sliders',
+        'es-wedding-cake',
+        'es-palm-canapes',
+        'es-orchid-champagne',
+        'es-gala-finale'
+      ]) {
+        if (!this.career.unlockedJobs.includes(esJobId)) {
+          this.career.unlockedJobs.push(esJobId);
+        }
+      }
+      if (typeof this.career.cateringReputation !== 'number') {
+        this.career.cateringReputation = 0;
+      }
     }
     this.saveCareerState();
 
@@ -496,7 +532,9 @@ export class PorterGameScene extends Phaser.Scene {
     this.trackedLeadLocationId = null;
     this.trackedLeadJobId = null;
     this.suppressAutoTalkId =
-      chapter === 'chapter3'
+      chapter === 'chapter4'
+        ? 'es_toby_truck'
+        : chapter === 'chapter3'
         ? 'mt_rail_terminal'
         : chapter === 'chapter2'
         ? 'pm_bus_terminal'
@@ -515,7 +553,9 @@ export class PorterGameScene extends Phaser.Scene {
     this.parcelBadge.setVisible(false);
 
     const spawnPos =
-      chapter === 'chapter3'
+      chapter === 'chapter4'
+        ? PORTER_LOCATIONS.es_toby_truck.spawnPos
+        : chapter === 'chapter3'
         ? PORTER_LOCATIONS.mt_rail_terminal.spawnPos
         : chapter === 'chapter2'
         ? PORTER_LOCATIONS.pm_bus_terminal.spawnPos
@@ -526,7 +566,14 @@ export class PorterGameScene extends Phaser.Scene {
     this.loadPorterRealm(this.scenario.realmId, spawnPos);
     this.hud?.onDialogue?.(null);
 
-    if (chapter === 'chapter3') {
+    if (chapter === 'chapter4') {
+      const rep = Math.round(this.career.cateringReputation ?? 0);
+      this.spawnFloatingAlert(this.playerX, this.playerY - 24, '🌿 Arrived at Hawthorne Estate!', '#34d399');
+      this.hud?.onLog?.(
+        `🌿 Chapter 4 — Hawthorne Botanical Estate Gala! Talk to Cousin Toby right here at his Catering Truck to haul fragile gala courses & boost Toby's Catering Reputation to ${CHAPTER4_REPUTATION_GOAL} ★ (currently ${rep}/${CHAPTER4_REPUTATION_GOAL})! Use the Underground Prep Kitchen stairs outside to dodge unsignalized golf carts!`,
+        'success'
+      );
+    } else if (chapter === 'chapter3') {
       this.spawnFloatingAlert(this.playerX, this.playerY - 24, '🚇 Arrived in Metro Midtown!', '#60a5fa');
       this.hud?.onLog?.(
         `🚇 Chapter 3 — Metro Midtown Downtown! Talk to Elena right here in Grand Central Terminal to pick up Cousin Toby's lease renewal for Vanguard Tower (Suite 501). Watch the 4-lane expressways & sports-car flyers—or duck into the corner Subway stairs!`,
@@ -557,13 +604,17 @@ export class PorterGameScene extends Phaser.Scene {
 
     const street = this.isStreetRealm(realmId);
     const isSubway = realmId === 'midtown-subway-realm';
+    const isPrepKitchen = realmId === 'estate-prep-kitchen-realm';
     this.traffic.setScenario(this.scenario);
     this.traffic.setActive(street);
     this.pedestrians.setScenario(this.scenario);
     if (isSubway) {
       this.pedestrians.setSubwayMode(true);
+    } else if (isPrepKitchen) {
+      this.pedestrians.setKitchenMode(true);
     } else {
       this.pedestrians.setSubwayMode(false);
+      this.pedestrians.setKitchenMode(false);
       this.pedestrians.setActive(street);
     }
     this.smogClouds.setScenario(this.scenario);
@@ -762,7 +813,9 @@ export class PorterGameScene extends Phaser.Scene {
     });
 
     // Resume last saved chapter if unlocked, otherwise start at Cedar Street Bus Depot
-    if (this.career.chapter2Complete && this.career.lastChapter === 'chapter3') {
+    if (this.career.chapter3Complete && this.career.lastChapter === 'chapter4') {
+      this.travelToChapter('chapter4');
+    } else if (this.career.chapter2Complete && this.career.lastChapter === 'chapter3') {
       this.travelToChapter('chapter3');
     } else if (this.career.chapter1Complete && this.career.lastChapter === 'chapter2') {
       this.travelToChapter('chapter2');
@@ -1183,6 +1236,40 @@ export class PorterGameScene extends Phaser.Scene {
         makePmLabel(3, 18, '⬆️ SW · GRAND CENTRAL', '#93c5fd', -20, 1700),
         makePmLabel(18, 18, '⬆️ SE · MIDTOWN DELI', '#fda4af', -20, 1700)
       );
+    } else if (this.currentRealmId === 'botanical-estate-realm') {
+      const tobyTag = makePmLabel(26, 31, "TOBY'S CATERING & SNACKS", '#fca5a5', -21).setVisible(false);
+      const gwenTag = makePmLabel(7, 31, 'SHUTTLE GATEHOUSE', '#5eead4', -21).setVisible(false);
+      const camilleTag = makePmLabel(6, 19, 'CAMILLE · WEDDING', '#f9a8d4', -21).setVisible(false);
+      const milesTag = makePmLabel(27, 19, 'MILES · JAZZ BAND', '#a5b4fc', -21).setVisible(false);
+      const beatriceTag = makePmLabel(8, 5, 'LADY BEATRICE · PALM COURT', '#6ee7b7', -21).setVisible(false);
+      const henriTag = makePmLabel(25, 5, 'CHEF HENRI · ORCHID HALL', '#f9a8d4', -21).setVisible(false);
+
+      this.pmLabels.push(
+        { text: tobyTag, rect: PORTER_LOCATIONS.es_toby_truck.buildingRect },
+        { text: gwenTag, rect: PORTER_LOCATIONS.es_shuttle_gate.buildingRect },
+        { text: camilleTag, rect: PORTER_LOCATIONS.es_wedding_pavilion.buildingRect },
+        { text: milesTag, rect: PORTER_LOCATIONS.es_jazz_gazebo.buildingRect },
+        { text: beatriceTag, rect: PORTER_LOCATIONS.es_conservatory_west.buildingRect },
+        { text: henriTag, rect: PORTER_LOCATIONS.es_conservatory_east.buildingRect },
+        { text: makePmLabel(8, 3, 'PALM COURT CONSERVATORY', '#6ee7b7', -18, 1700) },
+        { text: makePmLabel(25, 3, 'ORCHID BANQUET HALL', '#f9a8d4', -18, 1700) },
+        { text: makePmLabel(7, 17, 'ROSE WEDDING PAVILION', '#fde68a', -18, 1700) },
+        { text: makePmLabel(26, 17, 'MOONLIGHT JAZZ GAZEBO', '#c4b5fd', -18, 1700) },
+        { text: makePmLabel(7, 29, 'ESTATE SHUTTLE GATE', '#5eead4', -18, 1700) },
+        { text: makePmLabel(26, 29, "🚚 TOBY'S CATERING TRUCK", '#fca5a5', -18, 1700) },
+        { text: makePmLabel(13, 9, '🧑‍🍳 PREP KITCHEN ↓', '#fde047', -20, 1700) },
+        { text: makePmLabel(20, 9, '🧑‍🍳 PREP KITCHEN ↓', '#fde047', -20, 1700) },
+        { text: makePmLabel(13, 29, '🧑‍🍳 PREP KITCHEN ↓', '#fde047', -20, 1700) },
+        { text: makePmLabel(20, 29, '🧑‍🍳 PREP KITCHEN ↓', '#fde047', -20, 1700) }
+      );
+    } else if (this.currentRealmId === 'estate-prep-kitchen-realm') {
+      this.walkupLabels.push(
+        makePmLabel(10, 6, '🧑‍🍳 ESTATE PREP KITCHEN (CART-FREE SHORTCUT)', '#fde047', -10, 1700),
+        makePmLabel(2, 2, '⬆️ NW · PALM COURT', '#6ee7b7', -20, 1700),
+        makePmLabel(19, 2, '⬆️ NE · ORCHID HALL', '#f9a8d4', -20, 1700),
+        makePmLabel(2, 15, '⬆️ SW · GATEHOUSE / WEDDING', '#fde68a', -20, 1700),
+        makePmLabel(19, 15, "⬆️ SE · TOBY'S TRUCK", '#fca5a5', -20, 1700)
+      );
     }
 
     this.syncOpenedChests();
@@ -1428,6 +1515,8 @@ export class PorterGameScene extends Phaser.Scene {
       hasReadDispatchPoster: false,
       chapter1Complete: false,
       chapter2Complete: false,
+      chapter3Complete: false,
+      cateringReputation: 0,
       petFoodPacks: 0,
       petHunger: 35,
       petsFedCount: 0,
@@ -1485,12 +1574,19 @@ export class PorterGameScene extends Phaser.Scene {
     }
   }
 
+  public isOneTimeJobCompleted(job: PorterJobConfig): boolean {
+    return Boolean(job.oneTime && (this.career.recordsByJob[job.id]?.runsCompleted ?? 0) > 0);
+  }
+
   /**
    * Returns all unlocked jobs dispatched personally by the NPC at `locationId`.
    */
   public getJobsOfferedByNpc(locationId: PorterLocationId): PorterJobConfig[] {
     const jobs = PORTER_JOBS.filter(
-      j => j.originLocationId === locationId && this.career.unlockedJobs.includes(j.id)
+      j =>
+        j.originLocationId === locationId &&
+        this.career.unlockedJobs.includes(j.id) &&
+        !this.isOneTimeJobCompleted(j)
     );
     // If the player walked here following a tracked tip, sort that job first
     if (this.trackedLeadJobId) {
@@ -1562,7 +1658,9 @@ export class PorterGameScene extends Phaser.Scene {
     } else if (!this.isStreetRealm()) {
       const returnSpawn = this.currentRealmId.startsWith('toby-floor')
         ? PORTER_LOCATIONS.pm_toby_walkup.spawnPos
-        : this.activeChapter === 'chapter3'
+        : this.activeChapter === 'chapter4'
+          ? PORTER_LOCATIONS.es_toby_truck.spawnPos
+          : this.activeChapter === 'chapter3'
           ? PORTER_LOCATIONS.mt_rail_terminal.spawnPos
           : this.activeChapter === 'chapter2'
             ? PORTER_LOCATIONS.pm_bus_terminal.spawnPos
@@ -1599,6 +1697,11 @@ export class PorterGameScene extends Phaser.Scene {
     } = {}
   ) {
     const job = getPorterJob(jobId);
+    if (this.isOneTimeJobCompleted(job)) {
+      this.hud?.onLog?.(`✓ "${job.title}" is a one-time story delivery and has already been completed!`, 'system');
+      this.enterFreeRoam();
+      return;
+    }
     const jobChapter: PorterChapterId = job.chapter ?? 'chapter1';
     const targetScenario = this.getScenarioForChapter(jobChapter);
     let keepPos = opts.keepPosition;
@@ -1664,8 +1767,10 @@ export class PorterGameScene extends Phaser.Scene {
       deferDialogue?: boolean;
     } = {}
   ) {
-    if (incrementLoop && this.phase === 'free_roam') {
-      if (this.activeChapter === 'chapter3') {
+    if (incrementLoop && (this.phase === 'free_roam' || this.isOneTimeJobCompleted(this.activeJob))) {
+      if (this.activeChapter === 'chapter4') {
+        this.travelToChapter('chapter4');
+      } else if (this.activeChapter === 'chapter3') {
         this.travelToChapter('chapter3');
       } else if (this.activeChapter === 'chapter2') {
         this.travelToChapter('chapter2');
@@ -2145,7 +2250,8 @@ export class PorterGameScene extends Phaser.Scene {
 
   /**
    * Elena's Grand Central Rail Terminal dialog in Chapter 3 (Metro Midtown):
-   * offers Toby's Lease Renewal mission + free express rail/bus travel back to Chapters 1 & 2.
+   * offers Toby's Lease Renewal mission, sells the $200 Estate Gala Shuttle Pass (Ch. 4),
+   * and provides free express rail/bus travel across all unlocked chapters.
    */
   public openMidtownTerminalDialog() {
     const loc = PORTER_LOCATIONS.mt_rail_terminal;
@@ -2173,11 +2279,125 @@ export class PorterGameScene extends Phaser.Scene {
       }
     }));
 
+    const bank = this.career.bankBalance;
+    const canAffordEstate = bank + 0.0001 >= CHAPTER3_ESTATE_PASS_COST;
+    const remainingCash = Math.max(0, CHAPTER3_ESTATE_PASS_COST - bank);
+
+    const actions: Array<{ label: string; primary?: boolean; callback: () => void }> = [];
+    let text: string;
+
+    if (this.career.chapter3Complete) {
+      text =
+        `"Welcome back to Grand Central! Your unlimited Estate Gala Shuttle Pass is active—hop straight out to Hawthorne Botanical Estate (Ch. 4) to help Cousin Toby's catering food truck, or ride back to Port Mercer & Maple Ave anytime!"`;
+      actions.push({
+        label: '🌿 Hawthorne Botanical Estate (Ch. 4)',
+        primary: true,
+        callback: () => this.travelToChapter('chapter4')
+      });
+    } else if (canAffordEstate) {
+      text =
+        `"Urgent message from Cousin Toby! He saved his lease—and immediately triple-booked his mobile catering food truck at the Hawthorne Botanical Estate Gala! You've got $${bank.toFixed(2)} ready—grab the $${CHAPTER3_ESTATE_PASS_COST} Estate Gala Shuttle Pass for unlimited express rides out to the estate!"`;
+      actions.push({
+        label: `🌿 Buy Estate Shuttle Pass ($${CHAPTER3_ESTATE_PASS_COST}) → Ch. 4`,
+        primary: true,
+        callback: () => this.purchaseEstateShuttlePass()
+      });
+    } else {
+      text =
+        `"Welcome to Metro Midtown! Midtown's 4-lane expressways pay big—once you've saved $${CHAPTER3_ESTATE_PASS_COST} (just $${remainingCash.toFixed(2)} to go!), I can issue your Estate Gala Shuttle Pass to go rescue Cousin Toby's triple-booked catering food truck at Hawthorne Botanical Estate (Ch. 4). Remember the 4 corner Subway Concourse stairwells bypass surface gridlock!"`;
+    }
+
+    actions.push(
+      {
+        label: '🚌 Maple Ave (Ch. 1)',
+        callback: () => this.travelToChapter('chapter1')
+      },
+      {
+        label: '🚌 Port Mercer (Ch. 2)',
+        callback: () => this.travelToChapter('chapter2')
+      },
+      {
+        label: '🚶 Explore Midtown',
+        primary: !this.career.chapter3Complete && !canAffordEstate && jobOffers.length === 0,
+        callback: () => {
+          this.isDialogueOpen = false;
+          this.suppressAutoTalkId = 'mt_rail_terminal';
+          this.hud?.onDialogue?.(null);
+          this.pushTelemetry(true);
+        }
+      }
+    );
+
     this.hud?.onDialogue?.({
       speaker: loc.npcName,
       role: `${loc.npcRole} · ${loc.buildingName}`,
-      text: `"Welcome to Metro Midtown! Your unlimited Rail Pass covers free express trips back to Port Mercer or Maple Ave anytime. Midtown's 4-lane expressways move fast—remember the 4 corner Subway Concourse stairwells let you bypass surface gridlock completely!"`,
+      text,
       jobOffers: jobOffers.length > 0 ? jobOffers : undefined,
+      actions
+    });
+    this.pushTelemetry(true);
+  }
+
+  private purchaseEstateShuttlePass() {
+    if (this.career.bankBalance + 0.0001 < CHAPTER3_ESTATE_PASS_COST) return;
+
+    this.career.bankBalance = Math.round((this.career.bankBalance - CHAPTER3_ESTATE_PASS_COST) * 100) / 100;
+    this.career.chapter3Complete = true;
+    this.saveCareerState();
+
+    const term = PORTER_LOCATIONS.mt_rail_terminal;
+    const pos = this.map.gridToScreen(term.npcPos.x, term.npcPos.y);
+    this.spawnFloatingAlert(pos.x, pos.y - 24, '🌿 ESTATE PASS UNLOCKED!', '#34d399');
+    this.hud?.onLog?.(
+      `🌿 Purchased the $${CHAPTER3_ESTATE_PASS_COST} Estate Gala Shuttle Pass! Unlimited express travel unlocked to Chapter 4 — Hawthorne Botanical Estate!`,
+      'success'
+    );
+
+    this.hud?.onDialogue?.({
+      speaker: '🌿 Chapter 3 Complete — Estate Shuttle Pass!',
+      role: `${term.npcName} · Grand Central Rail Terminal`,
+      text:
+        `"All stamped! Your unlimited Estate Gala Shuttle Pass gets you free rides between Maple Ave, Port Mercer, Metro Midtown, and Hawthorne Botanical Estate anytime. Ready to go rescue Cousin Toby's triple-booked catering food truck?"`,
+      actions: [
+        {
+          label: '🚶 Stay in Metro Midtown',
+          callback: () => {
+            this.isDialogueOpen = false;
+            this.suppressAutoTalkId = 'mt_rail_terminal';
+            this.hud?.onDialogue?.(null);
+            this.pushTelemetry(true);
+          }
+        },
+        {
+          label: '🌿 Board Estate Shuttle → Hawthorne Estate (Ch. 4)',
+          primary: true,
+          callback: () => this.travelToChapter('chapter4')
+        }
+      ]
+    });
+    this.pushTelemetry(true);
+  }
+
+  /**
+   * Gwen's Estate Shuttle Gatehouse dialog in Chapter 4 (Hawthorne Botanical Estate):
+   * explains Toby's Reputation objective + free shuttle travel back to Chapters 1–3.
+   */
+  public openEstateGateDialog() {
+    const loc = PORTER_LOCATIONS.es_shuttle_gate;
+    this.isDialogueOpen = true;
+    this.activeConversationSingleAccept = null;
+    this.clearNavigationPath();
+
+    const rep = Math.round(this.career.cateringReputation ?? 0);
+    const goalReached = rep >= CHAPTER4_REPUTATION_GOAL;
+    const text = goalReached
+      ? `"Bravo!! Cousin Toby's Mobile Catering Truck just hit ${CHAPTER4_REPUTATION_GOAL}/${CHAPTER4_REPUTATION_GOAL} ★ 5-Star Gala Reputation—the Hawthorne Society can't stop raving! Your unlimited pass covers free express rides back to any district whenever you like."`
+      : `"Welcome to Hawthorne Botanical Estate! Your Cousin Toby is set up right across the south plaza at his Catering Food Truck (SE courtyard)—he's at ${rep}/${CHAPTER4_REPUTATION_GOAL} ★ Truck Reputation. Watch out for unsignalized golf carts on the carriage drives, and use the Underground Prep Kitchen stairs to keep tiered cakes spotless!"`;
+
+    this.hud?.onDialogue?.({
+      speaker: loc.npcName,
+      role: `${loc.npcRole} · ${loc.buildingName}`,
+      text,
       actions: [
         {
           label: '🚌 Maple Ave (Ch. 1)',
@@ -2188,11 +2408,15 @@ export class PorterGameScene extends Phaser.Scene {
           callback: () => this.travelToChapter('chapter2')
         },
         {
-          label: '🚶 Explore Midtown',
-          primary: jobOffers.length === 0,
+          label: '🚇 Metro Midtown (Ch. 3)',
+          callback: () => this.travelToChapter('chapter3')
+        },
+        {
+          label: '🌿 Back to Estate Gala',
+          primary: true,
           callback: () => {
             this.isDialogueOpen = false;
-            this.suppressAutoTalkId = 'mt_rail_terminal';
+            this.suppressAutoTalkId = 'es_shuttle_gate';
             this.hud?.onDialogue?.(null);
             this.pushTelemetry(true);
           }
@@ -2369,10 +2593,13 @@ export class PorterGameScene extends Phaser.Scene {
       };
     });
 
-    // At Cedar Corner Diner, Sal's Pet Food & Liquor, & Midtown Deli (when not carrying a parcel), offer local jobs too!
+    // At Cedar Corner Diner, Sal's Pet Food & Liquor, Midtown Deli, & Toby's Catering Truck, offer local jobs too!
     let jobOffers: PorterJobOffer[] = [];
     if (
-      (counterId === 'cedar_diner' || counterId === 'pm_pet_liquor' || counterId === 'mt_espresso_deli') &&
+      (counterId === 'cedar_diner' ||
+        counterId === 'pm_pet_liquor' ||
+        counterId === 'mt_espresso_deli' ||
+        counterId === 'es_toby_truck') &&
       this.phase !== 'in_transit'
     ) {
       if (this.trackedLeadLocationId === counterId) {
@@ -2435,7 +2662,9 @@ export class PorterGameScene extends Phaser.Scene {
       jobOffers: jobOffers.length > 0 ? jobOffers : undefined,
       defaultDialogTab: defaultTab,
       secondaryTabLabel:
-        counterId === 'pm_pet_liquor'
+        counterId === 'es_toby_truck'
+          ? '🚚 Catering Orders'
+          : counterId === 'pm_pet_liquor'
           ? '📦 Port Mercer Runs'
           : counterId === 'mt_espresso_deli'
           ? '🏢 Tower Deliveries'
@@ -2579,6 +2808,20 @@ export class PorterGameScene extends Phaser.Scene {
 
       if (locationId === 'mt_rail_terminal') {
         this.openMidtownTerminalDialog();
+        return;
+      }
+
+      if (locationId === 'es_shuttle_gate') {
+        this.openEstateGateDialog();
+        return;
+      }
+
+      if (locationId === 'es_toby_truck') {
+        if (this.phase === 'in_transit' && this.activeJob.destinationLocationId === 'es_toby_truck') {
+          this.completeDelivery();
+          return;
+        }
+        this.openFoodCounterDialog('es_toby_truck');
         return;
       }
 
@@ -2792,7 +3035,9 @@ export class PorterGameScene extends Phaser.Scene {
       // Track East <-> West Avenue crossings
       if (this.phase === 'in_transit' && this.isStreetRealm()) {
         const aveName =
-          this.activeChapter === 'chapter3'
+          this.activeChapter === 'chapter4'
+            ? 'Promenade Drive'
+            : this.activeChapter === 'chapter3'
             ? 'Midtown Ave'
             : this.activeChapter === 'chapter2'
             ? 'Mercer Blvd'
@@ -2983,9 +3228,11 @@ export class PorterGameScene extends Phaser.Scene {
       }
     }
 
-    // 6b. Gritty hazards: Port Mercer mean dogs & corner thugs, plus Midtown Subway wandering thug
+    // 6b. Pedestrian hazards: Port Mercer mean dogs & thugs, Midtown Subway thug, & Prep Kitchen frantic Sous-Chef
     const canHitPedHazard =
-      ((isStreet && this.scenario.grittyMode) || this.currentRealmId === 'midtown-subway-realm') &&
+      ((isStreet && this.scenario.grittyMode) ||
+        this.currentRealmId === 'midtown-subway-realm' ||
+        this.currentRealmId === 'estate-prep-kitchen-realm') &&
       !this.isRetreating &&
       !this.isDialogueOpen &&
       time >= this.invulnUntilMs;
@@ -3005,6 +3252,37 @@ export class PorterGameScene extends Phaser.Scene {
           );
           if (this.health <= 0) {
             this.triggerHealthKnockout('traffic');
+            return;
+          }
+          this.pushTelemetry(true);
+        } else if (hitHazard.kind === 'sous_chef') {
+          const dmg = 12;
+          const condDmg = this.phase === 'in_transit' ? (this.activeJob.fragileCargo ? 26 : 18) : 0;
+          this.health = Math.max(0, this.health - dmg);
+          this.career.health = Math.round(this.health);
+          if (condDmg > 0) {
+            this.packageCondition = Math.max(0, this.packageCondition - condDmg);
+          }
+          this.saveCareerState();
+          this.cameras.main.shake(130, 0.005);
+          this.spawnFloatingAlert(
+            this.playerX,
+            this.playerY - 22,
+            condDmg > 0
+              ? `🧑‍🍳 HOT PANS! -${dmg} HP · -${condDmg}% Tray`
+              : `🧑‍🍳 Watch the pan rack! (-${dmg} HP)`,
+            '#fb923c'
+          );
+          this.hud?.onLog?.(
+            `🧑‍🍳 "BEHIND YOU!" The frantic Sous-Chef clipped you with a rolling pan rack! (-${dmg} HP${condDmg > 0 ? ` · -${condDmg}% tray condition` : ''})`,
+            'danger'
+          );
+          if (this.health <= 0) {
+            this.triggerHealthKnockout('traffic');
+            return;
+          }
+          if (this.phase === 'in_transit' && this.packageCondition <= 0) {
+            this.failDelivery();
             return;
           }
           this.pushTelemetry(true);
@@ -3043,6 +3321,30 @@ export class PorterGameScene extends Phaser.Scene {
           this.pushTelemetry(true);
         }
       }
+    }
+
+    // 6c. Chapter 4 Fragile Catering Cargo: squeezing right into strolling gala guests or prep chefs wobbles the tray!
+    if (
+      this.phase === 'in_transit' &&
+      this.activeJob.fragileCargo &&
+      !this.isRetreating &&
+      !this.isDialogueOpen &&
+      (this.currentRealmId === 'botanical-estate-realm' || this.currentRealmId === 'estate-prep-kitchen-realm') &&
+      this.pedestrians.checkFragileCrowdBump(this.playerX, this.playerY, time)
+    ) {
+      const wobbleDmg = 8;
+      this.packageCondition = Math.max(0, this.packageCondition - wobbleDmg);
+      this.cameras.main.shake(70, 0.0025);
+      this.spawnFloatingAlert(this.playerX, this.playerY - 20, `🍰 Tray Wobbled! (-${wobbleDmg}% Cond)`, '#fbbf24');
+      this.hud?.onLog?.(
+        `🍰 Watch out! Bumping a guest jostled your fragile ${this.activeJob.packageName} (-${wobbleDmg}% condition → ${this.packageCondition}%).`,
+        'warning'
+      );
+      if (this.packageCondition <= 0) {
+        this.failDelivery();
+        return;
+      }
+      this.pushTelemetry(true);
     }
 
     // Show Port Mercer indoor tags only when inside the corresponding building
@@ -3190,7 +3492,8 @@ export class PorterGameScene extends Phaser.Scene {
             nearCounter.id === 'elm_bakery_pastry' ||
             nearNpc.id === 'cedar_diner' ||
             nearNpc.id === 'pm_pet_liquor' ||
-            nearNpc.id === 'mt_espresso_deli')
+            nearNpc.id === 'mt_espresso_deli' ||
+            nearNpc.id === 'es_toby_truck')
         ) {
           this.openFoodCounterDialog(nearCounter.id);
         } else if (nearNpc && nearNpc.id !== this.suppressAutoTalkId) {
@@ -3200,6 +3503,8 @@ export class PorterGameScene extends Phaser.Scene {
             this.openPortMercerTerminalDialog();
           } else if (nearNpc.id === 'mt_rail_terminal') {
             this.openMidtownTerminalDialog();
+          } else if (nearNpc.id === 'es_shuttle_gate') {
+            this.openEstateGateDialog();
           } else {
             const hasJobs = this.getJobsOfferedByNpc(nearNpc.id).length > 0;
             if (hasJobs || this.trackedLeadLocationId === nearNpc.id) {
@@ -3245,27 +3550,29 @@ export class PorterGameScene extends Phaser.Scene {
     this.career.health = Math.round(this.health);
     this.saveCareerState();
 
-    const condDamage = this.phase === 'in_transit' ? 35 : 0;
+    const condDamage = this.phase === 'in_transit' ? (this.activeJob.fragileCargo ? 52 : 35) : 0;
     if (condDamage > 0) {
       this.packageCondition = Math.max(0, this.packageCondition - condDamage);
     }
     this.stamina = Math.max(0, this.stamina - 12);
 
     this.cameras.main.shake(140, 0.006);
+    const vehicleShout = this.scenario.estateMode ? 'BEEP!' : 'HONK!';
     this.spawnFloatingAlert(
       this.playerX,
       this.playerY - 18,
       condDamage > 0
-        ? `HONK! -${healthDamage} HP · -${condDamage}% Cond`
-        : `HONK! Near Miss (-${healthDamage} HP)`,
+        ? `${vehicleShout} -${healthDamage} HP · -${condDamage}% Cond`
+        : `${vehicleShout} Near Miss (-${healthDamage} HP)`,
       '#f43f5e'
     );
 
-    const dinerHint = this.health > 0 && this.health <= 75 ? ' Eat at Cedar Corner Diner (West Cedar St) to heal!' : '';
+    const dinerHint = this.health > 0 && this.health <= 75 ? ' Eat to heal before heading back out!' : '';
+    const vehicleLabel = this.scenario.estateMode ? '🛺 BEEP! Estate golf cart' : '🚗 HONK! Clipped by traffic';
     this.hud?.onLog?.(
       condDamage > 0
-        ? `🚗 HONK! Near miss—scrambled back to the curb! Health ${Math.round(this.health)}%, Package ${this.packageCondition}%.${dinerHint}`
-        : `🚗 HONK! Clipped by traffic—scrambled back to the curb! Health dropped to ${Math.round(this.health)}%.${dinerHint}`,
+        ? `${vehicleLabel} near miss—scrambled back! Health ${Math.round(this.health)}%, ${this.activeJob.fragileCargo ? 'Fragile Tray' : 'Package'} ${this.packageCondition}%.${dinerHint}`
+        : `${vehicleLabel}—scrambled back to the walkway! Health dropped to ${Math.round(this.health)}%.${dinerHint}`,
       'danger'
     );
 
@@ -3305,9 +3612,11 @@ export class PorterGameScene extends Phaser.Scene {
     this.clearNavigationPath();
     this.parcelBadge.setVisible(false);
 
-    // If knocked out inside Toby's 2F/3F walk-up or Midtown Subway, return to the street realm first
+    // If knocked out inside an interior/underground realm, return to the street realm first
     const fallbackVendorId: PorterFoodCounterId =
-      this.activeChapter === 'chapter3'
+      this.activeChapter === 'chapter4'
+        ? 'es_toby_truck'
+        : this.activeChapter === 'chapter3'
         ? 'mt_espresso_deli'
         : this.activeChapter === 'chapter2'
         ? 'pm_pet_liquor'
@@ -3598,6 +3907,37 @@ export class PorterGameScene extends Phaser.Scene {
     // Credit (or debit if fines exceeded earnings) universal bank balance
     this.career.bankBalance = Math.round((this.career.bankBalance + payment.total) * 100) / 100;
 
+    // Chapter 4: Award Cousin Toby's Mobile Catering Truck Reputation based on delivery grade!
+    let cateringRepGain: number | undefined;
+    let cateringRepAfter: number | undefined;
+    if (this.activeJob.chapter === 'chapter4') {
+      const repByTier: Record<DeliveryRatingTier, number> = {
+        excellent: 28,
+        good: 20,
+        fair: 12,
+        poor: 6,
+        abysmal: 2
+      };
+      const prevRep = Math.round(this.career.cateringReputation ?? 0);
+      cateringRepGain = repByTier[rating.tier];
+      cateringRepAfter = Math.min(CHAPTER4_REPUTATION_GOAL, prevRep + cateringRepGain);
+      this.career.cateringReputation = cateringRepAfter;
+
+      const destScreen = this.map.gridToScreen(destLoc.npcPos.x, destLoc.npcPos.y);
+      this.spawnFloatingAlert(destScreen.x, destScreen.y - 26, `🚚 +${cateringRepGain} Truck Rep!`, '#34d399');
+      if (prevRep < CHAPTER4_REPUTATION_GOAL && cateringRepAfter >= CHAPTER4_REPUTATION_GOAL) {
+        this.hud?.onLog?.(
+          `🏆 FIVE-STAR GALA CATERER!! Cousin Toby's Mobile Catering Truck hit ${CHAPTER4_REPUTATION_GOAL}/${CHAPTER4_REPUTATION_GOAL} ★ Reputation across Hawthorne Botanical Estate!`,
+          'success'
+        );
+      } else {
+        this.hud?.onLog?.(
+          `🚚 Toby's Catering Truck Reputation +${cateringRepGain} ★ (${cateringRepAfter}/${CHAPTER4_REPUTATION_GOAL} ★)!`,
+          'success'
+        );
+      }
+    }
+
     // Build outbound parcel (offered directly by THIS NPC) & tips pointing to OTHER NPCs in free roam
     const jobOffers: PorterJobOffer[] = [];
     if (this.activeJob.outboundJob) {
@@ -3706,24 +4046,38 @@ export class PorterGameScene extends Phaser.Scene {
         violationSeconds: this.violationSeconds,
         notesToSelf,
         payment,
-        bankBalanceAfter: this.career.bankBalance
+        bankBalanceAfter: this.career.bankBalance,
+        cateringRepGain,
+        cateringRepAfter
       },
       jobOffers,
-      actions: [
-        {
-          label: '🚶 Free Roam',
-          callback: () => this.enterFreeRoam()
-        },
-        {
-          label: '📋 Past Runs',
-          callback: () => this.hud?.onOpenJobBoard?.()
-        },
-        {
-          label: '🔁 Replay This Run (R)',
-          primary: jobOffers.length === 0,
-          callback: () => this.restartDay(true)
-        }
-      ]
+      actions: this.activeJob.oneTime
+        ? [
+            {
+              label: '🚶 Free Roam',
+              primary: jobOffers.length === 0,
+              callback: () => this.enterFreeRoam()
+            },
+            {
+              label: '📋 Past Runs',
+              callback: () => this.hud?.onOpenJobBoard?.()
+            }
+          ]
+        : [
+            {
+              label: '🚶 Free Roam',
+              callback: () => this.enterFreeRoam()
+            },
+            {
+              label: '📋 Past Runs',
+              callback: () => this.hud?.onOpenJobBoard?.()
+            },
+            {
+              label: '🔁 Replay This Run (R)',
+              primary: jobOffers.length === 0,
+              callback: () => this.restartDay(true)
+            }
+          ]
     });
 
     this.pushTelemetry(true);
@@ -3885,6 +4239,19 @@ export class PorterGameScene extends Phaser.Scene {
         this.beaconGraphics.lineStyle(2.8, 0x4ade80, 0.95);
         this.beaconGraphics.strokeCircle(tp.x, tp.y, 20 * pulse);
       }
+    } else if (this.currentRealmId === 'metro-midtown-realm') {
+      const canBuyEstate =
+        !this.career.chapter3Complete && this.career.bankBalance + 0.0001 >= CHAPTER3_ESTATE_PASS_COST;
+      if (canBuyEstate) {
+        const ep = this.map.gridToScreen(
+          PORTER_LOCATIONS.mt_rail_terminal.npcPos.x,
+          PORTER_LOCATIONS.mt_rail_terminal.npcPos.y
+        );
+        this.beaconGraphics.lineStyle(3, 0x34d399, 0.95);
+        this.beaconGraphics.strokeCircle(ep.x, ep.y, 21 * pulse);
+        this.beaconGraphics.fillStyle(0x34d399, 0.2);
+        this.beaconGraphics.fillCircle(ep.x, ep.y, 14 * pulse);
+      }
     }
 
     // Subtle healing beacons on unlocked food counters in the current realm whenever injured
@@ -3987,6 +4354,10 @@ export class PorterGameScene extends Phaser.Scene {
         let kind: MinimapCellKind = 'lawn';
         if (tok === '#cn' || tok === '=bz') {
           kind = 'barricade';
+        } else if (tok === '#hg') {
+          kind = 'tree';
+        } else if (tok === '#ft' || tok.startsWith('~')) {
+          kind = 'water';
         } else if (tok === '=cw' || tok === '=ce') {
           kind = 'crosswalk';
         } else if (tok === '=rd' || tok === '=in') {
@@ -3995,8 +4366,6 @@ export class PorterGameScene extends Phaser.Scene {
           kind = 'sidewalk';
         } else if (tok === '-cr') {
           kind = 'cracked';
-        } else if (tok.startsWith('~')) {
-          kind = 'water';
         } else if (tok.startsWith('+')) {
           kind = 'door';
         } else if (tok.startsWith('|') || tok.startsWith('#') || tok.startsWith('_')) {
@@ -4105,7 +4474,11 @@ export class PorterGameScene extends Phaser.Scene {
               .map(c => ({
                 x: c.npcPos.x,
                 y: c.npcPos.y,
-                isPrimaryDiner: c.id === 'cedar_diner' || c.id === 'pm_pet_liquor'
+                isPrimaryDiner:
+                  c.id === 'cedar_diner' ||
+                  c.id === 'pm_pet_liquor' ||
+                  c.id === 'mt_espresso_deli' ||
+                  c.id === 'es_toby_truck'
               }))
           : [],
       foodCartPos: this.foodCart.isActive() ? this.foodCart.getGridPosition() : null,
@@ -4119,6 +4492,10 @@ export class PorterGameScene extends Phaser.Scene {
             (this.career.petsFedCount ?? 0) >= CHAPTER2_MIN_PET_FEEDINGS &&
             this.career.bankBalance + 0.0001 >= CHAPTER2_RAIL_PASS_COST
           ? { ...PORTER_LOCATIONS.pm_bus_terminal.npcPos }
+          : this.currentRealmId === 'metro-midtown-realm' &&
+            !this.career.chapter3Complete &&
+            this.career.bankBalance + 0.0001 >= CHAPTER3_ESTATE_PASS_COST
+          ? { ...PORTER_LOCATIONS.mt_rail_terminal.npcPos }
           : null
     };
 
@@ -4134,6 +4511,10 @@ export class PorterGameScene extends Phaser.Scene {
       railPassGoal: CHAPTER2_RAIL_PASS_COST,
       minPetFeedings: CHAPTER2_MIN_PET_FEEDINGS,
       chapter2Complete: Boolean(this.career.chapter2Complete),
+      estatePassGoal: CHAPTER3_ESTATE_PASS_COST,
+      chapter3Complete: Boolean(this.career.chapter3Complete),
+      cateringReputation: Math.round(this.career.cateringReputation ?? 0),
+      cateringRepGoal: CHAPTER4_REPUTATION_GOAL,
       petFoodPacks: this.career.petFoodPacks ?? 0,
       petHunger: Math.round(this.career.petHunger ?? 35),
       petsFedCount: this.career.petsFedCount ?? 0,
@@ -4190,6 +4571,8 @@ export class PorterGameScene extends Phaser.Scene {
       hasReadDispatchPoster: false,
       chapter1Complete: false,
       chapter2Complete: false,
+      chapter3Complete: false,
+      cateringReputation: 0,
       petFoodPacks: 0,
       petHunger: 35,
       petsFedCount: 0,
@@ -4220,11 +4603,18 @@ export class PorterGameScene extends Phaser.Scene {
           hasReadDispatchPoster: Boolean(parsed.hasReadDispatchPoster),
           chapter1Complete: Boolean(parsed.chapter1Complete),
           chapter2Complete: Boolean(parsed.chapter2Complete),
+          chapter3Complete: Boolean(parsed.chapter3Complete),
+          cateringReputation:
+            typeof parsed.cateringReputation === 'number'
+              ? Phaser.Math.Clamp(Math.round(parsed.cateringReputation), 0, CHAPTER4_REPUTATION_GOAL)
+              : 0,
           petFoodPacks: typeof parsed.petFoodPacks === 'number' ? Math.max(0, Math.round(parsed.petFoodPacks)) : 0,
           petHunger: typeof parsed.petHunger === 'number' ? Phaser.Math.Clamp(parsed.petHunger, 0, 100) : 35,
           petsFedCount: typeof parsed.petsFedCount === 'number' ? Math.max(0, Math.round(parsed.petsFedCount)) : 0,
           lastChapter:
-            parsed.lastChapter === 'chapter3'
+            parsed.lastChapter === 'chapter4'
+              ? 'chapter4'
+              : parsed.lastChapter === 'chapter3'
               ? 'chapter3'
               : parsed.lastChapter === 'chapter2'
               ? 'chapter2'

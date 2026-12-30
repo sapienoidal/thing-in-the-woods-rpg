@@ -42,13 +42,14 @@ interface SubwayCommuter {
 }
 
 export interface StreetHazardHit {
-  kind: 'dog_bite' | 'thug';
+  kind: 'dog_bite' | 'thug' | 'sous_chef';
   label: string;
 }
 
 /**
  * Neighborhood pedestrians walking dogs (friendly on Maple Ave, mean guard dogs in Port Mercer),
- * corner thugs, plus underground Midtown Subway commuters & a wandering subway thug.
+ * corner thugs, underground Midtown Subway commuters & wandering thug, plus Botanical Estate gala
+ * guests & Underground Prep Kitchen chefs / frantic sous-chef rack.
  */
 export class PedestrianSystem {
   private scene: Phaser.Scene;
@@ -56,6 +57,8 @@ export class PedestrianSystem {
   private tileSize: number;
   private active: boolean = true;
   private subwayMode: boolean = false;
+  private kitchenMode: boolean = false;
+  private lastFragileBumpMs: number = 0;
   private walkers: DogWalker[] = [];
   private commuters: SubwayCommuter[] = [];
   private thugs: CornerThug[] = [];
@@ -75,6 +78,7 @@ export class PedestrianSystem {
     this.active = active;
     if (!active) {
       this.subwayMode = false;
+      this.kitchenMode = false;
       this.clearAll();
       return;
     }
@@ -86,6 +90,16 @@ export class PedestrianSystem {
   public setSubwayMode(enabled: boolean) {
     this.subwayMode = enabled;
     if (enabled) {
+      this.kitchenMode = false;
+      this.active = true;
+      this.reset();
+    }
+  }
+
+  public setKitchenMode(enabled: boolean) {
+    this.kitchenMode = enabled;
+    if (enabled) {
+      this.subwayMode = false;
       this.active = true;
       this.reset();
     }
@@ -94,7 +108,7 @@ export class PedestrianSystem {
   public setScenario(scenario: PorterScenarioConfig) {
     if (this.scenario.id === scenario.id) return;
     this.scenario = scenario;
-    if (this.active && !this.subwayMode) {
+    if (this.active && !this.subwayMode && !this.kitchenMode) {
       this.reset();
     } else if (!this.active) {
       this.clearAll();
@@ -194,6 +208,105 @@ export class PedestrianSystem {
         patrolSpeed: 54,
         sprite: thugSprite
       });
+      return;
+    }
+
+    // Chapter 4 Underground Catering Prep Kitchen: scurrying prep chefs + 1 frantic Sous-Chef rolling rack!
+    if (this.kitchenMode) {
+      const chefPresets: Array<{
+        axis: 'x' | 'y';
+        fixedCoord: number;
+        startPos: number;
+        minPos: number;
+        maxPos: number;
+        dir: 1 | -1;
+        speed: number;
+        tex: string;
+      }> = [
+        // North & South service hallways
+        { axis: 'x', fixedCoord: 2.5, startPos: 6.5, minPos: 4.2, maxPos: 17.5, dir: 1, speed: 52, tex: 'pt_prep_chef' },
+        { axis: 'x', fixedCoord: 14.5, startPos: 14.5, minPos: 4.2, maxPos: 17.5, dir: -1, speed: 50, tex: 'pt_prep_chef' },
+        // West & East stair connector corridors
+        { axis: 'y', fixedCoord: 3.5, startPos: 7.5, minPos: 4.2, maxPos: 13.5, dir: 1, speed: 46, tex: 'pt_prep_chef' },
+        { axis: 'y', fixedCoord: 17.5, startPos: 11.5, minPos: 4.2, maxPos: 13.5, dir: -1, speed: 48, tex: 'pt_prep_chef' }
+      ];
+
+      for (const p of chefPresets) {
+        const x = p.axis === 'x' ? p.startPos * s : p.fixedCoord * s;
+        const y = p.axis === 'y' ? p.startPos * s : p.fixedCoord * s;
+        const sprite = this.scene.add.image(x, y, p.tex).setOrigin(0.5, 0.5).setDepth(1400);
+        this.commuters.push({
+          x,
+          y,
+          axis: p.axis,
+          minPos: p.minPos * s,
+          maxPos: p.maxPos * s,
+          dir: p.dir,
+          speed: p.speed,
+          sprite
+        });
+      }
+
+      // Frantic Sous-Chef pushing a hot pan rack around the central cold-pantry island
+      const patrolGrid = [
+        { x: 8.5, y: 3.5 },
+        { x: 13.5, y: 3.5 },
+        { x: 13.5, y: 13.5 },
+        { x: 8.5, y: 13.5 }
+      ];
+      const patrolPoints = patrolGrid.map(pt => ({ x: pt.x * s, y: pt.y * s }));
+      const startPt = patrolPoints[0];
+      const sousSprite = this.scene.add.image(startPt.x, startPt.y, 'pt_sous_chef').setOrigin(0.5, 0.5).setDepth(1405);
+      this.thugs.push({
+        x: startPt.x,
+        y: startPt.y,
+        anchorX: startPt.x,
+        anchorY: startPt.y,
+        phase: 0,
+        label: 'Frantic Sous-Chef Rack',
+        lastHitMs: 0,
+        patrolPoints,
+        patrolIdx: 1,
+        patrolSpeed: 64,
+        sprite: sousSprite
+      });
+      return;
+    }
+
+    // Chapter 4 Surface: Strolling Botanical Gala Guests along promenade & fountain paths (wobble fragile trays if bumped!)
+    if (this.scenario.estateMode) {
+      const guestPresets: Array<{
+        axis: 'x' | 'y';
+        fixedCoord: number;
+        startPos: number;
+        minPos: number;
+        maxPos: number;
+        dir: 1 | -1;
+        speed: number;
+        tex: string;
+      }> = [
+        { axis: 'y', fixedCoord: 14.5, startPos: 17.5, minPos: 14.2, maxPos: 24.5, dir: 1, speed: 30, tex: 'pt_ped_1' },
+        { axis: 'y', fixedCoord: 19.5, startPos: 21.5, minPos: 14.2, maxPos: 24.5, dir: -1, speed: 32, tex: 'pt_npc_diane' },
+        { axis: 'x', fixedCoord: 10.5, startPos: 8.5, minPos: 5.0, maxPos: 12.5, dir: 1, speed: 28, tex: 'pt_npc_marcus' },
+        { axis: 'x', fixedCoord: 10.5, startPos: 25.0, minPos: 21.5, maxPos: 29.0, dir: -1, speed: 28, tex: 'pt_npc_priya' },
+        { axis: 'x', fixedCoord: 28.5, startPos: 10.0, minPos: 5.0, maxPos: 13.0, dir: 1, speed: 26, tex: 'pt_ped_2' },
+        { axis: 'x', fixedCoord: 28.5, startPos: 24.0, minPos: 21.5, maxPos: 29.0, dir: -1, speed: 26, tex: 'pt_npc_devon' }
+      ];
+      for (const g of guestPresets) {
+        const x = g.axis === 'x' ? g.startPos * s : g.fixedCoord * s;
+        const y = g.axis === 'y' ? g.startPos * s : g.fixedCoord * s;
+        const sprite = this.scene.add.image(x, y, g.tex).setOrigin(0.5, 0.5).setDepth(1400);
+        this.commuters.push({
+          x,
+          y,
+          axis: g.axis,
+          minPos: g.minPos * s,
+          maxPos: g.maxPos * s,
+          dir: g.dir,
+          speed: g.speed,
+          sprite
+        });
+      }
       return;
     }
 
@@ -389,16 +502,30 @@ export class PedestrianSystem {
   }
 
   /**
-   * Checks active hazards (Port Mercer mean dogs & corner thugs, plus Midtown Subway wandering thug).
+   * Checks whether squeezing right into a gala guest or prep chef jostles a fragile catering tray.
+   */
+  public checkFragileCrowdBump(playerX: number, playerY: number, nowMs: number): boolean {
+    if (!this.active || nowMs - this.lastFragileBumpMs < 2200) return false;
+    for (const c of this.commuters) {
+      if (Phaser.Math.Distance.Between(playerX, playerY, c.x, c.y) < 19) {
+        this.lastFragileBumpMs = nowMs;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Checks active hazards (Port Mercer mean dogs & corner thugs, Midtown Subway thug, & Prep Kitchen Sous-Chef rack).
    */
   public checkHazardCollision(playerX: number, playerY: number, nowMs: number): StreetHazardHit | null {
-    if (!this.active || (!this.scenario.grittyMode && !this.subwayMode)) return null;
+    if (!this.active || (!this.scenario.grittyMode && !this.subwayMode && !this.kitchenMode)) return null;
 
     for (const t of this.thugs) {
       if (nowMs - t.lastHitMs < 3000) continue;
       if (Phaser.Math.Distance.Between(playerX, playerY, t.x, t.y) < 26) {
         t.lastHitMs = nowMs;
-        return { kind: 'thug', label: t.label };
+        return { kind: this.kitchenMode ? 'sous_chef' : 'thug', label: t.label };
       }
     }
 

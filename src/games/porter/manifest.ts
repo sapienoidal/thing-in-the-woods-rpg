@@ -518,9 +518,11 @@ export const porterGame: GameDefinition = {
       for (const job of PORTER_JOBS) {
         const isCh2 = job.chapter === 'chapter2';
         const isCh3 = job.chapter === 'chapter3';
+        const isCh4 = job.chapter === 'chapter4';
         if (isCh2 && !career.chapter1Complete) continue;
         if (isCh3 && !career.chapter2Complete) continue;
-        const chPrefix = isCh3 ? '[Ch. 3] ' : isCh2 ? '[Ch. 2] ' : '';
+        if (isCh4 && !career.chapter3Complete) continue;
+        const chPrefix = isCh4 ? '[Ch. 4] ' : isCh3 ? '[Ch. 3] ' : isCh2 ? '[Ch. 2] ' : '';
         const isUnlocked = career.unlockedJobs.includes(job.id);
         const isCurrent = job.id === activeJob.id && latestTelemetry?.phase !== 'free_roam';
         const rec = career.recordsByJob[job.id] ?? null;
@@ -604,7 +606,11 @@ export const porterGame: GameDefinition = {
           const goBtn = document.createElement('button');
           goBtn.type = 'button';
           goBtn.className = `pt-btn${hasCompletedBefore && !isCurrent ? ' pt-btn-primary' : ''}`;
-          if (hasCompletedBefore) {
+          if (hasCompletedBefore && job.oneTime) {
+            goBtn.className = 'pt-btn';
+            goBtn.textContent = '✓ Story Complete';
+            goBtn.disabled = true;
+          } else if (hasCompletedBefore) {
             goBtn.textContent = isCurrent ? '🔁 Restart Run' : '🔁 Replay Past Run';
             goBtn.addEventListener('click', () => {
               closeJobBoard();
@@ -715,8 +721,14 @@ export const porterGame: GameDefinition = {
         }
         const isCh2 = t.activeChapter === 'chapter2';
         const isCh3 = t.activeChapter === 'chapter3';
+        const isCh4 = t.activeChapter === 'chapter4';
         if (zonesPillEl) {
-          if (isCh3) {
+          if (isCh4) {
+            zonesPillEl.textContent =
+              t.currentRealmId === 'estate-prep-kitchen-realm'
+                ? 'Ch. 4 · Prep Kitchen'
+                : 'Ch. 4 · Botanical Estate';
+          } else if (isCh3) {
             zonesPillEl.textContent =
               t.currentRealmId === 'midtown-subway-realm' ? 'Ch. 3 · Subway Concourse' : 'Ch. 3 · Metro Midtown';
           } else if (isCh2) {
@@ -734,12 +746,20 @@ export const porterGame: GameDefinition = {
         }
         if (jobSubtitleEl) {
           if (isFreeRoam) {
-            if (isCh3) {
+            if (isCh4) {
+              jobSubtitleEl.textContent = t.trackedLeadLabel
+                ? `Botanical Estate — Navigate to ${t.trackedLeadLabel}`
+                : t.currentRealmId === 'estate-prep-kitchen-realm'
+                ? 'Estate Underground Prep Kitchen — Golf-cart-free shortcuts to NW/NE/SW/SE gala venues'
+                : `Hawthorne Botanical Estate — Build Toby's Catering Truck Rep (${t.cateringReputation}/${t.cateringRepGoal} ★)`;
+            } else if (isCh3) {
               jobSubtitleEl.textContent = t.trackedLeadLabel
                 ? `Metro Midtown — Navigate to ${t.trackedLeadLabel}`
                 : t.currentRealmId === 'midtown-subway-realm'
                 ? 'Midtown Subway Concourse — Traffic-free underground shortcuts to NW/NE/SW/SE towers'
-                : 'Metro Midtown Downtown — Big skyscrapers, 4-lane expressways & Subway Concourse shortcuts';
+                : t.chapter3Complete
+                ? 'Metro Midtown Downtown — Big skyscrapers, 4-lane expressways & Subway Concourse shortcuts'
+                : `Metro Midtown Downtown — Renew Toby's lease & save $${t.estatePassGoal} for the Botanical Estate Pass`;
             } else if (isCh2) {
               jobSubtitleEl.textContent = t.trackedLeadLabel
                 ? `Port Mercer — Navigate to ${t.trackedLeadLabel}`
@@ -769,6 +789,10 @@ export const porterGame: GameDefinition = {
             ? t.chapter2Complete
               ? '🚇 Go to Metro Midtown'
               : '🚌 Return to Maple Ave'
+            : t.activeChapter === 'chapter3'
+            ? t.chapter3Complete
+              ? '🌿 Go to Botanical Estate'
+              : '🚌 Return to Maple Ave'
             : '🚌 Return to Maple Ave';
         const nextDestLabelFull =
           t.activeChapter === 'chapter1'
@@ -776,6 +800,10 @@ export const porterGame: GameDefinition = {
             : t.activeChapter === 'chapter2'
             ? t.chapter2Complete
               ? '🚇 Use Rail Pass → Metro Midtown (Ch. 3)'
+              : '🚌 Use Pass → Return to Maple Ave (Ch. 1)'
+            : t.activeChapter === 'chapter3'
+            ? t.chapter3Complete
+              ? '🌿 Use Estate Pass → Botanical Estate (Ch. 4)'
               : '🚌 Use Pass → Return to Maple Ave (Ch. 1)'
             : '🚌 Use Pass → Return to Maple Ave (Ch. 1)';
         if (busTravelBtn) {
@@ -791,7 +819,13 @@ export const porterGame: GameDefinition = {
           goalTravelBtn.textContent = nextDestLabelFull;
         }
         if (goalTitleEl) {
-          goalTitleEl.textContent = t.chapter2Complete
+          goalTitleEl.textContent = isCh4
+            ? "🚚 Toby's Truck Rep (Ch. 4)"
+            : isCh3 && !t.chapter3Complete
+            ? '🌿 Estate Shuttle Pass (Ch. 3)'
+            : t.chapter3Complete
+            ? '🌿 All-District Express Pass'
+            : t.chapter2Complete
             ? '🚇 All-District Rail & Bus Pass'
             : isCh2
             ? '🚇 Metro Rail Pass (Ch. 2)'
@@ -843,7 +877,30 @@ export const porterGame: GameDefinition = {
         }
 
         if (goalBar && goalVal) {
-          if (t.chapter2Complete) {
+          if (isCh4) {
+            const rep = t.cateringReputation;
+            const goal = t.cateringRepGoal;
+            const ready = rep >= goal;
+            const pct = Math.max(0, Math.min(100, (rep / goal) * 100));
+            goalBar.style.width = `${pct}%`;
+            goalBar.classList.toggle('ready', ready);
+            goalVal.textContent = ready ? `🏆 5-Star Caterer! (${goal} ★)` : `${rep} / ${goal} ★ Truck Rep`;
+            goalVal.classList.toggle('ready', ready);
+          } else if (isCh3 && !t.chapter3Complete) {
+            const pct = Math.max(0, Math.min(100, (t.bankBalance / t.estatePassGoal) * 100));
+            const ready = t.bankBalance >= t.estatePassGoal;
+            goalBar.style.width = `${pct}%`;
+            goalBar.classList.toggle('ready', ready);
+            goalVal.textContent = ready
+              ? 'Ready at Grand Central!'
+              : `${formatMoney(Math.max(0, t.bankBalance))} / $${t.estatePassGoal}`;
+            goalVal.classList.toggle('ready', ready);
+          } else if (t.chapter3Complete) {
+            goalBar.style.width = '100%';
+            goalBar.classList.add('ready');
+            goalVal.textContent = 'All 4 Districts ✓';
+            goalVal.classList.add('ready');
+          } else if (t.chapter2Complete) {
             goalBar.style.width = '100%';
             goalBar.classList.add('ready');
             goalVal.textContent = 'All 3 Districts ✓';
@@ -975,9 +1032,20 @@ export const porterGame: GameDefinition = {
             mobObjectiveEl.textContent = '🚌 Buy Ticket at Bus Depot!';
           } else if (t.trackedLeadLabel) {
             mobObjectiveEl.textContent = `→ ${t.trackedLeadLabel}`;
+          } else if (isCh4) {
+            mobObjectiveEl.textContent =
+              t.currentRealmId === 'estate-prep-kitchen-realm'
+                ? '🧑‍🍳 Prep Kitchen'
+                : t.cateringReputation >= t.cateringRepGoal
+                ? '🏆 5-Star Gala Caterer!'
+                : `🌿 Estate · 🚚 ${t.cateringReputation}/${t.cateringRepGoal} ★`;
           } else if (isCh3) {
             mobObjectiveEl.textContent =
-              t.currentRealmId === 'midtown-subway-realm' ? '🚇 Subway Concourse' : '🚇 Metro Midtown';
+              t.currentRealmId === 'midtown-subway-realm'
+                ? '🚇 Subway Concourse'
+                : !t.chapter3Complete && t.bankBalance >= t.estatePassGoal
+                ? '🌿 Buy Estate Pass ($200)!'
+                : '🚇 Metro Midtown';
           } else if (isCh2) {
             mobObjectiveEl.textContent =
               t.currentRealmId === 'pm-sewer-maze-realm'
@@ -1279,6 +1347,16 @@ export const porterGame: GameDefinition = {
               summary.newBests.payout,
               'New Best Payout!'
             );
+            if (typeof summary.cateringRepGain === 'number' && typeof summary.cateringRepAfter === 'number') {
+              addPayRow(
+                '🚚',
+                "Toby's Truck Rep",
+                `(${summary.cateringRepAfter} / 100 ★)`,
+                `+${summary.cateringRepGain} ★`,
+                'positive',
+                false
+              );
+            }
 
             const equationLine = document.createElement('div');
             equationLine.className = 'pt-payment-equation';
@@ -1575,12 +1653,17 @@ export const porterGame: GameDefinition = {
     const handleBusTicketTravel = () => {
       const cur = latestTelemetry?.activeChapter ?? 'chapter1';
       const hasCh3 = Boolean(latestTelemetry?.chapter2Complete);
+      const hasCh4 = Boolean(latestTelemetry?.chapter3Complete);
       const targetChapter =
         cur === 'chapter1'
           ? 'chapter2'
           : cur === 'chapter2'
           ? hasCh3
             ? 'chapter3'
+            : 'chapter1'
+          : cur === 'chapter3'
+          ? hasCh4
+            ? 'chapter4'
             : 'chapter1'
           : 'chapter1';
       closeDrawer(true, false);

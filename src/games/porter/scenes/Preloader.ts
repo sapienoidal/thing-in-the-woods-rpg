@@ -722,7 +722,157 @@ export class PorterPreloader extends Phaser.Scene {
       g.fillRoundedRect(26, 32, 15, 4, 2);
     });
 
+    // Chapter 4: Hawthorne Botanical Estate & Underground Prep Kitchen textures
+    this.makeTile('pt_estate_lawn', s, s, g => {
+      g.fillStyle(0x1f5c3a, 1);
+      g.fillRect(0, 0, s, s);
+      // Striped manicured estate turf
+      g.fillStyle(0x276e47, 0.55);
+      g.fillRect(0, 0, s, 24);
+      g.fillStyle(0x34d399, 0.14);
+      g.fillRect(8, 8, 6, 3);
+      g.fillRect(30, 32, 7, 3);
+    });
+
+    this.makeTile('pt_estate_path', s, s, g => {
+      // Warm cream flagstone garden walkway
+      g.fillStyle(0xd6d0c0, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0xe7e2d3, 0.85);
+      g.fillRoundedRect(2, 2, 20, 20, 3);
+      g.fillRoundedRect(25, 2, 21, 18, 3);
+      g.fillRoundedRect(2, 25, 22, 21, 3);
+      g.fillRoundedRect(26, 23, 20, 23, 3);
+      g.lineStyle(1, 0xa8a29e, 0.55);
+      g.strokeRect(0.5, 0.5, s - 1, s - 1);
+    });
+
+    this.makeTile('pt_estate_carriage', s, s, g => {
+      // Cobblestone estate carriage & golf-cart lane
+      g.fillStyle(0x475569, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0x64748b, 0.55);
+      for (let row = 0; row < 4; row++) {
+        const offset = (row % 2) * 8;
+        for (let col = -1; col < 4; col++) {
+          g.fillRoundedRect(col * 14 + offset + 1, row * 12 + 1, 12, 10, 2);
+        }
+      }
+      g.lineStyle(1, 0x334155, 0.4);
+      g.strokeRect(0.5, 0.5, s - 1, s - 1);
+    });
+
+    this.makeTile('pt_estate_hedge', s, s, g => {
+      // Trimmed sculptural boxwood hedge maze wall
+      g.fillStyle(0x14532d, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0x166534, 1);
+      g.fillRoundedRect(2, 2, 44, 44, 6);
+      g.fillStyle(0x22c55e, 0.42);
+      g.fillCircle(14, 14, 9);
+      g.fillCircle(32, 16, 8);
+      g.fillCircle(20, 32, 9);
+      g.fillCircle(34, 33, 8);
+      // Tiny white/pink garden blossoms on hedges
+      g.fillStyle(0xfef08a, 0.85);
+      g.fillCircle(15, 13, 2);
+      g.fillStyle(0xf9a8d4, 0.85);
+      g.fillCircle(33, 31, 2);
+      g.lineStyle(1.5, 0x052e16, 0.85);
+      g.strokeRoundedRect(2, 2, 44, 44, 6);
+    });
+
+    this.makeTile('pt_estate_fountain', s, s, g => {
+      g.fillStyle(0x1f5c3a, 1);
+      g.fillRect(0, 0, s, s);
+      // Marble octagonal basin
+      g.fillStyle(0xe2e8f0, 1);
+      g.fillCircle(24, 24, 21);
+      g.lineStyle(2, 0x94a3b8, 1);
+      g.strokeCircle(24, 24, 20);
+      // Sparkling turquoise water & center tiered spout
+      g.fillStyle(0x0ea5e9, 0.9);
+      g.fillCircle(24, 24, 15);
+      g.fillStyle(0x7dd3fc, 0.65);
+      g.fillCircle(24, 24, 10);
+      g.fillStyle(0xf8fafc, 1);
+      g.fillCircle(24, 24, 4.5);
+    });
+
+    this.makeTile('pt_estate_marble', s, s, g => {
+      g.fillStyle(0xeceff4, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0xdbeafe, 0.42);
+      g.fillRect(0, 0, 24, 24);
+      g.fillRect(24, 24, 24, 24);
+      g.lineStyle(1, 0x94a3b8, 0.35);
+      g.strokeRect(0.5, 0.5, s - 1, s - 1);
+    });
+
+    this.makeRoof('pt_roof_conservatory', 0x0f766e, 0x5eead4, 0x115e59);
+    this.makeRoof('pt_roof_conservatory_edge', 0x115e59, 0x2dd4bf, 0x042f2e);
+    this.makeRoof('pt_roof_wedding', 0xfef3c7, 0xfde68a, 0xd97706);
+    this.makeRoof('pt_roof_wedding_edge', 0xfde68a, 0xf59e0b, 0xb45309);
+
+    // Underground Catering Prep Kitchen tiles
+    this.makeTile('pt_kitchen_floor', s, s, g => {
+      g.fillStyle(0xe7e5e4, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0xd6d3d1, 0.7);
+      g.fillRect(0, 0, 24, 24);
+      g.fillRect(24, 24, 24, 24);
+      g.lineStyle(1, 0xa8a29e, 0.45);
+      g.strokeRect(0.5, 0.5, s - 1, s - 1);
+    });
+
+    this.makeTile('pt_kitchen_counter', s, s, g => {
+      // Brushed stainless steel prep island & kitchen divider
+      g.fillStyle(0x475569, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0x94a3b8, 1);
+      g.fillRoundedRect(3, 3, 42, 42, 4);
+      g.fillStyle(0xcbd5e1, 0.6);
+      g.fillRect(6, 6, 36, 12);
+      g.lineStyle(2, 0x334155, 0.9);
+      g.strokeRoundedRect(3, 3, 42, 42, 4);
+    });
+
+    // Estate Golf Carts & Catering Shuttles (zippy open-top canopy carts!)
+    this.makeGolfCart('pt_golf_cart', 0xecfdf5, 0x10b981);
+    this.makeGolfCart('pt_golf_cart_cream', 0xfefce8, 0xd97706);
+    this.makeCar('pt_estate_shuttle', 0xf8fafc, 0x0f766e);
+
+    // Chapter 4 NPCs (Cousin Toby, Estate Hosts, & Prep Kitchen Chefs)
+    this.makePerson('pt_npc_toby', 0xef4444, 0xfef08a, false);
+    this.makePerson('pt_npc_gwen', 0x14b8a6, 0xfde68a, false);
+    this.makePerson('pt_npc_camille', 0xf472b6, 0xfef3c7, false);
+    this.makePerson('pt_npc_miles', 0x6366f1, 0xfdba74, false);
+    this.makePerson('pt_npc_beatrice', 0x10b981, 0xf1f5f9, false);
+    this.makePerson('pt_npc_henri', 0xf8fafc, 0xfde68a, false);
+    this.makePerson('pt_prep_chef', 0xf1f5f9, 0xfde68a, false);
+    this.makePerson('pt_sous_chef', 0xf97316, 0xfef3c7, false);
+
     this.scene.start('PorterGameScene');
+  }
+
+  private makeGolfCart(key: string, canopyColor: number, trimColor: number) {
+    this.makeTile(key, 38, 24, g => {
+      // Soft shadow
+      g.fillStyle(0x000000, 0.3);
+      g.fillRoundedRect(2, 3, 34, 20, 5);
+      // Trim chassis
+      g.fillStyle(trimColor, 1);
+      g.fillRoundedRect(2, 2, 33, 18, 5);
+      // Crisp white/cream sun canopy roof
+      g.fillStyle(canopyColor, 1);
+      g.fillRoundedRect(6, 4, 22, 14, 3);
+      g.lineStyle(1.5, trimColor, 0.85);
+      g.strokeRoundedRect(6, 4, 22, 14, 3);
+      // Front bumper & headlights (right = front)
+      g.fillStyle(0xfef08a, 1);
+      g.fillRect(33, 4, 2, 4);
+      g.fillRect(33, 14, 2, 4);
+    });
   }
 
   private makeTile(key: string, w: number, h: number, draw: (g: Phaser.GameObjects.Graphics) => void) {

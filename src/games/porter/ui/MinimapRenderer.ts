@@ -83,7 +83,8 @@ export class PorterMinimapRenderer {
     const isMaple = realmId === 'maple-avenue-realm';
     const isPortMercer = realmId === 'port-mercer-realm';
     const isMidtown = realmId === 'metro-midtown-realm';
-    const isStreetRealm = isMaple || isPortMercer || isMidtown;
+    const isEstate = realmId === 'botanical-estate-realm';
+    const isStreetRealm = isMaple || isPortMercer || isMidtown || isEstate;
 
     let viewMinX: number;
     let viewMaxX: number;
@@ -105,6 +106,11 @@ export class PorterMinimapRenderer {
       viewMaxX = 31;
       viewMinY = 2;
       viewMaxY = 43;
+    } else if (isEstate) {
+      viewMinX = 2;
+      viewMaxX = 31;
+      viewMinY = 2;
+      viewMaxY = 35;
     } else {
       viewMinX = terrain.bounds.minX;
       viewMaxX = terrain.bounds.maxX;

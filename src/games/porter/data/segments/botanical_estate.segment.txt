@@ -1,0 +1,59 @@
+# ==============================================================================
+# Segment: Porter Chapter 4 — Hawthorne Botanical Estate & Park Gala (34x38)
+# ==============================================================================
+# Triple-booked botanical estate gala with unsignalized golf-cart drives,
+# manicured boxwood hedges, marble fountains, and underground Prep Kitchen!
+#   Cols 16..17 : Central Promenade Drive (2-lane N/S golf cart & shuttle lane)
+#   Rows 11..12 : Conservatory Loop (2-lane E/W estate shuttle drive)
+#   Rows 26..27 : South Carriage Way (2-lane E/W catering cart drive)
+#   Venues:
+#     - Palm Court Conservatory     (o1, cols 4..12, rows 3..8)
+#     - Orchid Banquet Hall         (f1, cols 21..29, rows 3..8)
+#     - Rose Garden Wedding Pavil.  (b1, cols 4..10, rows 17..22)
+#     - Moonlight Jazz Gazebo       (s1, cols 23..29, rows 17..22)
+#     - Estate Shuttle Gatehouse    (d1, cols 4..11, rows 29..34)
+#     - Toby's Catering Food Truck  (r1, cols 22..29, rows 29..34)
+#   Underground Prep Kitchen Service Stairs (*pd):
+#     (13,9) NW, (20,9) NE, (13,29) SW, (20,29) SE (all with wide walk-around)
+# ==============================================================================
+PROJECTION: orthographic
+BIOME: botanical-estate
+
+^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... --- --- =rd =rd --- --- ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ...
+... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 --- --- =rd =rd --- --- ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1
+^t1 ^t1 #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg =bz =bz #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg ^t1 ^t1
+... ^t1 #hg ... |o1 |o1 |o1 |o1 |o1 |o1 |o1 |o1 #o1 *fl --- --- =rd =rd --- --- *fl |f1 |f1 |f1 |f1 |f1 |f1 |f1 |f1 #f1 ... #hg ... ^t1
+^t1 ... #hg ... |o1 _o1 _o1 _o1 _o1 _o1 _o1 _o1 #o1 ... --- --- =rd =rd --- --- ... |f1 _f1 _f1 _f1 _f1 _f1 _f1 _f1 #f1 ... #hg ^t1 ...
+... ^t1 #hg *fl |o1 _o1 _o1 _o1 _o1 _o1 _o1 _o1 #o1 ... --- --- =rd =rd --- --- ... |f1 _f1 _f1 _f1 _f1 _f1 _f1 _f1 #f1 *fl #hg ... ^t1
+^t1 ... #hg ... |o1 _o1 _o1 _o1 _o1 _o1 _o1 _o1 #o1 *b1 --- --- =rd =rd --- --- *b1 |f1 _f1 _f1 _f1 _f1 _f1 _f1 _f1 #f1 ... #hg ^t1 ...
+... ^t1 #hg ... |o1 _o1 _o1 _o1 _o1 _o1 _o1 _o1 #o1 ... --- --- =rd =rd --- --- ... |f1 _f1 _f1 _f1 _f1 _f1 _f1 _f1 #f1 ... #hg ... ^t1
+^t1 ... #hg ... #o1 #o1 #o1 #o1 +o1 +o1 #o1 #o1 #o1 ... --- --- =rd =rd --- --- ... #f1 #f1 #f1 +f1 +f1 #f1 #f1 #f1 #f1 ... #hg ^t1 ...
+... ^t1 #hg ... ... *fl ... ... --- --- ... ... ... --- --- --- =rd =rd --- --- --- ... ... ... --- --- ... ... *fl ... ... #hg ... ^t1
+--- --- #hg --- --- --- --- --- --- --- --- --- --- --- --- --- =ce =ce --- --- --- --- --- --- --- --- --- --- --- --- --- #hg --- ---
+=rd =rd =bz =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =in =in =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =rd =rd
+=rd =rd =bz =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =in =in =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =rd =rd
+--- --- #hg --- --- --- --- --- --- --- --- --- --- --- --- --- =ce =ce --- --- --- --- --- --- --- --- --- --- --- --- --- #hg --- ---
+^t1 ... #hg ... ... #hg #hg #hg ... *fl ... #hg ... ... --- --- =rd =rd --- --- ... ... #hg ... *fl ... #hg #hg #hg ... ... #hg ^t1 ...
+... ^t1 #hg ... #hg #hg ... ... ... #hg ... #hg ... *b1 --- --- =rd =rd --- --- *b1 ... #hg ... #hg ... ... ... #hg #hg ... #hg ... ^t1
+^t1 ... #hg ... ... ... ... *fl ... #hg ... ... ... ... --- --- =rd =rd --- --- ... ... ... ... #hg ... *fl ... ... ... ... #hg ^t1 ...
+... ^t1 #hg ... |b1 |b1 |b1 |b1 |b1 |b1 #b1 ... ... ... --- --- =rd =rd --- --- ... ... ... |s1 |s1 |s1 |s1 |s1 |s1 #s1 ... #hg ... ^t1
+^t1 ... #hg *fl |b1 _b1 _b1 _b1 _b1 _b1 #b1 --- --- ... --- --- =rd =rd --- --- ... --- --- |s1 _s1 _s1 _s1 _s1 _s1 #s1 *fl #hg ^t1 ...
+... ^t1 #hg ... |b1 _b1 _b1 _b1 _b1 _b1 +b1 --- ... #ft --- --- =rd =rd --- --- #ft ... --- +s1 _s1 _s1 _s1 _s1 _s1 #s1 ... #hg ... ^t1
+^t1 ... #hg ... |b1 _b1 _b1 _b1 _b1 _b1 +b1 --- ... ... --- --- =rd =rd --- --- ... ... --- +s1 _s1 _s1 _s1 _s1 _s1 #s1 ... #hg ^t1 ...
+... ^t1 #hg *fl |b1 _b1 _b1 _b1 _b1 _b1 #b1 --- --- ... --- --- =rd =rd --- --- ... --- --- |s1 _s1 _s1 _s1 _s1 _s1 #s1 *fl #hg ... ^t1
+^t1 ... #hg ... #b1 #b1 #b1 #b1 #b1 #b1 #b1 ... ... ... --- --- =rd =rd --- --- ... ... ... #s1 #s1 #s1 #s1 #s1 #s1 #s1 ... #hg ^t1 ...
+... ^t1 #hg ... ... #hg #hg ... ... #hg ... ... *b1 ... --- --- =rd =rd --- --- ... *b1 ... ... #hg ... ... #hg #hg ... ... #hg ... ^t1
+^t1 ... #hg ... *fl ... ... ... #hg #hg ... ... ... ... --- --- =rd =rd --- --- ... ... ... ... #hg #hg ... ... ... *fl ... #hg ^t1 ...
+--- --- #hg --- --- --- --- --- --- --- --- --- --- --- --- --- =ce =ce --- --- --- --- --- --- --- --- --- --- --- --- --- #hg --- ---
+=rd =rd =bz =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =in =in =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =rd =rd
+=rd =rd =bz =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =in =in =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =rd =rd
+--- --- #hg --- --- --- --- --- --- --- --- --- --- --- --- --- =ce =ce --- --- --- --- --- --- --- --- --- --- --- --- --- #hg --- ---
+... ^t1 #hg ... |d1 |d1 |d1 +d1 +d1 |d1 |d1 #d1 ... --- --- --- =rd =rd --- --- --- ... |r1 |r1 |r1 +r1 +r1 |r1 |r1 #r1 ... #hg ... ^t1
+^t1 ... #hg ... |d1 _d1 _d1 _d1 _d1 _d1 _d1 #d1 ... ... --- --- =rd =rd --- --- ... ... |r1 _r1 _r1 _r1 _r1 _r1 _r1 #r1 ... #hg ^t1 ...
+... ^t1 #hg *fl |d1 _d1 _d1 _d1 _d1 _d1 _d1 #d1 *b1 ... --- --- =rd =rd --- --- ... *b1 |r1 _r1 _r1 _r1 _r1 _r1 _r1 #r1 *fl #hg ... ^t1
+^t1 ... #hg ... |d1 _d1 _d1 _d1 _d1 _d1 _d1 #d1 ... ... --- --- =rd =rd --- --- ... ... |r1 _r1 _r1 _r1 _r1 _r1 _r1 #r1 ... #hg ^t1 ...
+... ^t1 #hg ... |d1 _d1 _d1 _d1 _d1 _d1 _d1 #d1 ... *fl --- --- =rd =rd --- --- *fl ... |r1 _r1 _r1 _r1 _r1 _r1 _r1 #r1 ... #hg ... ^t1
+^t1 ... #hg ... #d1 #d1 #d1 #d1 #d1 #d1 #d1 #d1 ... ... --- --- =rd =rd --- --- ... ... #r1 #r1 #r1 #r1 #r1 #r1 #r1 #r1 ... #hg ^t1 ...
+... ^t1 #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg =bz =bz #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg ... ^t1
+^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... --- --- =rd =rd --- --- ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ...
+... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 --- --- =rd =rd --- --- ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1

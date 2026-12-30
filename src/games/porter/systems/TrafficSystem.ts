@@ -182,14 +182,24 @@ export class TrafficSystem {
     const labelX = (this.scenario.westSidewalkCol - 2.6) * this.tileSize;
     for (const inter of this.intersections) {
       const midY = ((inter.minRow + inter.maxRow + 1) / 2) * this.tileSize;
-      const isExpress = inter.speedMultiplier > 1.3;
+      const isEstate = Boolean(this.scenario.estateMode);
+      const isExpress = !isEstate && inter.speedMultiplier > 1.3;
+      const text = isEstate
+        ? `${inter.streetName.toUpperCase()} · GOLF CARTS`
+        : isExpress
+          ? `${inter.streetName.toUpperCase()} · 4-LANE`
+          : inter.streetName.toUpperCase();
       const label = this.scene.add
-        .text(labelX, midY - 34, isExpress ? `${inter.streetName.toUpperCase()} · 4-LANE` : inter.streetName.toUpperCase(), {
+        .text(labelX, midY - 34, text, {
           fontFamily: 'Outfit, sans-serif',
           fontSize: '10px',
           fontStyle: 'bold',
-          color: isExpress ? '#fde047' : '#e2e8f0',
-          backgroundColor: isExpress ? 'rgba(127, 29, 29, 0.86)' : 'rgba(15, 23, 42, 0.78)',
+          color: isEstate ? '#a7f3d0' : isExpress ? '#fde047' : '#e2e8f0',
+          backgroundColor: isEstate
+            ? 'rgba(6, 78, 59, 0.86)'
+            : isExpress
+              ? 'rgba(127, 29, 29, 0.86)'
+              : 'rgba(15, 23, 42, 0.78)',
           padding: { x: 5, y: 2 }
         })
         .setDepth(1700)
@@ -222,7 +232,9 @@ export class TrafficSystem {
 
   private spawnInitialVehicles() {
     const s = this.tileSize;
-    const colors = ['pt_car_blue', 'pt_car_cream', 'pt_car_sage', 'pt_car_coral'];
+    const colors = this.scenario.estateMode
+      ? ['pt_golf_cart', 'pt_golf_cart_cream', 'pt_estate_shuttle', 'pt_golf_cart']
+      : ['pt_car_blue', 'pt_car_cream', 'pt_car_sage', 'pt_car_coral'];
     let idx = 0;
 
     // 1. East-West vehicles across all active cross-streets (supports multi-lane express boulevards!)
@@ -757,6 +769,16 @@ export class TrafficSystem {
       const topY = inter.minRow * s;
       const botY = (inter.maxRow + 1) * s;
 
+      // Private Botanical Estate carriage crossings are unsignalized: render subtle golden yield bands instead of city traffic lights
+      if (this.scenario.estateMode) {
+        this.signalGraphics.fillStyle(0xfbbf24, 0.45);
+        this.signalGraphics.fillRoundedRect(wCol * s + 8, topY - 4, s - 16, 3, 1.5);
+        this.signalGraphics.fillRoundedRect(wCol * s + 8, botY + 1, s - 16, 3, 1.5);
+        this.signalGraphics.fillRoundedRect(eCol * s + 8, topY - 4, s - 16, 3, 1.5);
+        this.signalGraphics.fillRoundedRect(eCol * s + 8, botY + 1, s - 16, 3, 1.5);
+        continue;
+      }
+
       // Double yellow center median line on 4-lane boulevards so fast express lanes read clearly
       if (inter.westboundRows.length >= 2 && inter.eastboundRows.length >= 2) {
         const medianY = (inter.westboundRows[inter.westboundRows.length - 1] + 1) * s;
@@ -852,7 +874,7 @@ export class TrafficSystem {
    * Green & Yellow (clearing) phases and broken intersections incur no citation.
    */
   public getViolationAt(_gx: number, gy: number, token: string): TrafficViolationCheck {
-    if (!this.active) return { kind: 'none' };
+    if (!this.active || this.scenario.estateMode) return { kind: 'none' };
     if (token === '=rd' || token === '=in') {
       return { kind: 'jaywalking' };
     }

@@ -24,7 +24,13 @@ For platform setup, shared engine documentation, and CLI tooling, see the root [
 - **Chapter 3 — Metro Midtown Downtown (Implemented):** Ride the Express Rail freely into a dense skyscraper downtown built around **big multi-suite towers** and **triple 4-lane expressways with fast traffic**:
   - **Triple 4-Lane Expressways:** **Midtown Express Ave** (4-lane N–S with double-yellow median & ~2× speed traffic) intersecting **Exchange Blvd** and **Central Pkwy** (both 4-lane E–W express boulevards with unpredictable high-speed sports-car flyers and rush-hour red-light runners).
   - **Big Multi-Suite Skyscrapers:** **Pinnacle Financial Tower** (`Suites 401–403`), **Vanguard Corporate Tower** (`Suites 501–503`, including Toby's landlord **Hollis** in **Suite 501** to deliver Toby's signed lease renewal), **Skyline Press Hub**, **Midtown Galleria Atrium**, **Grand Central Rail Terminal** (Elena), and **Midtown Deli & Espresso** (Nadia).
-  - **Underground Subway Concourse (`midtown_subway.segment.txt`):** Four corner stairwell portals (`*pd` / `*pu`) drop you below the 4-lane expressways into a traffic-free, weather-proof pedestrian concourse linking the NW, NE, SW, and SE plazas (plus a hidden `$10` Subway Kiosk cash chest).
+  - **Underground Subway Concourse (`midtown_subway.segment.txt`):** Four corner stairwell portals (`*pd` / `*pu`) drop you below the 4-lane expressways into a traffic-free, weather-proof pedestrian concourse linking the NW, NE, SW, and SE plazas (plus commuters, a wandering subway thug, Vera's rolling cart, and a hidden `$10` Subway Kiosk cash chest).
+  - **Chapter 3 Objective:** Renew Cousin Toby's lease at Vanguard Suite 501 and save **`$200.00`** to purchase the unlimited **Estate Gala Shuttle Pass** from Elena at Grand Central Rail Terminal.
+- **Chapter 4 — Hawthorne Botanical Estate & Park Gala (Implemented):** Toby's lease is safe—and he immediately triple-booked his mobile catering food truck at the **Hawthorne Botanical Estate Gala**! Ride freely across all 4 chapters once the `$200` Estate Pass is unlocked:
+  - **Botanical Estate Grounds (`34×38`, `botanical_estate.segment.txt`):** Lush striped estate lawns, flagstone walks, trimmed boxwood hedge mazes (`#hg`, hiding 2 gala tip stash chests), marble fountains (`#ft`), and 6 venues: **Toby's Mobile Catering Food Truck** (Cousin Toby in person—serving discounted staff snacks & dispatching gala courses), **Estate Shuttle Gatehouse** (Gwen), **Rose Garden Wedding Pavilion** (Camille), **Moonlight Jazz Gazebo** (Miles), **Palm Court Conservatory** (Lady Beatrice), and **Orchid Banquet Hall** (Chef Henri).
+  - **Unsignalized Golf Carts & Fragile Catering Trays:** Private estate carriage drives (**South Carriage Way**, **Conservatory Loop**, and **Promenade Drive**) have **no traffic lights or city citations**—just continuous golf carts and catering shuttles requiring pure Frogger timing. Fragile tiered cakes & champagne towers take **1.5× condition damage** on near misses and wobble (`-8%` condition) if you squeeze right into strolling gala guests!
+  - **Underground Catering Prep Kitchen (`estate_prep_kitchen.segment.txt`):** Four wide walk-around service stairwells (`(13,9)`, `(20,9)`, `(13,29)`, `(20,29)`) drop below the estate into a stainless-steel catering prep tunnel linking all four corners (dodging scurrying prep chefs and a frantic Sous-Chef pushing a rolling pan rack, plus a hidden `$12` Cold Pantry Petty Cash chest).
+  - **Chapter 4 Objective (Truck Reputation):** Instead of saving up for another ticket, raise **Cousin Toby's Mobile Catering Truck Reputation** to **`100 / 100 ★` (5-Star Gala Caterer)** by landing high-grade catering runs (`S: +28 ★`, `A: +20 ★`, `B: +12 ★`, `C: +6 ★`, `F: +2 ★`).
 
 ### Hybrid Job Loop & Progression
 
@@ -75,4 +81,8 @@ npm run preview:map -- --game porter pm_sewer_maze.segment.txt
 # Preview Chapter 3: Metro Midtown skyscrapers & underground Subway Concourse
 npm run preview:map -- --cutaway --game porter metro_midtown.segment.txt
 npm run preview:map -- --game porter midtown_subway.segment.txt
+
+# Preview Chapter 4: Hawthorne Botanical Estate & Underground Prep Kitchen
+npm run preview:map -- --cutaway --game porter botanical_estate.segment.txt
+npm run preview:map -- --game porter estate_prep_kitchen.segment.txt
 ```
