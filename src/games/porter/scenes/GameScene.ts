@@ -279,6 +279,8 @@ export class PorterGameScene extends Phaser.Scene {
   private metroTowerExteriorLabel?: Phaser.GameObjects.Text;
   private pmLabels: Array<{ text: Phaser.GameObjects.Text; rect?: { minX: number; minY: number; maxX: number; maxY: number } }> = [];
   private walkupLabels: Phaser.GameObjects.Text[] = [];
+  private foodTruckSprite?: Phaser.GameObjects.Image;
+  private vendorLotGraphics?: Phaser.GameObjects.Graphics;
   private beaconGraphics!: Phaser.GameObjects.Graphics;
 
   private hud?: PorterHUDCallbacks;
@@ -910,8 +912,10 @@ export class PorterGameScene extends Phaser.Scene {
       const existing = this.npcSprites.get(loc.id);
       if (visibleHere && !existing) {
         const pos = this.map.gridToScreen(loc.npcPos.x, loc.npcPos.y);
+        // Position Cousin Toby inside the north serving window of his parked catering truck
+        const offsetY = loc.id === 'es_toby_truck' ? -14 : 0;
         const sprite = this.add
-          .image(pos.x, pos.y, loc.npcTexture)
+          .image(pos.x, pos.y + offsetY, loc.npcTexture)
           .setOrigin(0.5, 0.5)
           .setDepth(1420)
           .setInteractive({ useHandCursor: true });
@@ -930,7 +934,8 @@ export class PorterGameScene extends Phaser.Scene {
         counter.id === 'pm_pet_liquor' ||
         counter.id === 'pm_food_cart' ||
         counter.id === 'mt_espresso_deli' ||
-        counter.id === 'mt_subway_cart'
+        counter.id === 'mt_subway_cart' ||
+        counter.id === 'es_toby_truck'
       ) {
         continue;
       }
@@ -1122,6 +1127,14 @@ export class PorterGameScene extends Phaser.Scene {
       this.terrariumSprite.destroy();
       this.terrariumSprite = undefined;
     }
+    if (this.foodTruckSprite) {
+      this.foodTruckSprite.destroy();
+      this.foodTruckSprite = undefined;
+    }
+    if (this.vendorLotGraphics) {
+      this.vendorLotGraphics.destroy();
+      this.vendorLotGraphics = undefined;
+    }
 
     const makePmLabel = (gx: number, gy: number, label: string, color: string, offsetY = -20, depth = 1438) => {
       const p = this.map.gridToScreen(gx, gy);
@@ -1237,7 +1250,37 @@ export class PorterGameScene extends Phaser.Scene {
         makePmLabel(18, 18, '⬆️ SE · MIDTOWN DELI', '#fda4af', -20, 1700)
       );
     } else if (this.currentRealmId === 'botanical-estate-realm') {
-      const tobyTag = makePmLabel(26, 31, "TOBY'S CATERING & SNACKS", '#fca5a5', -21).setVisible(false);
+      // Vendor Parking Lot pavement markings (cols 22..29, rows 29..34) + parked Catering Food Truck (cols 24..27, rows 32..33)
+      const s = this.tileSize;
+      const lotGfx = this.add.graphics().setDepth(920);
+      // Outer painted lot perimeter curb line
+      lotGfx.lineStyle(2, 0xe2e8f0, 0.55);
+      lotGfx.strokeRect(22 * s + 3, 29 * s + 3, 8 * s - 6, 6 * s - 6);
+      // White parking stall divider stripes along the south row (rows 32..34)
+      lotGfx.lineStyle(2, 0xf8fafc, 0.55);
+      for (const col of [23.8, 28.0]) {
+        lotGfx.lineBetween(col * s, 31.8 * s, col * s, 34.8 * s);
+      }
+      // Concrete wheel stops inside adjacent vendor stalls (cols 22..23 and 28..29)
+      lotGfx.fillStyle(0xcbd5e1, 0.85);
+      lotGfx.fillRoundedRect(22.2 * s, 34.4 * s, 1.4 * s, 5, 2);
+      lotGfx.fillRoundedRect(28.3 * s, 34.4 * s, 1.4 * s, 5, 2);
+      // Warm amber walk-up customer service mat directly in front of Toby's North Serving Window (25..26, 31)
+      lotGfx.fillStyle(0xfbbf24, 0.14);
+      lotGfx.fillRoundedRect(25.1 * s, 31.15 * s, 1.8 * s, 0.72 * s, 6);
+      lotGfx.lineStyle(1.5, 0xfde047, 0.75);
+      lotGfx.strokeRoundedRect(25.1 * s, 31.15 * s, 1.8 * s, 0.72 * s, 6);
+      this.vendorLotGraphics = lotGfx;
+
+      // Full-size Catering Food Truck sprite covering #tk cells (cols 24..27, rows 32..33)
+      const truckCenter = this.map.gridToScreen(25.5, 32.5);
+      this.foodTruckSprite = this.add
+        .image(truckCenter.x, truckCenter.y - 4, 'pt_toby_food_truck')
+        .setOrigin(0.5, 0.5)
+        .setDepth(1390)
+        .setInteractive({ useHandCursor: true });
+      this.foodTruckSprite.on('pointerdown', () => this.handleNpcSpriteClick('es_toby_truck'));
+
       const gwenTag = makePmLabel(7, 31, 'SHUTTLE GATEHOUSE', '#5eead4', -21).setVisible(false);
       const camilleTag = makePmLabel(6, 19, 'CAMILLE · WEDDING', '#f9a8d4', -21).setVisible(false);
       const milesTag = makePmLabel(27, 19, 'MILES · JAZZ BAND', '#a5b4fc', -21).setVisible(false);
@@ -1245,7 +1288,6 @@ export class PorterGameScene extends Phaser.Scene {
       const henriTag = makePmLabel(25, 5, 'CHEF HENRI · ORCHID HALL', '#f9a8d4', -21).setVisible(false);
 
       this.pmLabels.push(
-        { text: tobyTag, rect: PORTER_LOCATIONS.es_toby_truck.buildingRect },
         { text: gwenTag, rect: PORTER_LOCATIONS.es_shuttle_gate.buildingRect },
         { text: camilleTag, rect: PORTER_LOCATIONS.es_wedding_pavilion.buildingRect },
         { text: milesTag, rect: PORTER_LOCATIONS.es_jazz_gazebo.buildingRect },
@@ -1256,7 +1298,8 @@ export class PorterGameScene extends Phaser.Scene {
         { text: makePmLabel(7, 17, 'ROSE WEDDING PAVILION', '#fde68a', -18, 1700) },
         { text: makePmLabel(26, 17, 'MOONLIGHT JAZZ GAZEBO', '#c4b5fd', -18, 1700) },
         { text: makePmLabel(7, 29, 'ESTATE SHUTTLE GATE', '#5eead4', -18, 1700) },
-        { text: makePmLabel(26, 29, "🚚 TOBY'S CATERING TRUCK", '#fca5a5', -18, 1700) },
+        { text: makePmLabel(25.5, 29, '🅿️ VENDOR PARKING', '#e2e8f0', -6, 1700) },
+        { text: makePmLabel(25.5, 31, "🚚 TOBY'S TRUCK · ORDER WINDOW", '#fca5a5', -18, 1700) },
         { text: makePmLabel(13, 9, '🧑‍🍳 PREP KITCHEN ↓', '#fde047', -20, 1700) },
         { text: makePmLabel(20, 9, '🧑‍🍳 PREP KITCHEN ↓', '#fde047', -20, 1700) },
         { text: makePmLabel(13, 29, '🧑‍🍳 PREP KITCHEN ↓', '#fde047', -20, 1700) },
@@ -1393,8 +1436,20 @@ export class PorterGameScene extends Phaser.Scene {
       return;
     }
 
-    const dest = this.resolveClickableTile(worldPt.x, worldPt.y);
+    // Clicking anywhere on Toby's parked food truck routes directly to the North Serving Window (26, 31)
+    const clickedTobyTruck =
+      this.currentRealmId === 'botanical-estate-realm' &&
+      clickedGrid.x >= 24 &&
+      clickedGrid.x <= 27 &&
+      clickedGrid.y >= 32 &&
+      clickedGrid.y <= 33;
+    const dest = clickedTobyTruck
+      ? { gx: PORTER_LOCATIONS.es_toby_truck.spawnPos.x, gy: PORTER_LOCATIONS.es_toby_truck.spawnPos.y }
+      : this.resolveClickableTile(worldPt.x, worldPt.y);
     if (!dest) return;
+    if (clickedTobyTruck && allowTapSelfToStop) {
+      this.pendingNpcTalkId = 'es_toby_truck';
+    }
 
     const targetScreen = this.map.gridToScreen(dest.gx, dest.gy);
 
@@ -2759,15 +2814,17 @@ export class PorterGameScene extends Phaser.Scene {
       if (counter.id === 'pm_food_cart' || counter.id === 'mt_subway_cart') continue; // Mobile carts handled via FoodCartSystem
       if (!this.isInCurrentRealm(counter)) continue;
       if (counter.requiredZone && !this.career.unlockedZones.includes(counter.requiredZone)) continue;
+      // Walk-up food truck window sits inside a solid #tk tile, so grant +18px window service reach
+      const effectiveMax = counter.id === 'es_toby_truck' ? maxDistPx + 18 : maxDistPx;
       if (
         requireReachable &&
-        !this.canInteractWithTarget(counter.npcPos, counter.realmId, maxDistPx, this.getCounterBuildingRect(counter.id))
+        !this.canInteractWithTarget(counter.npcPos, counter.realmId, effectiveMax, this.getCounterBuildingRect(counter.id))
       ) {
         continue;
       }
       const pos = this.map.gridToScreen(counter.npcPos.x, counter.npcPos.y);
       const dist = Phaser.Math.Distance.Between(this.playerX, this.playerY, pos.x, pos.y);
-      if (dist <= maxDistPx && (!best || dist < best.dist)) {
+      if (dist <= effectiveMax && (!best || dist < best.dist)) {
         best = { id: counter.id, pos, dist };
       }
     }
@@ -2875,10 +2932,11 @@ export class PorterGameScene extends Phaser.Scene {
     for (const loc of Object.values(PORTER_LOCATIONS)) {
       if (!this.isInCurrentRealm(loc) || loc.isLandmarkOnly) continue;
       if (loc.requiredZone && !this.career.unlockedZones.includes(loc.requiredZone)) continue;
-      if (!this.canInteractWithTarget(loc.npcPos, loc.realmId, maxDistPx, loc.buildingRect)) continue;
+      const effectiveMax = loc.id === 'es_toby_truck' ? maxDistPx + 18 : maxDistPx;
+      if (!this.canInteractWithTarget(loc.npcPos, loc.realmId, effectiveMax, loc.buildingRect)) continue;
       const pos = this.map.gridToScreen(loc.npcPos.x, loc.npcPos.y);
       const dist = Phaser.Math.Distance.Between(this.playerX, this.playerY, pos.x, pos.y);
-      if (dist <= maxDistPx && (!best || dist < best.dist)) {
+      if (dist <= effectiveMax && (!best || dist < best.dist)) {
         best = { loc, dist };
       }
     }
@@ -3446,7 +3504,8 @@ export class PorterGameScene extends Phaser.Scene {
           const supGridPos = supLoc?.npcPos ?? supCounter?.npcPos;
           if (supGridPos) {
             const supPos = this.map.gridToScreen(supGridPos.x, supGridPos.y);
-            if (Phaser.Math.Distance.Between(this.playerX, this.playerY, supPos.x, supPos.y) > 54) {
+            const clearDist = this.suppressAutoTalkId === 'es_toby_truck' ? 74 : 54;
+            if (Phaser.Math.Distance.Between(this.playerX, this.playerY, supPos.x, supPos.y) > clearDist) {
               this.suppressAutoTalkId = null;
             }
           } else {
@@ -4360,7 +4419,7 @@ export class PorterGameScene extends Phaser.Scene {
           kind = 'water';
         } else if (tok === '=cw' || tok === '=ce') {
           kind = 'crosswalk';
-        } else if (tok === '=rd' || tok === '=in') {
+        } else if (tok === '=rd' || tok === '=in' || tok === '-pk') {
           kind = 'road';
         } else if (tok === '---') {
           kind = 'sidewalk';

@@ -12,7 +12,7 @@
 #     - Rose Garden Wedding Pavil.  (b1, cols 4..10, rows 17..22)
 #     - Moonlight Jazz Gazebo       (s1, cols 23..29, rows 17..22)
 #     - Estate Shuttle Gatehouse    (d1, cols 4..11, rows 29..34)
-#     - Toby's Catering Food Truck  (r1, cols 22..29, rows 29..34)
+#     - Vendor Parking & Toby Truck (-pk lot cols 22..29, rows 29..34; #tk truck cols 24..27, rows 32..33)
 #   Underground Prep Kitchen Service Stairs (*pd):
 #     (13,9) NW, (20,9) NE, (13,29) SW, (20,29) SE (all with wide walk-around)
 # ==============================================================================
@@ -48,12 +48,12 @@ BIOME: botanical-estate
 =rd =rd =bz =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =in =in =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =rd =rd
 =rd =rd =bz =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =in =in =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =bz =rd =rd
 --- --- #hg --- --- --- --- --- --- --- --- --- --- --- --- --- =ce =ce --- --- --- --- --- --- --- --- --- --- --- --- --- #hg --- ---
-... ^t1 #hg ... |d1 |d1 |d1 +d1 +d1 |d1 |d1 #d1 ... --- --- --- =rd =rd --- --- --- ... |r1 |r1 |r1 +r1 +r1 |r1 |r1 #r1 ... #hg ... ^t1
-^t1 ... #hg ... |d1 _d1 _d1 _d1 _d1 _d1 _d1 #d1 ... ... --- --- =rd =rd --- --- ... ... |r1 _r1 _r1 _r1 _r1 _r1 _r1 #r1 ... #hg ^t1 ...
-... ^t1 #hg *fl |d1 _d1 _d1 _d1 _d1 _d1 _d1 #d1 *b1 ... --- --- =rd =rd --- --- ... *b1 |r1 _r1 _r1 _r1 _r1 _r1 _r1 #r1 *fl #hg ... ^t1
-^t1 ... #hg ... |d1 _d1 _d1 _d1 _d1 _d1 _d1 #d1 ... ... --- --- =rd =rd --- --- ... ... |r1 _r1 _r1 _r1 _r1 _r1 _r1 #r1 ... #hg ^t1 ...
-... ^t1 #hg ... |d1 _d1 _d1 _d1 _d1 _d1 _d1 #d1 ... *fl --- --- =rd =rd --- --- *fl ... |r1 _r1 _r1 _r1 _r1 _r1 _r1 #r1 ... #hg ... ^t1
-^t1 ... #hg ... #d1 #d1 #d1 #d1 #d1 #d1 #d1 #d1 ... ... --- --- =rd =rd --- --- ... ... #r1 #r1 #r1 #r1 #r1 #r1 #r1 #r1 ... #hg ^t1 ...
+... ^t1 #hg ... |d1 |d1 |d1 +d1 +d1 |d1 |d1 #d1 ... --- --- --- =rd =rd --- --- --- ... -pk -pk -pk -pk -pk -pk -pk -pk ... #hg ... ^t1
+^t1 ... #hg ... |d1 _d1 _d1 _d1 _d1 _d1 _d1 #d1 ... ... --- --- =rd =rd --- --- ... ... -pk -pk -pk -pk -pk -pk -pk -pk ... #hg ^t1 ...
+... ^t1 #hg *fl |d1 _d1 _d1 _d1 _d1 _d1 _d1 #d1 *b1 ... --- --- =rd =rd --- --- ... *b1 -pk -pk -pk -pk -pk -pk -pk -pk *fl #hg ... ^t1
+^t1 ... #hg ... |d1 _d1 _d1 _d1 _d1 _d1 _d1 #d1 ... ... --- --- =rd =rd --- --- ... ... -pk -pk #tk #tk #tk #tk -pk -pk ... #hg ^t1 ...
+... ^t1 #hg ... |d1 _d1 _d1 _d1 _d1 _d1 _d1 #d1 ... *fl --- --- =rd =rd --- --- *fl ... -pk -pk #tk #tk #tk #tk -pk -pk ... #hg ... ^t1
+^t1 ... #hg ... #d1 #d1 #d1 #d1 #d1 #d1 #d1 #d1 ... ... --- --- =rd =rd --- --- ... ... -pk -pk -pk -pk -pk -pk -pk -pk ... #hg ^t1 ...
 ... ^t1 #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg =bz =bz #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg ... ^t1
 ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... --- --- =rd =rd --- --- ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ...
 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 --- --- =rd =rd --- --- ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1

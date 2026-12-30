@@ -497,6 +497,8 @@ export function createPorterBiomes(): BiomeRegistry {
       '*fl': { frame: 'pt_flowers', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
       '#hg': { frame: 'pt_estate_hedge', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
       '#ft': { frame: 'pt_estate_fountain', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '-pk': { frame: 'pt_vendor_lot', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
+      '#tk': { frame: 'pt_vendor_lot', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
       '#cn': { frame: 'pt_cone', origin: { x: 0.5, y: 0.5 }, targetWidth: 48 },
       '*c1': {
         frame: SHARED_CHEST_2D_CLOSED,

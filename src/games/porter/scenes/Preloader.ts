@@ -842,6 +842,129 @@ export class PorterPreloader extends Phaser.Scene {
     this.makeGolfCart('pt_golf_cart_cream', 0xfefce8, 0xd97706);
     this.makeCar('pt_estate_shuttle', 0xf8fafc, 0x0f766e);
 
+    // Chapter 4 Vendor Parking Lot asphalt tile & Toby's full-size Catering Food Truck (4x2 tiles)
+    this.makeTile('pt_vendor_lot', s, s, g => {
+      g.fillStyle(0x334155, 1);
+      g.fillRect(0, 0, s, s);
+      // Subtle asphalt aggregate speckles
+      g.fillStyle(0x475569, 0.55);
+      g.fillRect(6, 10, 4, 3);
+      g.fillRect(28, 22, 5, 3);
+      g.fillRect(14, 36, 4, 3);
+      g.fillStyle(0x1e293b, 0.4);
+      g.fillRect(34, 8, 3, 3);
+      g.fillRect(8, 28, 3, 3);
+      g.lineStyle(1, 0x1e293b, 0.25);
+      g.strokeRect(0.5, 0.5, s - 1, s - 1);
+    });
+
+    // Overhead 4x2 tile Catering Food Truck (196x112): cab on West, serving window + striped awning on North!
+    this.makeTile('pt_toby_food_truck', 196, 112, g => {
+      // Ground drop shadow
+      g.fillStyle(0x000000, 0.42);
+      g.fillRoundedRect(6, 22, 186, 86, 12);
+
+      // Four dark rubber tires peeking slightly past the wheel wells
+      g.fillStyle(0x0f172a, 1);
+      g.fillRoundedRect(24, 15, 22, 8, 3);
+      g.fillRoundedRect(136, 15, 24, 8, 3);
+      g.fillRoundedRect(24, 98, 22, 8, 3);
+      g.fillRoundedRect(136, 98, 24, 8, 3);
+
+      // Chrome front & rear bumpers
+      g.fillStyle(0xcbd5e1, 1);
+      g.fillRoundedRect(2, 27, 8, 66, 3);
+      g.fillRoundedRect(186, 23, 7, 74, 3);
+
+      // Truck Cab (West / left end) — warm cream & crimson
+      g.fillStyle(0xfef2f2, 1);
+      g.fillRoundedRect(8, 22, 46, 76, 10);
+      g.lineStyle(2, 0xb91c1c, 0.95);
+      g.strokeRoundedRect(8, 22, 46, 76, 10);
+      // Hood contour & racing stripes
+      g.fillStyle(0xdc2626, 0.9);
+      g.fillRect(10, 52, 20, 5);
+      g.fillRect(10, 61, 20, 5);
+      // Tinted curved windshield (facing West)
+      g.fillStyle(0x0f172a, 0.92);
+      g.fillRoundedRect(26, 28, 16, 64, 5);
+      g.fillStyle(0x38bdf8, 0.32);
+      g.fillRoundedRect(28, 31, 6, 58, 3);
+      // Side mirrors & bright headlights
+      g.fillStyle(0x94a3b8, 1);
+      g.fillRect(28, 17, 6, 5);
+      g.fillRect(28, 98, 6, 5);
+      g.fillStyle(0xfef08a, 1);
+      g.fillRect(7, 29, 3, 10);
+      g.fillRect(7, 81, 3, 10);
+
+      // Main Kitchen Box Body (East / right 3 tiles)
+      g.fillStyle(0xf8fafc, 1);
+      g.fillRoundedRect(48, 19, 140, 82, 8);
+      // Bold crimson catering trim stripe along sides
+      g.fillStyle(0xdc2626, 1);
+      g.fillRect(50, 21, 136, 7);
+      g.fillRect(50, 92, 136, 7);
+      g.lineStyle(2, 0x991b1b, 0.95);
+      g.strokeRoundedRect(48, 19, 140, 82, 8);
+
+      // Stainless-steel roof vents, AC shroud & subtle seam lines
+      g.fillStyle(0xe2e8f0, 1);
+      g.fillRoundedRect(56, 32, 124, 56, 5);
+      g.lineStyle(1, 0x94a3b8, 0.65);
+      g.lineBetween(98, 32, 98, 88);
+      g.lineBetween(140, 32, 140, 88);
+      // Roof AC unit (rear-west)
+      g.fillStyle(0xcbd5e1, 1);
+      g.fillRoundedRect(62, 42, 28, 36, 4);
+      g.lineStyle(1.5, 0x64748b, 0.9);
+      g.strokeRoundedRect(62, 42, 28, 36, 4);
+      g.fillStyle(0x475569, 0.7);
+      g.fillRect(67, 48, 18, 4);
+      g.fillRect(67, 56, 18, 4);
+      g.fillRect(67, 64, 18, 4);
+      // Kitchen exhaust hood fan (east)
+      g.fillStyle(0x94a3b8, 1);
+      g.fillRoundedRect(148, 46, 24, 28, 4);
+      g.fillStyle(0x334155, 0.85);
+      g.fillCircle(160, 60, 8);
+      g.lineStyle(1.5, 0xe2e8f0, 0.9);
+      g.strokeCircle(160, 60, 8);
+      // Rear red taillights
+      g.fillStyle(0xef4444, 1);
+      g.fillRect(186, 28, 3, 10);
+      g.fillRect(186, 82, 3, 10);
+
+      // NORTH SERVING WINDOW & RED-AND-CREAM STRIPED AWNING (centered over x = 25..26 -> px 76..158)
+      // Warm glowing interior kitchen window opening
+      g.fillStyle(0x451a03, 1);
+      g.fillRoundedRect(82, 14, 76, 18, 3);
+      g.fillStyle(0xfef3c7, 0.95);
+      g.fillRoundedRect(85, 16, 70, 12, 2);
+      // Stainless flip-out serving counter ledge on the very north edge
+      g.fillStyle(0xe2e8f0, 1);
+      g.fillRoundedRect(80, 10, 80, 6, 2);
+      g.lineStyle(1, 0x64748b, 0.9);
+      g.strokeRoundedRect(80, 10, 80, 6, 2);
+      // Little food tray + condiment dots on the counter shelf
+      g.fillStyle(0xf59e0b, 1);
+      g.fillRoundedRect(92, 11, 12, 4, 1);
+      g.fillStyle(0xef4444, 1);
+      g.fillCircle(144, 13, 1.8);
+      g.fillStyle(0xfacc15, 1);
+      g.fillCircle(149, 13, 1.8);
+
+      // Scalloped red-and-cream pop-out awning overhanging the north serving window
+      g.fillStyle(0xef4444, 1);
+      g.fillRoundedRect(76, 1, 88, 11, 3);
+      g.fillStyle(0xfef2f2, 0.96);
+      for (let ax = 82; ax < 158; ax += 14) {
+        g.fillRect(ax, 1, 7, 11);
+      }
+      g.lineStyle(1.5, 0x991b1b, 0.95);
+      g.strokeRoundedRect(76, 1, 88, 11, 3);
+    });
+
     // Chapter 4 NPCs (Cousin Toby, Estate Hosts, & Prep Kitchen Chefs)
     this.makePerson('pt_npc_toby', 0xef4444, 0xfef08a, false);
     this.makePerson('pt_npc_gwen', 0x14b8a6, 0xfde68a, false);

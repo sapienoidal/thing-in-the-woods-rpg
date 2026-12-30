@@ -449,8 +449,8 @@ export const PORTER_FOOD_COUNTERS: Record<PorterFoodCounterId, PorterFoodCounter
     npcName: 'Cousin Toby',
     npcRole: 'Chaotic Pop-Up Catering Chef',
     npcTexture: 'pt_npc_toby',
-    npcPos: { x: 26, y: 31 },
-    recoveryPos: { x: 26, y: 32 },
+    npcPos: { x: 26, y: 32 },
+    recoveryPos: { x: 26, y: 31 },
     menu: [
       {
         id: 'toby_staff_espresso',
@@ -1443,10 +1443,10 @@ export const PORTER_LOCATIONS: Record<PorterLocationId, PorterLocationConfig> = 
     buildingName: "Toby's Catering Food Truck",
     shortLabel: "Toby's Truck",
     npcName: 'Cousin Toby',
-    npcRole: 'Chaotic Pop-Up Catering Chef',
+    npcRole: 'Chaotic Pop-Up Catering Chef (Order Window)',
     npcTexture: 'pt_npc_toby',
-    npcPos: { x: 26, y: 31 },
-    spawnPos: { x: 26, y: 32 },
+    npcPos: { x: 26, y: 32 },
+    spawnPos: { x: 26, y: 31 },
     buildingRect: { minX: 22, minY: 29, maxX: 29, maxY: 34 },
     markerColor: '#ef4444',
     deliveryResponses: {
@@ -2975,7 +2975,7 @@ export function createPorterRealmManager(
     name: 'Hawthorne Botanical Estate & Park Gala',
     defaultBiome: 'botanical-estate',
     defaultTile: '^t1',
-    playerSpawn: { x: 26, y: 32 },
+    playerSpawn: { x: 26, y: 31 },
     chests: [
       {
         id: 'es_west_hedge_chest',
