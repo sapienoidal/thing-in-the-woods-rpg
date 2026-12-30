@@ -273,9 +273,9 @@ export class PedestrianSystem {
       return;
     }
 
-    // Chapter 4 Surface: Strolling Botanical Gala Guests along promenade & fountain paths (wobble fragile trays if bumped!)
-    if (this.scenario.estateMode) {
-      const guestPresets: Array<{
+    // Chapter 4 Touring Circuit: Density-scaled pedestrians (calm West Park -> brisk Center Arts -> busy East Downtown!)
+    if (this.scenario.chapter === 'chapter4') {
+      const tourPresets: Array<{
         axis: 'x' | 'y';
         fixedCoord: number;
         startPos: number;
@@ -285,14 +285,18 @@ export class PedestrianSystem {
         speed: number;
         tex: string;
       }> = [
-        { axis: 'y', fixedCoord: 14.5, startPos: 17.5, minPos: 14.2, maxPos: 24.5, dir: 1, speed: 30, tex: 'pt_ped_1' },
-        { axis: 'y', fixedCoord: 19.5, startPos: 21.5, minPos: 14.2, maxPos: 24.5, dir: -1, speed: 32, tex: 'pt_npc_diane' },
-        { axis: 'x', fixedCoord: 10.5, startPos: 8.5, minPos: 5.0, maxPos: 12.5, dir: 1, speed: 28, tex: 'pt_npc_marcus' },
-        { axis: 'x', fixedCoord: 10.5, startPos: 25.0, minPos: 21.5, maxPos: 29.0, dir: -1, speed: 28, tex: 'pt_npc_priya' },
-        { axis: 'x', fixedCoord: 28.5, startPos: 10.0, minPos: 5.0, maxPos: 13.0, dir: 1, speed: 26, tex: 'pt_ped_2' },
-        { axis: 'x', fixedCoord: 28.5, startPos: 24.0, minPos: 21.5, maxPos: 29.0, dir: -1, speed: 26, tex: 'pt_npc_devon' }
+        // Low-Density West Park: 1 relaxed stroller
+        { axis: 'y', fixedCoord: 16.5, startPos: 20.0, minPos: 13.5, maxPos: 27.5, dir: 1, speed: 26, tex: 'pt_ped_1' },
+        // Mid-Density Center Arts Row: 2 brisk pedestrians along Central Connector sidewalks
+        { axis: 'y', fixedCoord: 26.5, startPos: 18.0, minPos: 13.0, maxPos: 28.0, dir: 1, speed: 36, tex: 'pt_npc_diane' },
+        { axis: 'y', fixedCoord: 29.5, startPos: 24.0, minPos: 13.0, maxPos: 28.0, dir: -1, speed: 38, tex: 'pt_ped_2' },
+        // High-Density East Downtown Plaza: 4 hustling office commuters (wobble fragile platters!)
+        { axis: 'y', fixedCoord: 38.5, startPos: 16.0, minPos: 13.0, maxPos: 28.5, dir: 1, speed: 46, tex: 'pt_npc_marcus' },
+        { axis: 'y', fixedCoord: 39.5, startPos: 26.0, minPos: 13.0, maxPos: 28.5, dir: -1, speed: 48, tex: 'pt_npc_priya' },
+        { axis: 'x', fixedCoord: 12.5, startPos: 42.0, minPos: 38.5, maxPos: 47.5, dir: 1, speed: 44, tex: 'pt_npc_devon' },
+        { axis: 'x', fixedCoord: 32.5, startPos: 45.0, minPos: 38.5, maxPos: 47.5, dir: -1, speed: 44, tex: 'pt_ped_1' }
       ];
-      for (const g of guestPresets) {
+      for (const g of tourPresets) {
         const x = g.axis === 'x' ? g.startPos * s : g.fixedCoord * s;
         const y = g.axis === 'y' ? g.startPos * s : g.fixedCoord * s;
         const sprite = this.scene.add.image(x, y, g.tex).setOrigin(0.5, 0.5).setDepth(1400);

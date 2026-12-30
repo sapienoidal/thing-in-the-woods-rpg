@@ -724,10 +724,12 @@ export const porterGame: GameDefinition = {
         const isCh4 = t.activeChapter === 'chapter4';
         if (zonesPillEl) {
           if (isCh4) {
-            zonesPillEl.textContent =
-              t.currentRealmId === 'estate-prep-kitchen-realm'
-                ? 'Ch. 4 · Prep Kitchen'
-                : 'Ch. 4 · Botanical Estate';
+            const ft = t.foodTruckStatus;
+            zonesPillEl.textContent = ft
+              ? ft.state === 'parked'
+                ? `Ch. 4 · ${ft.currentBayName.replace(' Vendor Lot', '')} (${ft.secondsRemaining}s)`
+                : `Ch. 4 · 🚚 → ${ft.nextBayName.replace(' Vendor Lot', '')}`
+              : 'Ch. 4 · Food Truck Tour';
           } else if (isCh3) {
             zonesPillEl.textContent =
               t.currentRealmId === 'midtown-subway-realm' ? 'Ch. 3 · Subway Concourse' : 'Ch. 3 · Metro Midtown';
@@ -747,11 +749,15 @@ export const porterGame: GameDefinition = {
         if (jobSubtitleEl) {
           if (isFreeRoam) {
             if (isCh4) {
+              const ft = t.foodTruckStatus;
+              const truckLine = ft
+                ? ft.state === 'parked'
+                  ? `Toby parked at ${ft.currentBayName} (${ft.secondsRemaining}s → ${ft.nextBayName.replace(' Vendor Lot', '')})`
+                  : `Toby driving clockwise → ${ft.nextBayName}`
+                : 'Touring Circuit';
               jobSubtitleEl.textContent = t.trackedLeadLabel
-                ? `Botanical Estate — Navigate to ${t.trackedLeadLabel}`
-                : t.currentRealmId === 'estate-prep-kitchen-realm'
-                ? 'Estate Underground Prep Kitchen — Golf-cart-free shortcuts to NW/NE/SW/SE gala venues'
-                : `Hawthorne Botanical Estate — Build Toby's Catering Truck Rep (${t.cateringReputation}/${t.cateringRepGoal} ★)`;
+                ? `Food Truck Tour — Navigate to ${t.trackedLeadLabel} (${truckLine})`
+                : `${truckLine} · Truck Rep ${t.cateringReputation}/${t.cateringRepGoal} ★`;
             } else if (isCh3) {
               jobSubtitleEl.textContent = t.trackedLeadLabel
                 ? `Metro Midtown — Navigate to ${t.trackedLeadLabel}`
@@ -759,7 +765,7 @@ export const porterGame: GameDefinition = {
                 ? 'Midtown Subway Concourse — Traffic-free underground shortcuts to NW/NE/SW/SE towers'
                 : t.chapter3Complete
                 ? 'Metro Midtown Downtown — Big skyscrapers, 4-lane expressways & Subway Concourse shortcuts'
-                : `Metro Midtown Downtown — Renew Toby's lease & save $${t.estatePassGoal} for the Botanical Estate Pass`;
+                : `Metro Midtown — Deposit $${t.estatePassGoal} at First National Bank (Galleria) to refurbish Toby's Truck`;
             } else if (isCh2) {
               jobSubtitleEl.textContent = t.trackedLeadLabel
                 ? `Port Mercer — Navigate to ${t.trackedLeadLabel}`
@@ -791,7 +797,7 @@ export const porterGame: GameDefinition = {
               : '🚌 Return to Maple Ave'
             : t.activeChapter === 'chapter3'
             ? t.chapter3Complete
-              ? '🌿 Go to Botanical Estate'
+              ? '🚚 Go to Food Truck Tour'
               : '🚌 Return to Maple Ave'
             : '🚌 Return to Maple Ave';
         const nextDestLabelFull =
@@ -803,7 +809,7 @@ export const porterGame: GameDefinition = {
               : '🚌 Use Pass → Return to Maple Ave (Ch. 1)'
             : t.activeChapter === 'chapter3'
             ? t.chapter3Complete
-              ? '🌿 Use Estate Pass → Botanical Estate (Ch. 4)'
+              ? "🚚 Hit the Road → Toby's Food Truck Tour (Ch. 4)"
               : '🚌 Use Pass → Return to Maple Ave (Ch. 1)'
             : '🚌 Use Pass → Return to Maple Ave (Ch. 1)';
         if (busTravelBtn) {
@@ -822,9 +828,9 @@ export const porterGame: GameDefinition = {
           goalTitleEl.textContent = isCh4
             ? "🚚 Toby's Truck Rep (Ch. 4)"
             : isCh3 && !t.chapter3Complete
-            ? '🌿 Estate Shuttle Pass (Ch. 3)'
+            ? '🏦 Truck Refurb Fund (Ch. 3)'
             : t.chapter3Complete
-            ? '🌿 All-District Express Pass'
+            ? '🚚 All 4 Chapters Unlocked'
             : t.chapter2Complete
             ? '🚇 All-District Rail & Bus Pass'
             : isCh2
@@ -892,7 +898,7 @@ export const porterGame: GameDefinition = {
             goalBar.style.width = `${pct}%`;
             goalBar.classList.toggle('ready', ready);
             goalVal.textContent = ready
-              ? 'Ready at Grand Central!'
+              ? 'Deposit at First Bank!'
               : `${formatMoney(Math.max(0, t.bankBalance))} / $${t.estatePassGoal}`;
             goalVal.classList.toggle('ready', ready);
           } else if (t.chapter3Complete) {
@@ -1033,18 +1039,21 @@ export const porterGame: GameDefinition = {
           } else if (t.trackedLeadLabel) {
             mobObjectiveEl.textContent = `→ ${t.trackedLeadLabel}`;
           } else if (isCh4) {
+            const ft = t.foodTruckStatus;
             mobObjectiveEl.textContent =
-              t.currentRealmId === 'estate-prep-kitchen-realm'
-                ? '🧑‍🍳 Prep Kitchen'
-                : t.cateringReputation >= t.cateringRepGoal
-                ? '🏆 5-Star Gala Caterer!'
-                : `🌿 Estate · 🚚 ${t.cateringReputation}/${t.cateringRepGoal} ★`;
+              t.cateringReputation >= t.cateringRepGoal
+                ? '🏆 5-Star Touring Truck!'
+                : ft && ft.state === 'driving'
+                ? `🚚 → ${ft.nextBayName.replace(' Vendor Lot', '')} · ${t.cateringReputation}★`
+                : ft
+                ? `🚚 ${ft.currentBayName.replace(' Vendor Lot', '')} (${ft.secondsRemaining}s) · ${t.cateringReputation}★`
+                : `🚚 Tour · ${t.cateringReputation}/${t.cateringRepGoal} ★`;
           } else if (isCh3) {
             mobObjectiveEl.textContent =
               t.currentRealmId === 'midtown-subway-realm'
                 ? '🚇 Subway Concourse'
                 : !t.chapter3Complete && t.bankBalance >= t.estatePassGoal
-                ? '🌿 Buy Estate Pass ($200)!'
+                ? '🏦 Deposit $200 at First Bank!'
                 : '🚇 Metro Midtown';
           } else if (isCh2) {
             mobObjectiveEl.textContent =

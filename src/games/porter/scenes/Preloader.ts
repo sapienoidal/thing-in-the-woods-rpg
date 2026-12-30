@@ -965,9 +965,12 @@ export class PorterPreloader extends Phaser.Scene {
       g.strokeRoundedRect(76, 1, 88, 11, 3);
     });
 
-    // Chapter 4 NPCs (Cousin Toby, Estate Hosts, & Prep Kitchen Chefs)
+    // Chapter 3 Bank Teller & Chapter 4 Touring Circuit NPCs
+    this.makePerson('pt_npc_nora', 0x059669, 0xfef3c7, false);
     this.makePerson('pt_npc_toby', 0xef4444, 0xfef08a, false);
     this.makePerson('pt_npc_gwen', 0x14b8a6, 0xfde68a, false);
+    this.makePerson('pt_npc_hannah', 0x16a34a, 0xfef08a, false);
+    this.makePerson('pt_npc_marco', 0xd97706, 0xfde68a, false);
     this.makePerson('pt_npc_camille', 0xf472b6, 0xfef3c7, false);
     this.makePerson('pt_npc_miles', 0x6366f1, 0xfdba74, false);
     this.makePerson('pt_npc_beatrice', 0x10b981, 0xf1f5f9, false);

@@ -570,7 +570,7 @@ export function createPorterBiomes(): BiomeRegistry {
         facadeFrame: 'pt_roof_terracotta_edge',
         doorFrame: 'pt_glass_door'
       },
-      // Cousin Toby's Catering Food Truck & Prep Courtyard (festive crimson-striped awning)
+      // Cousin Toby's Roadside Garage (warm crimson-roofed service shop)
       r1: {
         family: 'r1',
         renderMode: 'modular',
@@ -579,6 +579,39 @@ export function createPorterBiomes(): BiomeRegistry {
         backWallFrame: 'pt_brick_wall',
         roofFrame: 'pt_roof_diner',
         facadeFrame: 'pt_roof_diner_edge',
+        doorFrame: 'pt_glass_door'
+      },
+      // Mid-Density Brick Rowhouses & Arts Strip
+      h1: {
+        family: 'h1',
+        renderMode: 'modular',
+        floorFrame: 'pt_lobby_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_brick_wall',
+        roofFrame: 'pt_roof_brownstone',
+        facadeFrame: 'pt_roof_brownstone_edge',
+        doorFrame: 'pt_glass_door'
+      },
+      // High-Density Downtown Apex Financial Tower
+      t1: {
+        family: 't1',
+        renderMode: 'modular',
+        floorFrame: 'pt_mt_lobby_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_slate_wall',
+        roofFrame: 'pt_roof_pinnacle',
+        facadeFrame: 'pt_roof_pinnacle_edge',
+        doorFrame: 'pt_glass_door'
+      },
+      // High-Density Downtown Skyline Exchange Plaza
+      v1: {
+        family: 'v1',
+        renderMode: 'modular',
+        floorFrame: 'pt_mt_marble_floor',
+        facadeFloorFrame: 'pt_wall_footing',
+        backWallFrame: 'pt_slate_wall',
+        roofFrame: 'pt_roof_vanguard',
+        facadeFrame: 'pt_roof_vanguard_edge',
         doorFrame: 'pt_glass_door'
       }
     },

@@ -1,0 +1,58 @@
+# ==============================================================================
+# Segment: Porter Chapter 4 — Toby's Food Truck Touring Circuit (56x42)
+# ==============================================================================
+# Continuous multi-density city loop where Toby's Food Truck physically drives
+# clockwise between 3 Vendor Parking Bays across Low, Mid, and High densities!
+#   West   (cols 3..18)  : Low-Density Botanical Park & Growers' Market
+#   Center (cols 19..36) : Mid-Density Brick Arts & Spice District
+#   East   (cols 37..52) : High-Density Downtown Financial Plaza
+#   Vendor Parking Bays (-pk):
+#     - Bay 1 Parkside (SW)  : cols 9..16, rows 33..38  (window 13,35)
+#     - Bay 2 Arts Row (Mid) : cols 18..25, rows 13..18 (window 22,15)
+#     - Bay 3 Downtown (E)   : cols 40..47, rows 22..27 (window 44,24)
+# ==============================================================================
+PROJECTION: orthographic
+BIOME: botanical-estate
+
+^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... --- =rd =rd --- ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ...
+... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 --- =rd =rd --- ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1
+^t1 ... #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg =bz =bz #hg #hg #hg #hg #hg #hg #hg #hg #hg #cn #cn #cn #cn #cn #cn #cn #cn #cn #cn #cn #cn #cn #cn #cn #cn ^t1 ...
+... ^t1 #hg ... ... ... ... ... ... |o1 |o1 |o1 |o1 |o1 |o1 #o1 ... ... ... ... ... ... ... ... ... ... --- =rd =rd --- |d1 |d1 |d1 |d1 |d1 |d1 #d1 ... --- --- |f1 |f1 |f1 |f1 |f1 |f1 |f1 #f1 --- --- --- --- --- #cn ... ^t1
+^t1 ... #hg ... ... ... ... ... ... |o1 _o1 _o1 _o1 _o1 _o1 #o1 ... ... ... ... ... ... ... ... ... ... --- =rd =rd --- |d1 _d1 _d1 _d1 _d1 _d1 #d1 ... --- --- |f1 _f1 _f1 _f1 _f1 _f1 _f1 #f1 --- --- --- --- --- #cn ^t1 ...
+... ^t1 #hg ... ^t1 ... ... ... ... |o1 _o1 _o1 _o1 _o1 _o1 #o1 ... ^t1 ... ... *fl ... ... ... ... ... --- =rd =rd --- |d1 _d1 _d1 _d1 _d1 _d1 #d1 ... --- --- |f1 _f1 _f1 _f1 _f1 _f1 _f1 #f1 --- --- --- --- --- #cn ... ^t1
+^t1 ... #hg ... ... ... *fl ... ... |o1 _o1 _o1 _o1 _o1 _o1 #o1 ... ... ... ... ... ... ... *b1 ... ... --- =rd =rd --- |d1 _d1 _d1 _d1 _d1 _d1 #d1 ... --- --- |f1 _f1 _f1 _f1 _f1 _f1 _f1 #f1 --- --- --- --- --- #cn ^t1 ...
+... ^t1 #hg ... ... ... ... ... ... |o1 _o1 _o1 _o1 _o1 _o1 #o1 ... ... ... ... ... ^t1 ... ... ... ... --- =rd =rd --- |d1 _d1 _d1 _d1 _d1 _d1 #d1 ... --- --- |f1 _f1 _f1 _f1 _f1 _f1 _f1 #f1 --- --- --- --- --- #cn ... ^t1
+^t1 ... #hg ... ... ... ... ... ... #o1 #o1 #o1 +o1 #o1 #o1 #o1 ... ... ... ... ... ... ... ... ... ... --- =rd =rd --- #d1 #d1 #d1 +d1 #d1 #d1 #d1 ... --- --- #f1 #f1 #f1 +f1 +f1 #f1 #f1 #f1 --- --- --- --- --- #cn ^t1 ...
+--- --- #hg --- --- =ce =ce --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- =ce =ce --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- =ce =ce --- --- #cn --- ---
+=rd =rd =bz =rd =cw =in =in =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =in =in =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =in =in =cw =rd =bz =rd =rd
+=rd =rd =bz =rd =cw =in =in =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =in =in =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =in =in =cw =rd =bz =rd =rd
+--- --- #hg --- --- =ce =ce --- --- --- --- --- --- --- --- --- --- --- --- --- -pk -pk -pk -pk --- --- --- =ce =ce --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- =ce =ce --- --- #cn --- ---
+... ^t1 #hg ... --- =rd =rd --- ... ... ... ... ... ... ... ... --- --- -pk -pk -pk -pk -pk -pk -pk -pk --- =rd =rd --- ... ... ... ... ... ... ... ... --- --- |t1 |t1 |t1 +t1 +t1 |t1 |t1 #t1 --- =rd =rd --- --- #cn ... ^t1
+^t1 ... #hg ... --- =rd =rd --- *fl ... ... ... ... ... *fl ... --- --- -pk -pk -pk -pk -pk -pk -pk -pk --- =rd =rd *b1 ... |h1 |h1 |h1 |h1 |h1 #h1 ... --- --- |t1 _t1 _t1 _t1 _t1 _t1 _t1 #t1 --- =rd =rd --- --- #cn ^t1 ...
+... ^t1 #hg ... --- =rd =rd --- ... ... ... ... ... ... ... ... --- --- -pk -pk -pk -pk -pk -pk -pk -pk --- =rd =rd --- ... |h1 _h1 _h1 _h1 _h1 #h1 ... --- --- |t1 _t1 _t1 _t1 _t1 _t1 _t1 #t1 --- =rd =rd --- --- #cn ... ^t1
+^t1 ... #hg ... --- =rd =rd --- ... |b1 |b1 |b1 |b1 |b1 |b1 #b1 --- --- -pk -pk -pk -pk -pk -pk -pk -pk --- =rd =rd --- ... |h1 _h1 _h1 _h1 _h1 #h1 ... --- --- |t1 _t1 _t1 _t1 _t1 _t1 _t1 #t1 --- =rd =rd --- --- #cn ^t1 ...
+... ^t1 #hg ... --- =rd =rd --- ... |b1 _b1 _b1 _b1 _b1 _b1 #b1 --- --- -pk -pk -pk -pk -pk -pk -pk -pk --- =rd =rd --- ... |h1 _h1 _h1 _h1 _h1 #h1 ... --- --- |t1 _t1 _t1 _t1 _t1 _t1 _t1 #t1 --- =rd =rd --- --- #cn ... ^t1
+^t1 ... #hg ... --- =rd =rd --- ... |b1 _b1 _b1 _b1 _b1 _b1 #b1 --- --- -pk -pk -pk -pk -pk -pk -pk -pk --- =rd =rd --- ... #h1 #h1 #h1 #h1 #h1 #h1 ... --- --- #t1 #t1 #t1 #t1 #t1 #t1 #t1 #t1 --- =rd =rd --- --- #cn ^t1 ...
+... ^t1 #hg ... --- =rd =rd --- ... |b1 _b1 _b1 _b1 _b1 _b1 +b1 --- --- ... ... ... ... ... ... ... ... --- =rd =rd --- ... ... ... ... ... ... ... ... --- *b1 --- --- --- --- --- --- --- --- --- =rd =rd *fl --- #cn ... ^t1
+^t1 ... #hg ... --- =rd =rd --- --- |b1 _b1 _b1 _b1 _b1 _b1 +b1 --- --- --- --- --- --- --- --- --- --- --- =rd =rd --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- =rd =rd --- --- #cn ^t1 ...
+... ^t1 #hg ... --- =rd =rd --- ... |b1 _b1 _b1 _b1 _b1 _b1 #b1 --- --- ... ... ... ... ... ... ... ... --- =rd =rd --- *b1 ... ... ... *fl ... ... ... --- --- --- --- --- --- --- --- --- --- --- =rd =rd --- --- #cn ... ^t1
+^t1 ... #hg ... --- =rd =rd --- ... #b1 #b1 #b1 #b1 #b1 #b1 #b1 --- --- ... |s1 |s1 |s1 |s1 |s1 |s1 #s1 --- =rd =rd --- ... ... ... ... ... ... ... ... --- --- -pk -pk -pk -pk -pk -pk -pk -pk --- =rd =rd --- --- #cn ^t1 ...
+... ^t1 #hg ... --- =rd =rd --- ... ... ... ... ... ... ... ... --- --- ... |s1 _s1 _s1 _s1 _s1 _s1 #s1 --- =rd =rd --- ... |h1 |h1 |h1 |h1 |h1 #h1 ... --- --- -pk -pk -pk -pk -pk -pk -pk -pk --- =rd =rd --- --- #cn ... ^t1
+^t1 ... #hg ... --- =rd =rd --- *fl ... ... ... ... ... *fl ... --- --- ... |s1 _s1 _s1 _s1 _s1 _s1 #s1 --- =rd =rd --- ... |h1 _h1 _h1 _h1 _h1 #h1 ... --- --- -pk -pk -pk -pk -pk -pk -pk -pk -pk =rd =rd --- --- #cn ^t1 ...
+... ^t1 #hg ... --- =rd =rd --- ... ... ... ... #ft ... ... ... --- --- ... |s1 _s1 _s1 _s1 _s1 _s1 +s1 --- =rd =rd --- ... |h1 _h1 _h1 _h1 _h1 #h1 ... --- --- -pk -pk -pk -pk -pk -pk -pk -pk -pk =rd =rd --- --- #cn ... ^t1
+^t1 ... #hg ... --- =rd =rd --- *b1 ... ... ... ... ... *b1 ... --- --- ... |s1 _s1 _s1 _s1 _s1 _s1 +s1 --- =rd =rd --- ... |h1 _h1 _h1 _h1 _h1 #h1 ... --- --- -pk -pk -pk -pk -pk -pk -pk -pk -pk =rd =rd --- --- #cn ^t1 ...
+... ^t1 #hg ... --- =rd =rd --- ... ... ... ... ... ... ... ... --- --- ... |s1 _s1 _s1 _s1 _s1 _s1 #s1 --- =rd =rd --- ... #h1 #h1 #h1 #h1 #h1 #h1 ... --- --- -pk -pk -pk -pk -pk -pk -pk -pk --- =rd =rd --- --- #cn ... ^t1
+^t1 ... #hg ... --- =rd =rd --- ... ... ... ... ... ... ... ... --- --- ... #s1 #s1 #s1 #s1 #s1 #s1 #s1 --- =rd =rd --- ... ... ... ... ... ... ... ... --- *b1 --- --- --- --- --- --- --- --- --- =rd =rd --- --- #cn ^t1 ...
+--- --- #hg --- --- =ce =ce --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- =ce =ce --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- =ce =ce --- --- #cn --- ---
+=rd =rd =bz =rd =cw =in =in =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =in =in =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =in =in =cw =rd =bz =rd =rd
+=rd =rd =bz =rd =cw =in =in =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =in =in =cw =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =rd =cw =in =in =cw =rd =bz =rd =rd
+--- --- #hg --- --- =ce =ce --- --- --- --- -pk -pk -pk -pk --- --- --- --- --- --- --- --- --- --- --- --- =ce =ce --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- =ce =ce --- --- #cn --- ---
+... ^t1 #hg ... ... ... ... ... ... -pk -pk -pk -pk -pk -pk -pk -pk ... ... ... ... ... ... ... ... ... --- =rd =rd --- |r1 |r1 |r1 +r1 |r1 |r1 #r1 ... --- --- |v1 |v1 |v1 +v1 +v1 |v1 |v1 #v1 --- --- --- --- --- #cn ... ^t1
+^t1 ... #hg ... ... ... ... ... ... -pk -pk -pk -pk -pk -pk -pk -pk ... ... ... ... ... ... ... ... ... --- =rd =rd --- |r1 _r1 _r1 _r1 _r1 _r1 #r1 ... --- --- |v1 _v1 _v1 _v1 _v1 _v1 _v1 #v1 --- --- --- --- --- #cn ^t1 ...
+... ^t1 #hg ... ... ... ... ... ... -pk -pk -pk -pk -pk -pk -pk -pk ... ... ... ... ... ... ... ... ... --- =rd =rd --- |r1 _r1 _r1 _r1 _r1 _r1 #r1 ... --- --- |v1 _v1 _v1 _v1 _v1 _v1 _v1 #v1 --- --- --- --- --- #cn ... ^t1
+^t1 ... #hg ... ... ... ... ... ... -pk -pk -pk -pk -pk -pk -pk -pk ... ... ... ... ... ... ... ... ... --- =rd =rd --- |r1 _r1 _r1 _r1 _r1 _r1 #r1 ... --- --- |v1 _v1 _v1 _v1 _v1 _v1 _v1 #v1 --- --- --- --- --- #cn ^t1 ...
+... ^t1 #hg ... ... ... ... ... ... -pk -pk -pk -pk -pk -pk -pk -pk ... ... ... ... ... ... ... ... ... --- =rd =rd --- |r1 _r1 _r1 _r1 _r1 _r1 #r1 ... --- --- |v1 _v1 _v1 _v1 _v1 _v1 _v1 #v1 --- --- --- --- --- #cn ... ^t1
+^t1 ... #hg ... ... ... ... ... ... -pk -pk -pk -pk -pk -pk -pk -pk ... ... ... ... ... ... ... ... ... --- =rd =rd --- #r1 #r1 #r1 #r1 #r1 #r1 #r1 ... --- --- #v1 #v1 #v1 #v1 #v1 #v1 #v1 #v1 --- --- --- --- --- #cn ^t1 ...
+... ^t1 #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg #hg =bz =bz #hg #hg #hg #hg #hg #hg #hg #hg #hg #cn #cn #cn #cn #cn #cn #cn #cn #cn #cn #cn #cn #cn #cn #cn #cn ... ^t1
+^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... --- =rd =rd --- ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ...
+... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 --- =rd =rd --- ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1 ... ^t1

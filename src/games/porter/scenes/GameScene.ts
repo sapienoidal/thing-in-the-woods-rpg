@@ -3,17 +3,17 @@ import { ChestController, GridMap, OrthographicProjection } from '../../../share
 import { createPorterSemantics } from '../config/semantics';
 import { createPorterBiomes } from '../config/biomes';
 import {
-  BOTANICAL_ESTATE_SCENARIO,
   BUS_DEPOT_POSTER_POS,
   CHAPTER1_BUS_TICKET_COST,
   CHAPTER1_INITIAL_BANK,
   CHAPTER1_INITIAL_HEALTH,
   CHAPTER2_MIN_PET_FEEDINGS,
   CHAPTER2_RAIL_PASS_COST,
-  CHAPTER3_ESTATE_PASS_COST,
+  CHAPTER3_TRUCK_DEPOSIT_COST,
   CHAPTER4_REPUTATION_GOAL,
   createPorterRealmManager,
   DeliveryRatingTier,
+  FOOD_TRUCK_TOUR_SCENARIO,
   getPorterJob,
   MAPLE_AVENUE_SCENARIO,
   METRO_MIDTOWN_SCENARIO,
@@ -37,6 +37,11 @@ import { SignalColor, TrafficSystem, TrafficViolationKind } from '../systems/Tra
 import { PedestrianSystem } from '../systems/PedestrianSystem';
 import { SmogCloudSystem } from '../systems/SmogCloudSystem';
 import { FoodCartSystem } from '../systems/FoodCartSystem';
+import {
+  FOOD_TRUCK_BAYS,
+  FoodTruckCircuitSystem,
+  FoodTruckStatusSnapshot
+} from '../systems/FoodTruckCircuitSystem';
 import { ExposureZone, WeatherMode, WeatherShadeSystem } from '../systems/WeatherShadeSystem';
 
 export type DeliveryPhase = 'free_roam' | 'awaiting_pickup' | 'in_transit' | 'delivered' | 'failed';
@@ -114,6 +119,7 @@ export interface MinimapDynamicSnapshot {
   trackedLeadPos: { x: number; y: number; label: string } | null;
   foodCounterHealPins: Array<{ x: number; y: number; isPrimaryDiner: boolean }>;
   foodCartPos: { x: number; y: number } | null;
+  foodTruckPos: { x: number; y: number; parked: boolean; windowGrid: { x: number; y: number } } | null;
   busTicketReadyPin: { x: number; y: number } | null;
 }
 
@@ -133,6 +139,7 @@ export interface PorterTelemetry {
   chapter3Complete: boolean;
   cateringReputation: number;
   cateringRepGoal: number;
+  foodTruckStatus: FoodTruckStatusSnapshot | null;
   petFoodPacks: number;
   petHunger: number;
   petsFedCount: number;
@@ -263,6 +270,7 @@ export class PorterGameScene extends Phaser.Scene {
   private pedestrians!: PedestrianSystem;
   private smogClouds!: SmogCloudSystem;
   private foodCart!: FoodCartSystem;
+  private foodTruckCircuit!: FoodTruckCircuitSystem;
   private weatherShade!: WeatherShadeSystem;
   private wasInSmog: boolean = false;
   private smogAlertCooldownMs: number = 0;
@@ -279,8 +287,6 @@ export class PorterGameScene extends Phaser.Scene {
   private metroTowerExteriorLabel?: Phaser.GameObjects.Text;
   private pmLabels: Array<{ text: Phaser.GameObjects.Text; rect?: { minX: number; minY: number; maxX: number; maxY: number } }> = [];
   private walkupLabels: Phaser.GameObjects.Text[] = [];
-  private foodTruckSprite?: Phaser.GameObjects.Image;
-  private vendorLotGraphics?: Phaser.GameObjects.Graphics;
   private beaconGraphics!: Phaser.GameObjects.Graphics;
 
   private hud?: PorterHUDCallbacks;
@@ -382,12 +388,12 @@ export class PorterGameScene extends Phaser.Scene {
       realmId === 'maple-avenue-realm' ||
       realmId === 'port-mercer-realm' ||
       realmId === 'metro-midtown-realm' ||
-      realmId === 'botanical-estate-realm'
+      realmId === 'food-truck-circuit-realm'
     );
   }
 
   private getScenarioForChapter(chapter: PorterChapterId): PorterScenarioConfig {
-    if (chapter === 'chapter4') return BOTANICAL_ESTATE_SCENARIO;
+    if (chapter === 'chapter4') return FOOD_TRUCK_TOUR_SCENARIO;
     if (chapter === 'chapter3') return METRO_MIDTOWN_SCENARIO;
     if (chapter === 'chapter2') return PORT_MERCER_SCENARIO;
     return MAPLE_AVENUE_SCENARIO;
@@ -471,7 +477,7 @@ export class PorterGameScene extends Phaser.Scene {
     }
     if (chapter === 'chapter4' && !this.career.chapter3Complete) {
       this.hud?.onLog?.(
-        `🌿 Buy the $${CHAPTER3_ESTATE_PASS_COST} Estate Gala Shuttle Pass from Elena at Grand Central Rail Terminal (Ch. 3) first!`,
+        `🏦 Deposit $${CHAPTER3_TRUCK_DEPOSIT_COST} with Nora at Midtown First National Bank (inside Midtown Galleria, Ch. 3) to refurbish Toby's Food Truck first!`,
         'warning'
       );
       return;
@@ -511,15 +517,17 @@ export class PorterGameScene extends Phaser.Scene {
         }
       }
     } else if (chapter === 'chapter4') {
-      for (const esJobId of [
-        'es-jazz-sliders',
-        'es-wedding-cake',
-        'es-palm-canapes',
-        'es-orchid-champagne',
-        'es-gala-finale'
+      for (const ftJobId of [
+        'ft-deliv-park',
+        'ft-deliv-loft',
+        'ft-deliv-apex',
+        'ft-deliv-exchange',
+        'ft-fetch-produce',
+        'ft-fetch-spices',
+        'ft-fetch-cold'
       ]) {
-        if (!this.career.unlockedJobs.includes(esJobId)) {
-          this.career.unlockedJobs.push(esJobId);
+        if (!this.career.unlockedJobs.includes(ftJobId)) {
+          this.career.unlockedJobs.push(ftJobId);
         }
       }
       if (typeof this.career.cateringReputation !== 'number') {
@@ -556,7 +564,7 @@ export class PorterGameScene extends Phaser.Scene {
 
     const spawnPos =
       chapter === 'chapter4'
-        ? PORTER_LOCATIONS.es_toby_truck.spawnPos
+        ? FOOD_TRUCK_BAYS[0].windowGrid
         : chapter === 'chapter3'
         ? PORTER_LOCATIONS.mt_rail_terminal.spawnPos
         : chapter === 'chapter2'
@@ -570,9 +578,9 @@ export class PorterGameScene extends Phaser.Scene {
 
     if (chapter === 'chapter4') {
       const rep = Math.round(this.career.cateringReputation ?? 0);
-      this.spawnFloatingAlert(this.playerX, this.playerY - 24, '🌿 Arrived at Hawthorne Estate!', '#34d399');
+      this.spawnFloatingAlert(this.playerX, this.playerY - 24, "🚚 On the Road with Toby!", '#34d399');
       this.hud?.onLog?.(
-        `🌿 Chapter 4 — Hawthorne Botanical Estate Gala! Talk to Cousin Toby right here at his Catering Truck to haul fragile gala courses & boost Toby's Catering Reputation to ${CHAPTER4_REPUTATION_GOAL} ★ (currently ${rep}/${CHAPTER4_REPUTATION_GOAL})! Use the Underground Prep Kitchen stairs outside to dodge unsignalized golf carts!`,
+        `🚚 Chapter 4 — Toby's Food Truck Tour! Toby's refurbished truck tours clockwise across Low-Density Parkside, Mid-Density Arts Row, and High-Density Downtown Plaza. Run customer orders from his serving window AND supply fetch quests back to his live truck to reach ${CHAPTER4_REPUTATION_GOAL} ★ Reputation (currently ${rep}/${CHAPTER4_REPUTATION_GOAL})!`,
         'success'
       );
     } else if (chapter === 'chapter3') {
@@ -606,14 +614,12 @@ export class PorterGameScene extends Phaser.Scene {
 
     const street = this.isStreetRealm(realmId);
     const isSubway = realmId === 'midtown-subway-realm';
-    const isPrepKitchen = realmId === 'estate-prep-kitchen-realm';
+    const isTourCircuit = realmId === 'food-truck-circuit-realm';
     this.traffic.setScenario(this.scenario);
     this.traffic.setActive(street);
     this.pedestrians.setScenario(this.scenario);
     if (isSubway) {
       this.pedestrians.setSubwayMode(true);
-    } else if (isPrepKitchen) {
-      this.pedestrians.setKitchenMode(true);
     } else {
       this.pedestrians.setSubwayMode(false);
       this.pedestrians.setKitchenMode(false);
@@ -634,6 +640,10 @@ export class PorterGameScene extends Phaser.Scene {
     } else {
       this.foodCart.setScenario(this.scenario);
       this.foodCart.setActive(street);
+    }
+    this.foodTruckCircuit.setActive(isTourCircuit);
+    if (isTourCircuit) {
+      this.foodTruckCircuit.reset(0);
     }
     this.weatherShade.setScenario(this.scenario);
     this.weatherShade.setEnabled(street);
@@ -751,6 +761,19 @@ export class PorterGameScene extends Phaser.Scene {
     this.pedestrians = new PedestrianSystem(this, this.scenario, this.tileSize);
     this.smogClouds = new SmogCloudSystem(this, this.scenario, this.tileSize);
     this.foodCart = new FoodCartSystem(this, this.scenario, this.tileSize, () => this.handleFoodCartClick());
+    this.foodTruckCircuit = new FoodTruckCircuitSystem(
+      this,
+      this.tileSize,
+      () => this.handleFoodTruckClick(),
+      (bay, state) => {
+        if (state === 'driving') {
+          this.hud?.onLog?.(`🚚 Toby's Food Truck pulled out — rolling clockwise to ${bay.name} (${bay.densityLabel})!`, 'system');
+        } else {
+          this.hud?.onLog?.(`🅿️ Toby's Food Truck parked at ${bay.name} (${bay.densityLabel}) — order window is open!`, 'pickup');
+        }
+        this.pushTelemetry(true);
+      }
+    );
 
     this.beaconGraphics = this.add.graphics().setDepth(1650);
 
@@ -1127,14 +1150,6 @@ export class PorterGameScene extends Phaser.Scene {
       this.terrariumSprite.destroy();
       this.terrariumSprite = undefined;
     }
-    if (this.foodTruckSprite) {
-      this.foodTruckSprite.destroy();
-      this.foodTruckSprite = undefined;
-    }
-    if (this.vendorLotGraphics) {
-      this.vendorLotGraphics.destroy();
-      this.vendorLotGraphics = undefined;
-    }
 
     const makePmLabel = (gx: number, gy: number, label: string, color: string, offsetY = -20, depth = 1438) => {
       const p = this.map.gridToScreen(gx, gy);
@@ -1220,6 +1235,7 @@ export class PorterGameScene extends Phaser.Scene {
       const v503 = makePmLabel(29, 7, 'SUITE 503', '#a5b4fc', -14).setVisible(false);
       const railTag = makePmLabel(8, 38, 'ELENA · RAIL & LEASE', '#93c5fd', -21).setVisible(false);
       const deliTag = makePmLabel(24, 38, 'DELI & TOWER RUNS', '#fda4af', -21).setVisible(false);
+      const bankTag = makePmLabel(26, 25, '🏦 FIRST NATIONAL BANK', '#6ee7b7', -21).setVisible(false);
 
       this.pmLabels.push(
         { text: p401, rect: PORTER_LOCATIONS.mt_pinnacle_401.buildingRect },
@@ -1230,10 +1246,11 @@ export class PorterGameScene extends Phaser.Scene {
         { text: v503, rect: PORTER_LOCATIONS.mt_vanguard_501.buildingRect },
         { text: railTag, rect: PORTER_LOCATIONS.mt_rail_terminal.buildingRect },
         { text: deliTag, rect: PORTER_LOCATIONS.mt_espresso_deli.buildingRect },
+        { text: bankTag, rect: PORTER_LOCATIONS.mt_first_bank.buildingRect },
         { text: makePmLabel(7, 12, 'PINNACLE TOWER (401–403)', '#7dd3fc', -20, 1700) },
         { text: makePmLabel(25, 12, 'VANGUARD TOWER (501–503)', '#a5b4fc', -20, 1700) },
         { text: makePmLabel(8, 19, 'SKYLINE PRESS HUB', '#bae6fd', -4, 1700) },
-        { text: makePmLabel(24, 19, 'MIDTOWN GALLERIA', '#e9d5ff', -4, 1700) },
+        { text: makePmLabel(24, 19, 'GALLERIA & 🏦 FIRST BANK', '#6ee7b7', -4, 1700) },
         { text: makePmLabel(8, 35, 'GRAND CENTRAL RAIL', '#93c5fd', -4, 1700) },
         { text: makePmLabel(24, 35, 'MIDTOWN DELI & ESPRESSO', '#fda4af', -4, 1700) },
         { text: makePmLabel(13, 11, '🚇 SUBWAY ↓', '#fde047', -20, 1700) },
@@ -1249,69 +1266,38 @@ export class PorterGameScene extends Phaser.Scene {
         makePmLabel(3, 18, '⬆️ SW · GRAND CENTRAL', '#93c5fd', -20, 1700),
         makePmLabel(18, 18, '⬆️ SE · MIDTOWN DELI', '#fda4af', -20, 1700)
       );
-    } else if (this.currentRealmId === 'botanical-estate-realm') {
-      // Vendor Parking Lot pavement markings (cols 22..29, rows 29..34) + parked Catering Food Truck (cols 24..27, rows 32..33)
-      const s = this.tileSize;
-      const lotGfx = this.add.graphics().setDepth(920);
-      // Outer painted lot perimeter curb line
-      lotGfx.lineStyle(2, 0xe2e8f0, 0.55);
-      lotGfx.strokeRect(22 * s + 3, 29 * s + 3, 8 * s - 6, 6 * s - 6);
-      // White parking stall divider stripes along the south row (rows 32..34)
-      lotGfx.lineStyle(2, 0xf8fafc, 0.55);
-      for (const col of [23.8, 28.0]) {
-        lotGfx.lineBetween(col * s, 31.8 * s, col * s, 34.8 * s);
-      }
-      // Concrete wheel stops inside adjacent vendor stalls (cols 22..23 and 28..29)
-      lotGfx.fillStyle(0xcbd5e1, 0.85);
-      lotGfx.fillRoundedRect(22.2 * s, 34.4 * s, 1.4 * s, 5, 2);
-      lotGfx.fillRoundedRect(28.3 * s, 34.4 * s, 1.4 * s, 5, 2);
-      // Warm amber walk-up customer service mat directly in front of Toby's North Serving Window (25..26, 31)
-      lotGfx.fillStyle(0xfbbf24, 0.14);
-      lotGfx.fillRoundedRect(25.1 * s, 31.15 * s, 1.8 * s, 0.72 * s, 6);
-      lotGfx.lineStyle(1.5, 0xfde047, 0.75);
-      lotGfx.strokeRoundedRect(25.1 * s, 31.15 * s, 1.8 * s, 0.72 * s, 6);
-      this.vendorLotGraphics = lotGfx;
-
-      // Full-size Catering Food Truck sprite covering #tk cells (cols 24..27, rows 32..33)
-      const truckCenter = this.map.gridToScreen(25.5, 32.5);
-      this.foodTruckSprite = this.add
-        .image(truckCenter.x, truckCenter.y - 4, 'pt_toby_food_truck')
-        .setOrigin(0.5, 0.5)
-        .setDepth(1390)
-        .setInteractive({ useHandCursor: true });
-      this.foodTruckSprite.on('pointerdown', () => this.handleNpcSpriteClick('es_toby_truck'));
-
-      const gwenTag = makePmLabel(7, 31, 'SHUTTLE GATEHOUSE', '#5eead4', -21).setVisible(false);
-      const camilleTag = makePmLabel(6, 19, 'CAMILLE · WEDDING', '#f9a8d4', -21).setVisible(false);
-      const milesTag = makePmLabel(27, 19, 'MILES · JAZZ BAND', '#a5b4fc', -21).setVisible(false);
-      const beatriceTag = makePmLabel(8, 5, 'LADY BEATRICE · PALM COURT', '#6ee7b7', -21).setVisible(false);
-      const henriTag = makePmLabel(25, 5, 'CHEF HENRI · ORCHID HALL', '#f9a8d4', -21).setVisible(false);
+    } else if (this.currentRealmId === 'food-truck-circuit-realm') {
+      const farmTag = makePmLabel(12, 5, '🥬 HANNAH · PRODUCE SUPPLIER', '#86efac', -21).setVisible(false);
+      const parkTag = makePmLabel(11, 19, 'CAMILLE · PARK PAVILION', '#f9a8d4', -21).setVisible(false);
+      const spiceTag = makePmLabel(33, 5, '🥖 MARCO · SPICE & BAKERY', '#fde68a', -21).setVisible(false);
+      const loftTag = makePmLabel(21, 25, 'MILES · CANAL LOFT STUDIOS', '#a5b4fc', -21).setVisible(false);
+      const garageTag = makePmLabel(33, 35, 'GWEN · ROADSIDE GARAGE', '#5eead4', -21).setVisible(false);
+      const wholeTag = makePmLabel(43, 5, '🥩 VINCE · WHOLESALE COLD', '#bef264', -21).setVisible(false);
+      const apexTag = makePmLabel(43, 16, 'CHEF HENRI · APEX TOWER', '#7dd3fc', -21).setVisible(false);
+      const exchTag = makePmLabel(43, 36, 'TESSA · EXCHANGE PLAZA', '#f9a8d4', -21).setVisible(false);
 
       this.pmLabels.push(
-        { text: gwenTag, rect: PORTER_LOCATIONS.es_shuttle_gate.buildingRect },
-        { text: camilleTag, rect: PORTER_LOCATIONS.es_wedding_pavilion.buildingRect },
-        { text: milesTag, rect: PORTER_LOCATIONS.es_jazz_gazebo.buildingRect },
-        { text: beatriceTag, rect: PORTER_LOCATIONS.es_conservatory_west.buildingRect },
-        { text: henriTag, rect: PORTER_LOCATIONS.es_conservatory_east.buildingRect },
-        { text: makePmLabel(8, 3, 'PALM COURT CONSERVATORY', '#6ee7b7', -18, 1700) },
-        { text: makePmLabel(25, 3, 'ORCHID BANQUET HALL', '#f9a8d4', -18, 1700) },
-        { text: makePmLabel(7, 17, 'ROSE WEDDING PAVILION', '#fde68a', -18, 1700) },
-        { text: makePmLabel(26, 17, 'MOONLIGHT JAZZ GAZEBO', '#c4b5fd', -18, 1700) },
-        { text: makePmLabel(7, 29, 'ESTATE SHUTTLE GATE', '#5eead4', -18, 1700) },
-        { text: makePmLabel(25.5, 29, '🅿️ VENDOR PARKING', '#e2e8f0', -6, 1700) },
-        { text: makePmLabel(25.5, 31, "🚚 TOBY'S TRUCK · ORDER WINDOW", '#fca5a5', -18, 1700) },
-        { text: makePmLabel(13, 9, '🧑‍🍳 PREP KITCHEN ↓', '#fde047', -20, 1700) },
-        { text: makePmLabel(20, 9, '🧑‍🍳 PREP KITCHEN ↓', '#fde047', -20, 1700) },
-        { text: makePmLabel(13, 29, '🧑‍🍳 PREP KITCHEN ↓', '#fde047', -20, 1700) },
-        { text: makePmLabel(20, 29, '🧑‍🍳 PREP KITCHEN ↓', '#fde047', -20, 1700) }
-      );
-    } else if (this.currentRealmId === 'estate-prep-kitchen-realm') {
-      this.walkupLabels.push(
-        makePmLabel(10, 6, '🧑‍🍳 ESTATE PREP KITCHEN (CART-FREE SHORTCUT)', '#fde047', -10, 1700),
-        makePmLabel(2, 2, '⬆️ NW · PALM COURT', '#6ee7b7', -20, 1700),
-        makePmLabel(19, 2, '⬆️ NE · ORCHID HALL', '#f9a8d4', -20, 1700),
-        makePmLabel(2, 15, '⬆️ SW · GATEHOUSE / WEDDING', '#fde68a', -20, 1700),
-        makePmLabel(19, 15, "⬆️ SE · TOBY'S TRUCK", '#fca5a5', -20, 1700)
+        { text: farmTag, rect: PORTER_LOCATIONS.ft_farmstand.buildingRect },
+        { text: parkTag, rect: PORTER_LOCATIONS.ft_park_pavilion.buildingRect },
+        { text: spiceTag, rect: PORTER_LOCATIONS.ft_spice_depot.buildingRect },
+        { text: loftTag, rect: PORTER_LOCATIONS.ft_arts_loft.buildingRect },
+        { text: garageTag, rect: PORTER_LOCATIONS.ft_tour_garage.buildingRect },
+        { text: wholeTag, rect: PORTER_LOCATIONS.ft_wholesale.buildingRect },
+        { text: apexTag, rect: PORTER_LOCATIONS.ft_apex_tower.buildingRect },
+        { text: exchTag, rect: PORTER_LOCATIONS.ft_exchange_plaza.buildingRect },
+        // District density banners & 3 Vendor Parking Lot signs
+        { text: makePmLabel(12.5, 33, '🅿️ VENDOR PARKING · PARKSIDE (LOW)', '#e2e8f0', -6, 1700) },
+        { text: makePmLabel(21.5, 13, '🅿️ VENDOR PARKING · ARTS ROW (MID)', '#e2e8f0', -6, 1700) },
+        { text: makePmLabel(43.5, 22, '🅿️ VENDOR PARKING · DOWNTOWN (HIGH)', '#e2e8f0', -6, 1700) },
+        // Suppliers & Customers across the 3 density zones
+        { text: makePmLabel(12, 3, '🥬 GREENLEAF FARMSTAND (SUPPLY)', '#86efac', -18, 1700) },
+        { text: makePmLabel(12, 16, 'PARKSIDE BANDSTAND', '#f9a8d4', -18, 1700) },
+        { text: makePmLabel(33, 3, '🥖 OLD TOWN SPICE & BAKERY (SUPPLY)', '#fde68a', -18, 1700) },
+        { text: makePmLabel(22, 22, 'CANAL LOFT STUDIOS', '#c4b5fd', -18, 1700) },
+        { text: makePmLabel(33, 33, "🔧 TOBY'S ROADSIDE GARAGE", '#5eead4', -18, 1700) },
+        { text: makePmLabel(43.5, 3, '🥩 METRO WHOLESALE (SUPPLY)', '#bef264', -18, 1700) },
+        { text: makePmLabel(43.5, 13, 'APEX FINANCIAL TOWER', '#7dd3fc', -18, 1700) },
+        { text: makePmLabel(43.5, 33, 'SKYLINE EXCHANGE PLAZA', '#f9a8d4', -18, 1700) }
       );
     }
 
@@ -1436,16 +1422,11 @@ export class PorterGameScene extends Phaser.Scene {
       return;
     }
 
-    // Clicking anywhere on Toby's parked food truck routes directly to the North Serving Window (26, 31)
+    // Clicking anywhere on Toby's live touring food truck routes to its active serving window (or next bay if driving!)
     const clickedTobyTruck =
-      this.currentRealmId === 'botanical-estate-realm' &&
-      clickedGrid.x >= 24 &&
-      clickedGrid.x <= 27 &&
-      clickedGrid.y >= 32 &&
-      clickedGrid.y <= 33;
-    const dest = clickedTobyTruck
-      ? { gx: PORTER_LOCATIONS.es_toby_truck.spawnPos.x, gy: PORTER_LOCATIONS.es_toby_truck.spawnPos.y }
-      : this.resolveClickableTile(worldPt.x, worldPt.y);
+      this.foodTruckCircuit?.isActive() && this.foodTruckCircuit.isPointOnTruck(worldPt.x, worldPt.y);
+    const liveWin = clickedTobyTruck ? this.foodTruckCircuit.getActiveWindowGrid() : null;
+    const dest = liveWin ? { gx: liveWin.x, gy: liveWin.y } : this.resolveClickableTile(worldPt.x, worldPt.y);
     if (!dest) return;
     if (clickedTobyTruck && allowTapSelfToStop) {
       this.pendingNpcTalkId = 'es_toby_truck';
@@ -1591,6 +1572,7 @@ export class PorterGameScene extends Phaser.Scene {
     this.smogClouds.setActive(false);
     this.foodCart.setScenario(this.scenario);
     this.foodCart.setActive(false);
+    this.foodTruckCircuit.setActive(false);
     this.weatherShade.setScenario(this.scenario);
     this.weatherShade.setEnabled(true);
     this.map.loadRealm(this.scenario.realmId);
@@ -1714,7 +1696,7 @@ export class PorterGameScene extends Phaser.Scene {
       const returnSpawn = this.currentRealmId.startsWith('toby-floor')
         ? PORTER_LOCATIONS.pm_toby_walkup.spawnPos
         : this.activeChapter === 'chapter4'
-          ? PORTER_LOCATIONS.es_toby_truck.spawnPos
+          ? this.foodTruckCircuit.getActiveWindowGrid()
           : this.activeChapter === 'chapter3'
           ? PORTER_LOCATIONS.mt_rail_terminal.spawnPos
           : this.activeChapter === 'chapter2'
@@ -1857,7 +1839,7 @@ export class PorterGameScene extends Phaser.Scene {
     this.clearNavigationPath();
     this.parcelBadge.setVisible(false);
 
-    let spawnGrid = originLoc.spawnPos;
+    let spawnGrid = originLoc.id === 'es_toby_truck' ? this.foodTruckCircuit.getActiveWindowGrid() : originLoc.spawnPos;
     if (opts.keepPosition) {
       const curGrid = this.map.screenToGrid(this.playerX, this.playerY);
       if (this.map.isWalkable(curGrid.x, curGrid.y)) {
@@ -2305,8 +2287,7 @@ export class PorterGameScene extends Phaser.Scene {
 
   /**
    * Elena's Grand Central Rail Terminal dialog in Chapter 3 (Metro Midtown):
-   * offers Toby's Lease Renewal mission, sells the $200 Estate Gala Shuttle Pass (Ch. 4),
-   * and provides free express rail/bus travel across all unlocked chapters.
+   * offers Toby's one-time Lease Renewal mission + free express travel across all unlocked chapters.
    */
   public openMidtownTerminalDialog() {
     const loc = PORTER_LOCATIONS.mt_rail_terminal;
@@ -2334,32 +2315,28 @@ export class PorterGameScene extends Phaser.Scene {
       }
     }));
 
-    const bank = this.career.bankBalance;
-    const canAffordEstate = bank + 0.0001 >= CHAPTER3_ESTATE_PASS_COST;
-    const remainingCash = Math.max(0, CHAPTER3_ESTATE_PASS_COST - bank);
-
     const actions: Array<{ label: string; primary?: boolean; callback: () => void }> = [];
     let text: string;
 
     if (this.career.chapter3Complete) {
       text =
-        `"Welcome back to Grand Central! Your unlimited Estate Gala Shuttle Pass is active—hop straight out to Hawthorne Botanical Estate (Ch. 4) to help Cousin Toby's catering food truck, or ride back to Port Mercer & Maple Ave anytime!"`;
+        `"Welcome back to Grand Central! Cousin Toby's refurbished food truck is up and running on the touring circuit—hop straight onto the road with him (Ch. 4) or ride back to Port Mercer & Maple Ave anytime!"`;
       actions.push({
-        label: '🌿 Hawthorne Botanical Estate (Ch. 4)',
+        label: "🚚 Toby's Food Truck Tour (Ch. 4)",
         primary: true,
         callback: () => this.travelToChapter('chapter4')
       });
-    } else if (canAffordEstate) {
-      text =
-        `"Urgent message from Cousin Toby! He saved his lease—and immediately triple-booked his mobile catering food truck at the Hawthorne Botanical Estate Gala! You've got $${bank.toFixed(2)} ready—grab the $${CHAPTER3_ESTATE_PASS_COST} Estate Gala Shuttle Pass for unlimited express rides out to the estate!"`;
-      actions.push({
-        label: `🌿 Buy Estate Shuttle Pass ($${CHAPTER3_ESTATE_PASS_COST}) → Ch. 4`,
-        primary: true,
-        callback: () => this.purchaseEstateShuttlePass()
-      });
     } else {
+      const remainingCash = Math.max(0, CHAPTER3_TRUCK_DEPOSIT_COST - this.career.bankBalance);
       text =
-        `"Welcome to Metro Midtown! Midtown's 4-lane expressways pay big—once you've saved $${CHAPTER3_ESTATE_PASS_COST} (just $${remainingCash.toFixed(2)} to go!), I can issue your Estate Gala Shuttle Pass to go rescue Cousin Toby's triple-booked catering food truck at Hawthorne Botanical Estate (Ch. 4). Remember the 4 corner Subway Concourse stairwells bypass surface gridlock!"`;
+        remainingCash <= 0
+          ? `"Great news—you've saved $${this.career.bankBalance.toFixed(2)}! Head over to Nora at Midtown First National Bank (inside Midtown Galleria, Mid-East) to deposit $${CHAPTER3_TRUCK_DEPOSIT_COST} into Toby's Food Truck Refurbishment Fund and hit the road together!"`
+          : `"Welcome to Metro Midtown! Midtown's 4-lane expressways pay big—once you've saved $${CHAPTER3_TRUCK_DEPOSIT_COST} ($${remainingCash.toFixed(2)} to go), visit Nora at Midtown First National Bank (inside Midtown Galleria, Mid-East) to deposit the refurbishment fund for Cousin Toby's touring food truck! Remember the 4 corner Subway Concourse stairs bypass surface gridlock."`;
+      actions.push({
+        label: '🧭 Track First National Bank (Nora)',
+        primary: remainingCash <= 0 && jobOffers.length === 0,
+        callback: () => this.enterFreeRoam({ trackLocationId: 'mt_first_bank' })
+      });
     }
 
     actions.push(
@@ -2373,7 +2350,7 @@ export class PorterGameScene extends Phaser.Scene {
       },
       {
         label: '🚶 Explore Midtown',
-        primary: !this.career.chapter3Complete && !canAffordEstate && jobOffers.length === 0,
+        primary: !this.career.chapter3Complete && jobOffers.length === 0 && this.career.bankBalance < CHAPTER3_TRUCK_DEPOSIT_COST,
         callback: () => {
           this.isDialogueOpen = false;
           this.suppressAutoTalkId = 'mt_rail_terminal';
@@ -2393,38 +2370,96 @@ export class PorterGameScene extends Phaser.Scene {
     this.pushTelemetry(true);
   }
 
-  private purchaseEstateShuttlePass() {
-    if (this.career.bankBalance + 0.0001 < CHAPTER3_ESTATE_PASS_COST) return;
+  /**
+   * Nora's Midtown First National Bank dialog in Chapter 3 (inside Midtown Galleria):
+   * lets the courier deposit $200 into Cousin Toby's Food Truck Refurbishment Fund to unlock Chapter 4!
+   */
+  public openFirstBankDialog() {
+    const loc = PORTER_LOCATIONS.mt_first_bank;
+    this.isDialogueOpen = true;
+    this.activeConversationSingleAccept = null;
+    this.clearNavigationPath();
 
-    this.career.bankBalance = Math.round((this.career.bankBalance - CHAPTER3_ESTATE_PASS_COST) * 100) / 100;
+    const bank = this.career.bankBalance;
+    const canAfford = bank + 0.0001 >= CHAPTER3_TRUCK_DEPOSIT_COST;
+    const remaining = Math.max(0, CHAPTER3_TRUCK_DEPOSIT_COST - bank);
+
+    const actions: Array<{ label: string; primary?: boolean; callback: () => void }> = [];
+    let text: string;
+
+    if (this.career.chapter3Complete) {
+      text =
+        `"Your $${CHAPTER3_TRUCK_DEPOSIT_COST}.00 refurbishment deposit cleared! Cousin Toby's food truck passed inspection and is rolling clockwise across the multi-density touring circuit. Ready to jump back on the road with him?"`;
+      actions.push({
+        label: "🚚 Go on the Road with Toby (Ch. 4)",
+        primary: true,
+        callback: () => this.travelToChapter('chapter4')
+      });
+    } else if (canAfford) {
+      text =
+        `"Welcome to Midtown First National Bank! Cousin Toby opened an escrow account to refurbish his old box truck into a touring catering kitchen—you have $${bank.toFixed(2)} available! Deposit $${CHAPTER3_TRUCK_DEPOSIT_COST}.00 right now to clear the refurbishment loan and hit the road together!"`;
+      actions.push({
+        label: `🏦 Deposit $${CHAPTER3_TRUCK_DEPOSIT_COST} → Refurbish Toby's Truck (Ch. 4)`,
+        primary: true,
+        callback: () => this.depositTruckRefurbFund()
+      });
+    } else {
+      text =
+        `"Welcome to Midtown First National Bank! Cousin Toby needs a $${CHAPTER3_TRUCK_DEPOSIT_COST}.00 deposit in his Truck Refurbishment Escrow to get his food truck road-ready for a multi-district city tour. You currently have $${bank.toFixed(2)}—just $${remaining.toFixed(2)} more to go!"`;
+    }
+
+    actions.push({
+      label: '🚶 Back to Galleria',
+      primary: !this.career.chapter3Complete && !canAfford,
+      callback: () => {
+        this.isDialogueOpen = false;
+        this.suppressAutoTalkId = 'mt_first_bank';
+        this.hud?.onDialogue?.(null);
+        this.pushTelemetry(true);
+      }
+    });
+
+    this.hud?.onDialogue?.({
+      speaker: loc.npcName,
+      role: `${loc.npcRole} · ${loc.buildingName}`,
+      text,
+      actions
+    });
+    this.pushTelemetry(true);
+  }
+
+  private depositTruckRefurbFund() {
+    if (this.career.bankBalance + 0.0001 < CHAPTER3_TRUCK_DEPOSIT_COST) return;
+
+    this.career.bankBalance = Math.round((this.career.bankBalance - CHAPTER3_TRUCK_DEPOSIT_COST) * 100) / 100;
     this.career.chapter3Complete = true;
     this.saveCareerState();
 
-    const term = PORTER_LOCATIONS.mt_rail_terminal;
-    const pos = this.map.gridToScreen(term.npcPos.x, term.npcPos.y);
-    this.spawnFloatingAlert(pos.x, pos.y - 24, '🌿 ESTATE PASS UNLOCKED!', '#34d399');
+    const bankLoc = PORTER_LOCATIONS.mt_first_bank;
+    const pos = this.map.gridToScreen(bankLoc.npcPos.x, bankLoc.npcPos.y);
+    this.spawnFloatingAlert(pos.x, pos.y - 24, '🏦 TRUCK REFURB FUNDED!', '#34d399');
     this.hud?.onLog?.(
-      `🌿 Purchased the $${CHAPTER3_ESTATE_PASS_COST} Estate Gala Shuttle Pass! Unlimited express travel unlocked to Chapter 4 — Hawthorne Botanical Estate!`,
+      `🏦 Deposited $${CHAPTER3_TRUCK_DEPOSIT_COST}.00 at Midtown First National Bank! Toby's refurbished Food Truck is road-ready — Chapter 4 unlocked!`,
       'success'
     );
 
     this.hud?.onDialogue?.({
-      speaker: '🌿 Chapter 3 Complete — Estate Shuttle Pass!',
-      role: `${term.npcName} · Grand Central Rail Terminal`,
+      speaker: "🏦 Chapter 3 Complete — Toby's Truck Funded!",
+      role: `${bankLoc.npcName} · Midtown First National Bank`,
       text:
-        `"All stamped! Your unlimited Estate Gala Shuttle Pass gets you free rides between Maple Ave, Port Mercer, Metro Midtown, and Hawthorne Botanical Estate anytime. Ready to go rescue Cousin Toby's triple-booked catering food truck?"`,
+        `"Deposit stamped and loan cleared! Cousin Toby just called from the garage—the new flat-top grill, striped serving awning, and paint job are finished! Hop on the road with Toby's Food Truck Tour anytime (and ride freely back to Chapters 1–3 whenever you like)!"`,
       actions: [
         {
           label: '🚶 Stay in Metro Midtown',
           callback: () => {
             this.isDialogueOpen = false;
-            this.suppressAutoTalkId = 'mt_rail_terminal';
+            this.suppressAutoTalkId = 'mt_first_bank';
             this.hud?.onDialogue?.(null);
             this.pushTelemetry(true);
           }
         },
         {
-          label: '🌿 Board Estate Shuttle → Hawthorne Estate (Ch. 4)',
+          label: "🚚 Hit the Road with Toby! (Ch. 4)",
           primary: true,
           callback: () => this.travelToChapter('chapter4')
         }
@@ -2434,20 +2469,26 @@ export class PorterGameScene extends Phaser.Scene {
   }
 
   /**
-   * Gwen's Estate Shuttle Gatehouse dialog in Chapter 4 (Hawthorne Botanical Estate):
-   * explains Toby's Reputation objective + free shuttle travel back to Chapters 1–3.
+   * Gwen's Roadside Garage dialog in Chapter 4 (Toby's Food Truck Touring Circuit):
+   * shows live truck stop status, Reputation goal, and free express rides back to Chapters 1–3.
    */
-  public openEstateGateDialog() {
-    const loc = PORTER_LOCATIONS.es_shuttle_gate;
+  public openTourGarageDialog() {
+    const loc = PORTER_LOCATIONS.ft_tour_garage;
     this.isDialogueOpen = true;
     this.activeConversationSingleAccept = null;
     this.clearNavigationPath();
 
     const rep = Math.round(this.career.cateringReputation ?? 0);
     const goalReached = rep >= CHAPTER4_REPUTATION_GOAL;
+    const status = this.foodTruckCircuit.getStatusSnapshot();
+    const truckWhere =
+      status.state === 'parked'
+        ? `currently parked at ${status.currentBayName} (${status.secondsRemaining}s until rolling to ${status.nextBayName})`
+        : `currently driving clockwise toward ${status.nextBayName}`;
+
     const text = goalReached
-      ? `"Bravo!! Cousin Toby's Mobile Catering Truck just hit ${CHAPTER4_REPUTATION_GOAL}/${CHAPTER4_REPUTATION_GOAL} ★ 5-Star Gala Reputation—the Hawthorne Society can't stop raving! Your unlimited pass covers free express rides back to any district whenever you like."`
-      : `"Welcome to Hawthorne Botanical Estate! Your Cousin Toby is set up right across the south plaza at his Catering Food Truck (SE courtyard)—he's at ${rep}/${CHAPTER4_REPUTATION_GOAL} ★ Truck Reputation. Watch out for unsignalized golf carts on the carriage drives, and use the Underground Prep Kitchen stairs to keep tiered cakes spotless!"`;
+      ? `"Incredible!! Toby's refurbished food truck hit ${CHAPTER4_REPUTATION_GOAL}/${CHAPTER4_REPUTATION_GOAL} ★ 5-Star Touring Reputation across all three city densities! Hop back to Maple Ave, Port Mercer, or Metro Midtown anytime."`
+      : `"That $200 bank refurbishment made Toby's truck purr! Toby is ${truckWhere}. Walk up to his serving window for customer deliveries, OR run fresh supply fetches from Greenleaf Farmstand (NW), Old Town Spice & Bakery (N), and Metro Wholesale (NE) back to his live truck to build Truck Rep (${rep}/${CHAPTER4_REPUTATION_GOAL} ★)!"`;
 
     this.hud?.onDialogue?.({
       speaker: loc.npcName,
@@ -2467,11 +2508,11 @@ export class PorterGameScene extends Phaser.Scene {
           callback: () => this.travelToChapter('chapter3')
         },
         {
-          label: '🌿 Back to Estate Gala',
+          label: '🚚 Back to the Circuit',
           primary: true,
           callback: () => {
             this.isDialogueOpen = false;
-            this.suppressAutoTalkId = 'es_shuttle_gate';
+            this.suppressAutoTalkId = 'ft_tour_garage';
             this.hud?.onDialogue?.(null);
             this.pushTelemetry(true);
           }
@@ -2688,15 +2729,38 @@ export class PorterGameScene extends Phaser.Scene {
           }
         };
       });
+
+      // At Toby's Touring Food Truck, also show his Supply Fetch Quests so players can head to suppliers & restock the truck!
+      if (counterId === 'es_toby_truck') {
+        const fetchJobs = PORTER_JOBS.filter(j => j.isSupplyFetch && this.career.unlockedJobs.includes(j.id));
+        for (const fJob of fetchJobs) {
+          const supLoc = PORTER_LOCATIONS[fJob.originLocationId];
+          jobOffers.push({
+            kind: 'tip',
+            isLocalNpc: false,
+            job: fJob,
+            originNpcName: supLoc.npcName,
+            originBuildingName: supLoc.buildingName,
+            pitch: `Supply Fetch: Pick up ${fJob.packageName} from ${supLoc.npcName} at ${supLoc.buildingName} and haul it back to Toby's live truck!`,
+            unlocksNewZones: [],
+            bestRecord: this.career.recordsByJob[fJob.id] ?? null,
+            callback: () => this.followTipToNpc(fJob.id)
+          });
+        }
+      }
     }
 
     const hpInt = Math.round(this.health);
-    const greeting =
+    const truckStatus = counterId === 'es_toby_truck' ? this.foodTruckCircuit.getStatusSnapshot() : null;
+    const baseGreeting =
       this.health < 50
         ? counter.greetings.low(hpInt)
         : this.health < 100
         ? counter.greetings.injured(hpInt)
         : counter.greetings.full;
+    const greeting = truckStatus
+      ? `${baseGreeting} [Parked at ${truckStatus.currentBayName} · ${truckStatus.secondsRemaining}s until rolling to ${truckStatus.nextBayName}]`
+      : baseGreeting;
 
     const defaultTab =
       jobOffers.length > 0
@@ -2708,6 +2772,30 @@ export class PorterGameScene extends Phaser.Scene {
             : 'result')
         : undefined;
 
+    const counterActions: Array<{ label: string; primary?: boolean; callback: () => void }> = [];
+    if (counterId === 'es_toby_truck' && truckStatus && truckStatus.state === 'parked') {
+      counterActions.push({
+        label: `🚚 Roll to ${truckStatus.nextBayName.replace(' Vendor Lot', '')} Now`,
+        callback: () => {
+          this.isDialogueOpen = false;
+          this.suppressAutoTalkId = 'es_toby_truck';
+          this.hud?.onDialogue?.(null);
+          this.foodTruckCircuit.departNow();
+          this.pushTelemetry(true);
+        }
+      });
+    }
+    counterActions.push({
+      label: this.phase === 'in_transit' ? '🏃 Back to Delivery' : '🚶 Back to the Street',
+      primary: jobOffers.length === 0,
+      callback: () => {
+        this.isDialogueOpen = false;
+        this.suppressAutoTalkId = counterId;
+        this.hud?.onDialogue?.(null);
+        this.pushTelemetry(true);
+      }
+    });
+
     this.hud?.onDialogue?.({
       speaker: counter.npcName,
       role: `${counter.npcRole} · ${counter.venueName}`,
@@ -2718,24 +2806,13 @@ export class PorterGameScene extends Phaser.Scene {
       defaultDialogTab: defaultTab,
       secondaryTabLabel:
         counterId === 'es_toby_truck'
-          ? '🚚 Catering Orders'
+          ? '🚚 Orders & Supply Runs'
           : counterId === 'pm_pet_liquor'
           ? '📦 Port Mercer Runs'
           : counterId === 'mt_espresso_deli'
           ? '🏢 Tower Deliveries'
           : '🥡 Lunch Deliveries',
-      actions: [
-        {
-          label: this.phase === 'in_transit' ? '🏃 Back to Delivery' : '🚶 Back to the Street',
-          primary: jobOffers.length === 0,
-          callback: () => {
-            this.isDialogueOpen = false;
-            this.suppressAutoTalkId = counterId;
-            this.hud?.onDialogue?.(null);
-            this.pushTelemetry(true);
-          }
-        }
-      ]
+      actions: counterActions
     });
 
     this.pushTelemetry(true);
@@ -2808,23 +2885,58 @@ export class PorterGameScene extends Phaser.Scene {
     }
   }
 
+  private handleFoodTruckClick() {
+    if (this.isPaused || this.isDialogueOpen || this.isRetreating || !this.foodTruckCircuit.isActive()) return;
+    if (!this.foodTruckCircuit.isParked()) {
+      const nextBay = this.foodTruckCircuit.getNextBay();
+      const tPos = this.foodTruckCircuit.getLiveTruckScreenPos();
+      this.spawnFloatingAlert(tPos.x, tPos.y - 30, `🚚 Rolling to ${nextBay.name}!`, '#fde047');
+      this.hud?.onLog?.(
+        `🚚 Toby is currently driving to ${nextBay.name} (${nextBay.densityLabel}) — meet him at the serving window there!`,
+        'system'
+      );
+      return;
+    }
+    if (this.foodTruckCircuit.isPlayerAtServingWindow(this.playerX, this.playerY, 116)) {
+      if (this.phase === 'in_transit' && this.activeJob.destinationLocationId === 'es_toby_truck') {
+        this.completeDelivery();
+        return;
+      }
+      this.openFoodCounterDialog('es_toby_truck');
+      return;
+    }
+    this.pendingNpcTalkId = 'es_toby_truck';
+  }
+
   private findNearestUnlockedFoodCounter(maxDistPx: number, requireReachable: boolean = true) {
     let best: { id: PorterFoodCounterId; pos: { x: number; y: number }; dist: number } | null = null;
     for (const counter of Object.values(PORTER_FOOD_COUNTERS)) {
       if (counter.id === 'pm_food_cart' || counter.id === 'mt_subway_cart') continue; // Mobile carts handled via FoodCartSystem
       if (!this.isInCurrentRealm(counter)) continue;
       if (counter.requiredZone && !this.career.unlockedZones.includes(counter.requiredZone)) continue;
-      // Walk-up food truck window sits inside a solid #tk tile, so grant +18px window service reach
-      const effectiveMax = counter.id === 'es_toby_truck' ? maxDistPx + 18 : maxDistPx;
+      if (counter.id === 'es_toby_truck') {
+        const effectiveMax = maxDistPx + 18;
+        if (requireReachable && !this.foodTruckCircuit.isPlayerAtServingWindow(this.playerX, this.playerY, effectiveMax)) {
+          continue;
+        }
+        const livePos = this.foodTruckCircuit.getLiveTruckScreenPos();
+        const dist = Phaser.Math.Distance.Between(this.playerX, this.playerY, livePos.x, livePos.y);
+        if (!requireReachable || dist <= effectiveMax + 48) {
+          if (!best || dist < best.dist) {
+            best = { id: counter.id, pos: livePos, dist };
+          }
+        }
+        continue;
+      }
       if (
         requireReachable &&
-        !this.canInteractWithTarget(counter.npcPos, counter.realmId, effectiveMax, this.getCounterBuildingRect(counter.id))
+        !this.canInteractWithTarget(counter.npcPos, counter.realmId, maxDistPx, this.getCounterBuildingRect(counter.id))
       ) {
         continue;
       }
       const pos = this.map.gridToScreen(counter.npcPos.x, counter.npcPos.y);
       const dist = Phaser.Math.Distance.Between(this.playerX, this.playerY, pos.x, pos.y);
-      if (dist <= effectiveMax && (!best || dist < best.dist)) {
+      if (dist <= maxDistPx && (!best || dist < best.dist)) {
         best = { id: counter.id, pos, dist };
       }
     }
@@ -2868,17 +2980,18 @@ export class PorterGameScene extends Phaser.Scene {
         return;
       }
 
-      if (locationId === 'es_shuttle_gate') {
-        this.openEstateGateDialog();
+      if (locationId === 'mt_first_bank') {
+        this.openFirstBankDialog();
+        return;
+      }
+
+      if (locationId === 'ft_tour_garage') {
+        this.openTourGarageDialog();
         return;
       }
 
       if (locationId === 'es_toby_truck') {
-        if (this.phase === 'in_transit' && this.activeJob.destinationLocationId === 'es_toby_truck') {
-          this.completeDelivery();
-          return;
-        }
-        this.openFoodCounterDialog('es_toby_truck');
+        this.handleFoodTruckClick();
         return;
       }
 
@@ -2932,11 +3045,10 @@ export class PorterGameScene extends Phaser.Scene {
     for (const loc of Object.values(PORTER_LOCATIONS)) {
       if (!this.isInCurrentRealm(loc) || loc.isLandmarkOnly) continue;
       if (loc.requiredZone && !this.career.unlockedZones.includes(loc.requiredZone)) continue;
-      const effectiveMax = loc.id === 'es_toby_truck' ? maxDistPx + 18 : maxDistPx;
-      if (!this.canInteractWithTarget(loc.npcPos, loc.realmId, effectiveMax, loc.buildingRect)) continue;
+      if (!this.canInteractWithTarget(loc.npcPos, loc.realmId, maxDistPx, loc.buildingRect)) continue;
       const pos = this.map.gridToScreen(loc.npcPos.x, loc.npcPos.y);
       const dist = Phaser.Math.Distance.Between(this.playerX, this.playerY, pos.x, pos.y);
-      if (dist <= effectiveMax && (!best || dist < best.dist)) {
+      if (dist <= maxDistPx && (!best || dist < best.dist)) {
         best = { loc, dist };
       }
     }
@@ -2968,6 +3080,9 @@ export class PorterGameScene extends Phaser.Scene {
     this.pedestrians.update(deltaSec, time);
     this.smogClouds.update(deltaSec);
     this.foodCart.update(deltaSec, time, this.playerX, this.playerY, this.isDialogueOpen);
+    if (!this.isDialogueOpen) {
+      this.foodTruckCircuit.update(deltaSec);
+    }
     this.drawObjectiveBeacons(time);
 
     // 2. Tick delivery timer while parcel is in transit
@@ -3381,13 +3496,13 @@ export class PorterGameScene extends Phaser.Scene {
       }
     }
 
-    // 6c. Chapter 4 Fragile Catering Cargo: squeezing right into strolling gala guests or prep chefs wobbles the tray!
+    // 6c. Chapter 4 Fragile Catering Cargo: squeezing right into strolling pedestrians wobbles the tray!
     if (
       this.phase === 'in_transit' &&
       this.activeJob.fragileCargo &&
       !this.isRetreating &&
       !this.isDialogueOpen &&
-      (this.currentRealmId === 'botanical-estate-realm' || this.currentRealmId === 'estate-prep-kitchen-realm') &&
+      this.currentRealmId === 'food-truck-circuit-realm' &&
       this.pedestrians.checkFragileCrowdBump(this.playerX, this.playerY, time)
     ) {
       const wobbleDmg = 8;
@@ -3485,11 +3600,18 @@ export class PorterGameScene extends Phaser.Scene {
       }
 
       if (this.pendingNpcTalkId && !this.isDialogueOpen) {
-        const targetLoc = PORTER_LOCATIONS[this.pendingNpcTalkId];
-        if (this.canInteractWithTarget(targetLoc.npcPos, targetLoc.realmId, 76, targetLoc.buildingRect)) {
-          const talkId = this.pendingNpcTalkId;
-          this.clearNavigationPath();
-          this.handleNpcSpriteClick(talkId);
+        if (this.pendingNpcTalkId === 'es_toby_truck') {
+          if (this.foodTruckCircuit.isPlayerAtServingWindow(this.playerX, this.playerY, 76)) {
+            this.clearNavigationPath();
+            this.handleFoodTruckClick();
+          }
+        } else {
+          const targetLoc = PORTER_LOCATIONS[this.pendingNpcTalkId];
+          if (this.canInteractWithTarget(targetLoc.npcPos, targetLoc.realmId, 76, targetLoc.buildingRect)) {
+            const talkId = this.pendingNpcTalkId;
+            this.clearNavigationPath();
+            this.handleNpcSpriteClick(talkId);
+          }
         }
       }
 
@@ -3498,14 +3620,17 @@ export class PorterGameScene extends Phaser.Scene {
           if (!this.foodCart.isNearPlayer(this.playerX, this.playerY, 64)) {
             this.suppressAutoTalkId = null;
           }
+        } else if (this.suppressAutoTalkId === 'es_toby_truck') {
+          if (!this.foodTruckCircuit.isPlayerAtServingWindow(this.playerX, this.playerY, 74)) {
+            this.suppressAutoTalkId = null;
+          }
         } else {
           const supLoc = PORTER_LOCATIONS[this.suppressAutoTalkId as PorterLocationId];
           const supCounter = PORTER_FOOD_COUNTERS[this.suppressAutoTalkId as PorterFoodCounterId];
           const supGridPos = supLoc?.npcPos ?? supCounter?.npcPos;
           if (supGridPos) {
             const supPos = this.map.gridToScreen(supGridPos.x, supGridPos.y);
-            const clearDist = this.suppressAutoTalkId === 'es_toby_truck' ? 74 : 54;
-            if (Phaser.Math.Distance.Between(this.playerX, this.playerY, supPos.x, supPos.y) > clearDist) {
+            if (Phaser.Math.Distance.Between(this.playerX, this.playerY, supPos.x, supPos.y) > 54) {
               this.suppressAutoTalkId = null;
             }
           } else {
@@ -3529,7 +3654,11 @@ export class PorterGameScene extends Phaser.Scene {
 
       if (this.phase === 'in_transit') {
         const destLoc = this.getDestinationLocation();
-        if (this.canInteractWithTarget(destLoc.npcPos, destLoc.realmId, 38, destLoc.buildingRect)) {
+        const reachedDest =
+          destLoc.id === 'es_toby_truck'
+            ? this.foodTruckCircuit.isPlayerAtServingWindow(this.playerX, this.playerY, 60)
+            : this.canInteractWithTarget(destLoc.npcPos, destLoc.realmId, 38, destLoc.buildingRect);
+        if (reachedDest) {
           this.completeDelivery();
         } else {
           const nearNpc = this.findNearestUnlockedNpc(38);
@@ -3552,7 +3681,7 @@ export class PorterGameScene extends Phaser.Scene {
             nearNpc.id === 'cedar_diner' ||
             nearNpc.id === 'pm_pet_liquor' ||
             nearNpc.id === 'mt_espresso_deli' ||
-            nearNpc.id === 'es_toby_truck')
+            nearCounter.id === 'es_toby_truck')
         ) {
           this.openFoodCounterDialog(nearCounter.id);
         } else if (nearNpc && nearNpc.id !== this.suppressAutoTalkId) {
@@ -3562,8 +3691,10 @@ export class PorterGameScene extends Phaser.Scene {
             this.openPortMercerTerminalDialog();
           } else if (nearNpc.id === 'mt_rail_terminal') {
             this.openMidtownTerminalDialog();
-          } else if (nearNpc.id === 'es_shuttle_gate') {
-            this.openEstateGateDialog();
+          } else if (nearNpc.id === 'mt_first_bank') {
+            this.openFirstBankDialog();
+          } else if (nearNpc.id === 'ft_tour_garage') {
+            this.openTourGarageDialog();
           } else {
             const hasJobs = this.getJobsOfferedByNpc(nearNpc.id).length > 0;
             if (hasJobs || this.trackedLeadLocationId === nearNpc.id) {
@@ -3583,6 +3714,9 @@ export class PorterGameScene extends Phaser.Scene {
 
   private canOccupyPixelPos(px: number, py: number): boolean {
     const r = 11;
+    if (this.foodTruckCircuit?.isBlockedAtPixel(px, py, r)) {
+      return false;
+    }
     const corners = [
       { x: px - r, y: py - r },
       { x: px + r, y: py - r },
@@ -3701,8 +3835,8 @@ export class PorterGameScene extends Phaser.Scene {
     this.career.health = Math.round(this.health);
     this.saveCareerState();
 
-    // Move courier right in front of the nearest food counter
-    const recGrid = vendor.recoveryPos;
+    // Move courier right in front of the nearest food counter (or Toby's live touring truck window!)
+    const recGrid = vendor.id === 'es_toby_truck' ? this.foodTruckCircuit.getActiveWindowGrid() : vendor.recoveryPos;
     const screen = this.map.gridToScreen(recGrid.x, recGrid.y);
     this.playerX = screen.x;
     this.playerY = screen.y;
@@ -3812,7 +3946,11 @@ export class PorterGameScene extends Phaser.Scene {
 
     if (this.phase === 'awaiting_pickup') {
       const originLoc = this.getOriginLocation();
-      if (this.canInteractWithTarget(originLoc.npcPos, originLoc.realmId, 116, originLoc.buildingRect)) {
+      const canPickup =
+        originLoc.id === 'es_toby_truck'
+          ? this.foodTruckCircuit.isPlayerAtServingWindow(this.playerX, this.playerY, 116)
+          : this.canInteractWithTarget(originLoc.npcPos, originLoc.realmId, 116, originLoc.buildingRect);
+      if (canPickup) {
         this.openPickupDialogue();
         return;
       }
@@ -3822,7 +3960,11 @@ export class PorterGameScene extends Phaser.Scene {
       }
     } else if (this.phase === 'in_transit') {
       const destLoc = this.getDestinationLocation();
-      if (this.canInteractWithTarget(destLoc.npcPos, destLoc.realmId, 76, destLoc.buildingRect)) {
+      const canDeliver =
+        destLoc.id === 'es_toby_truck'
+          ? this.foodTruckCircuit.isPlayerAtServingWindow(this.playerX, this.playerY, 76)
+          : this.canInteractWithTarget(destLoc.npcPos, destLoc.realmId, 76, destLoc.buildingRect);
+      if (canDeliver) {
         this.completeDelivery();
         return;
       }
@@ -3841,7 +3983,7 @@ export class PorterGameScene extends Phaser.Scene {
       if (nearCounter && (!nearNpc || nearCounter.dist < Phaser.Math.Distance.Between(this.playerX, this.playerY, this.map.gridToScreen(nearNpc.npcPos.x, nearNpc.npcPos.y).x, this.map.gridToScreen(nearNpc.npcPos.x, nearNpc.npcPos.y).y))) {
         this.openFoodCounterDialog(nearCounter.id);
       } else if (nearNpc) {
-        this.openNpcConversation(nearNpc.id);
+        this.handleNpcSpriteClick(nearNpc.id);
       }
     }
   }
@@ -4209,7 +4351,10 @@ export class PorterGameScene extends Phaser.Scene {
             this.beaconGraphics.fillCircle(ep.x + this.tileSize / 2, ep.y, 15 * pulse);
           }
         } else {
-          const p = this.map.gridToScreen(destLoc.npcPos.x, destLoc.npcPos.y);
+          const p =
+            destLoc.id === 'es_toby_truck'
+              ? this.foodTruckCircuit.getLiveTruckScreenPos()
+              : this.map.gridToScreen(destLoc.npcPos.x, destLoc.npcPos.y);
           this.beaconGraphics.lineStyle(2.5, 0x38bdf8, 0.95);
           this.beaconGraphics.strokeCircle(p.x, p.y, 20 * pulse);
           this.beaconGraphics.fillStyle(0x38bdf8, 0.16);
@@ -4299,17 +4444,17 @@ export class PorterGameScene extends Phaser.Scene {
         this.beaconGraphics.strokeCircle(tp.x, tp.y, 20 * pulse);
       }
     } else if (this.currentRealmId === 'metro-midtown-realm') {
-      const canBuyEstate =
-        !this.career.chapter3Complete && this.career.bankBalance + 0.0001 >= CHAPTER3_ESTATE_PASS_COST;
-      if (canBuyEstate) {
-        const ep = this.map.gridToScreen(
-          PORTER_LOCATIONS.mt_rail_terminal.npcPos.x,
-          PORTER_LOCATIONS.mt_rail_terminal.npcPos.y
+      const canFundTruck =
+        !this.career.chapter3Complete && this.career.bankBalance + 0.0001 >= CHAPTER3_TRUCK_DEPOSIT_COST;
+      if (canFundTruck) {
+        const bp = this.map.gridToScreen(
+          PORTER_LOCATIONS.mt_first_bank.npcPos.x,
+          PORTER_LOCATIONS.mt_first_bank.npcPos.y
         );
         this.beaconGraphics.lineStyle(3, 0x34d399, 0.95);
-        this.beaconGraphics.strokeCircle(ep.x, ep.y, 21 * pulse);
+        this.beaconGraphics.strokeCircle(bp.x, bp.y, 21 * pulse);
         this.beaconGraphics.fillStyle(0x34d399, 0.2);
-        this.beaconGraphics.fillCircle(ep.x, ep.y, 14 * pulse);
+        this.beaconGraphics.fillCircle(bp.x, bp.y, 14 * pulse);
       }
     }
 
@@ -4503,10 +4648,20 @@ export class PorterGameScene extends Phaser.Scene {
       ? { x: trackedLoc.npcPos.x, y: trackedLoc.npcPos.y, label: `${trackedLoc.npcName} (${trackedLoc.buildingName})` }
       : null;
 
+    const liveTruckSnap = this.foodTruckCircuit.isActive() ? this.foodTruckCircuit.getStatusSnapshot() : null;
+    const pickupPos =
+      originLoc.id === 'es_toby_truck' && liveTruckSnap ? { ...liveTruckSnap.targetBayWindowGrid } : { ...originLoc.npcPos };
+    const dropoffPos =
+      destLoc.id === 'es_toby_truck' && liveTruckSnap
+        ? { ...liveTruckSnap.targetBayWindowGrid }
+        : destLoc.entrancePos
+        ? { ...destLoc.entrancePos }
+        : { ...destLoc.npcPos };
+
     const minimapDynamic: MinimapDynamicSnapshot = {
       playerGrid: { x: this.playerX / this.tileSize, y: this.playerY / this.tileSize },
-      pickupPos: { ...originLoc.npcPos },
-      dropoffPos: destLoc.entrancePos ? { ...destLoc.entrancePos } : { ...destLoc.npcPos },
+      pickupPos,
+      dropoffPos,
       originLocationId: originLoc.id,
       destinationLocationId: destLoc.id,
       phase: this.phase,
@@ -4527,6 +4682,7 @@ export class PorterGameScene extends Phaser.Scene {
                 c =>
                   c.id !== 'pm_food_cart' &&
                   c.id !== 'mt_subway_cart' &&
+                  c.id !== 'es_toby_truck' &&
                   this.isInCurrentRealm(c) &&
                   (!c.requiredZone || this.career.unlockedZones.includes(c.requiredZone))
               )
@@ -4536,11 +4692,18 @@ export class PorterGameScene extends Phaser.Scene {
                 isPrimaryDiner:
                   c.id === 'cedar_diner' ||
                   c.id === 'pm_pet_liquor' ||
-                  c.id === 'mt_espresso_deli' ||
-                  c.id === 'es_toby_truck'
+                  c.id === 'mt_espresso_deli'
               }))
           : [],
       foodCartPos: this.foodCart.isActive() ? this.foodCart.getGridPosition() : null,
+      foodTruckPos: liveTruckSnap
+        ? {
+            x: liveTruckSnap.truckGrid.x,
+            y: liveTruckSnap.truckGrid.y,
+            parked: liveTruckSnap.state === 'parked',
+            windowGrid: { ...liveTruckSnap.targetBayWindowGrid }
+          }
+        : null,
       busTicketReadyPin:
         this.currentRealmId === 'maple-avenue-realm' &&
         !this.career.chapter1Complete &&
@@ -4553,8 +4716,8 @@ export class PorterGameScene extends Phaser.Scene {
           ? { ...PORTER_LOCATIONS.pm_bus_terminal.npcPos }
           : this.currentRealmId === 'metro-midtown-realm' &&
             !this.career.chapter3Complete &&
-            this.career.bankBalance + 0.0001 >= CHAPTER3_ESTATE_PASS_COST
-          ? { ...PORTER_LOCATIONS.mt_rail_terminal.npcPos }
+            this.career.bankBalance + 0.0001 >= CHAPTER3_TRUCK_DEPOSIT_COST
+          ? { ...PORTER_LOCATIONS.mt_first_bank.npcPos }
           : null
     };
 
@@ -4570,10 +4733,11 @@ export class PorterGameScene extends Phaser.Scene {
       railPassGoal: CHAPTER2_RAIL_PASS_COST,
       minPetFeedings: CHAPTER2_MIN_PET_FEEDINGS,
       chapter2Complete: Boolean(this.career.chapter2Complete),
-      estatePassGoal: CHAPTER3_ESTATE_PASS_COST,
+      estatePassGoal: CHAPTER3_TRUCK_DEPOSIT_COST,
       chapter3Complete: Boolean(this.career.chapter3Complete),
       cateringReputation: Math.round(this.career.cateringReputation ?? 0),
       cateringRepGoal: CHAPTER4_REPUTATION_GOAL,
+      foodTruckStatus: liveTruckSnap,
       petFoodPacks: this.career.petFoodPacks ?? 0,
       petHunger: Math.round(this.career.petHunger ?? 35),
       petsFedCount: this.career.petsFedCount ?? 0,

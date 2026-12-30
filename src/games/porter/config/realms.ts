@@ -18,8 +18,7 @@ import tobyFloor3Raw from '../data/segments/toby_floor3.segment.txt?raw';
 import pmSewerMazeRaw from '../data/segments/pm_sewer_maze.segment.txt?raw';
 import metroMidtownRaw from '../data/segments/metro_midtown.segment.txt?raw';
 import midtownSubwayRaw from '../data/segments/midtown_subway.segment.txt?raw';
-import botanicalEstateRaw from '../data/segments/botanical_estate.segment.txt?raw';
-import estatePrepKitchenRaw from '../data/segments/estate_prep_kitchen.segment.txt?raw';
+import foodTruckCircuitRaw from '../data/segments/food_truck_circuit.segment.txt?raw';
 
 export type DeliveryRatingTier = 'excellent' | 'good' | 'fair' | 'poor' | 'abysmal';
 export type PorterChapterId = 'chapter1' | 'chapter2' | 'chapter3' | 'chapter4';
@@ -46,23 +45,27 @@ export type PorterLocationId =
   | 'mt_espresso_deli'
   | 'mt_skyline_hub'
   | 'mt_galleria'
+  | 'mt_first_bank'
   | 'mt_pinnacle_401'
   | 'mt_pinnacle_402'
   | 'mt_pinnacle_403'
   | 'mt_vanguard_501'
   | 'mt_vanguard_502'
   | 'mt_vanguard_503'
-  | 'es_shuttle_gate'
   | 'es_toby_truck'
-  | 'es_wedding_pavilion'
-  | 'es_jazz_gazebo'
-  | 'es_conservatory_west'
-  | 'es_conservatory_east';
+  | 'ft_tour_garage'
+  | 'ft_farmstand'
+  | 'ft_park_pavilion'
+  | 'ft_spice_depot'
+  | 'ft_arts_loft'
+  | 'ft_wholesale'
+  | 'ft_apex_tower'
+  | 'ft_exchange_plaza';
 
 export const CHAPTER1_BUS_TICKET_COST = 100;
 export const CHAPTER2_RAIL_PASS_COST = 150;
 export const CHAPTER2_MIN_PET_FEEDINGS = 3;
-export const CHAPTER3_ESTATE_PASS_COST = 200;
+export const CHAPTER3_TRUCK_DEPOSIT_COST = 200;
 export const CHAPTER4_REPUTATION_GOAL = 100;
 export const CHAPTER1_INITIAL_BANK = 1;
 export const CHAPTER1_INITIAL_HEALTH = 50;
@@ -444,18 +447,18 @@ export const PORTER_FOOD_COUNTERS: Record<PorterFoodCounterId, PorterFoodCounter
   },
   es_toby_truck: {
     id: 'es_toby_truck',
-    realmId: 'botanical-estate-realm',
-    venueName: "Toby's Mobile Catering Truck",
+    realmId: 'food-truck-circuit-realm',
+    venueName: "Toby's Touring Food Truck",
     npcName: 'Cousin Toby',
-    npcRole: 'Chaotic Pop-Up Catering Chef',
+    npcRole: 'Touring Food Truck Chef (Order Window)',
     npcTexture: 'pt_npc_toby',
-    npcPos: { x: 26, y: 32 },
-    recoveryPos: { x: 26, y: 31 },
+    npcPos: { x: 13, y: 36 },
+    recoveryPos: { x: 13, y: 35 },
     menu: [
       {
         id: 'toby_staff_espresso',
         name: '☕ Back-of-Truck Cold Brew',
-        description: 'Family discount! Quick caffeine boost between gala courses.',
+        description: 'Family discount! Quick caffeine boost between circuit stops.',
         cost: 2.0,
         healHp: 28,
         restoreStamina: 70
@@ -463,7 +466,7 @@ export const PORTER_FOOD_COUNTERS: Record<PorterFoodCounterId, PorterFoodCounter
       {
         id: 'toby_slider_box',
         name: '🍔 Extra Truffle Sliders',
-        description: 'Hot off Toby’s flat-top—patches up golf-cart bumps fast.',
+        description: 'Hot off the refurbished flat-top—patches up traffic scrapes fast.',
         cost: 4.0,
         healHp: 60,
         restoreStamina: 90
@@ -471,7 +474,7 @@ export const PORTER_FOOD_COUNTERS: Record<PorterFoodCounterId, PorterFoodCounter
       {
         id: 'toby_chef_feast',
         name: '🍽️ Chef’s Tasting Plate',
-        description: 'Full banquet-grade recovery so you can haul fragile tiered trays.',
+        description: 'Full banquet-grade recovery for long cross-city supply hauls.',
         cost: 6.5,
         healHp: 100,
         restoreStamina: 100
@@ -491,10 +494,10 @@ export const PORTER_FOOD_COUNTERS: Record<PorterFoodCounterId, PorterFoodCounter
     valueTag: 'Family Discount',
     greetings: {
       low: hp =>
-        `"Yikes, did a runaway catering golf cart clip you (${hp}% HP)?! Grab some sliders off the grill—I triple-booked the whole Botanical Estate and I NEED your steady hands!"`,
+        `"Whoa, rough scrape out on the loop (${hp}% HP)! Grab some sliders through the window before we roll to the next vendor bay!"`,
       injured: hp =>
-        `"Cousin! You saved my lease AND my reptiles—now help me save my Catering Truck's reputation! Grab a bite (${hp}% HP) or check the Catering Orders tab!"`,
-      full: `"Cousin!! Welcome to Hawthorne Botanical Estate! I accidentally triple-booked the Wedding Pavilion, Jazz Gazebo, and Grand Conservatory all tonight! Check Catering Orders to haul courses and boost our Truck Rep to 100 ★—and remember the Underground Prep Kitchen stairs right outside bypass the golf carts!"`
+        `"Thanks for funding the truck refurb, cousin! Grab a bite (${hp}% HP) or check Orders & Supply Runs—remember I roll clockwise around Parkside, Arts Row, and Downtown!"`,
+      full: `"Welcome aboard the refurbished truck, cousin!! We tour clockwise between Parkside (Low-Density), Arts Row (Mid-Density), and Downtown Plaza (High-Density)! Check the Orders & Supply Runs tab to serve customers OR fetch fresh ingredients back to the truck before I roll to the next bay!"`
     }
   }
 };
@@ -558,6 +561,8 @@ export interface PorterJobConfig {
   brokenIntersections?: string[];
   /** True for delicate tiered cakes / champagne towers in Ch. 4: bumps & crowds deal extra condition damage. */
   fragileCargo?: boolean;
+  /** True for Ch. 4 supply fetch quests hauled from a supplier back to Toby's live touring food truck. */
+  isSupplyFetch?: boolean;
   /** True for one-time story deliveries (e.g. Toby's lease renewal) that retire once completed. */
   oneTime?: boolean;
   /** Optional outbound parcel offered right at the destination building upon delivery. */
@@ -1252,13 +1257,13 @@ export const PORTER_LOCATIONS: Record<PorterLocationId, PorterLocationConfig> = 
   mt_galleria: {
     id: 'mt_galleria',
     realmId: 'metro-midtown-realm',
-    buildingName: 'Midtown Galleria Atrium',
-    shortLabel: 'Galleria',
+    buildingName: 'Midtown Galleria & First National Bank',
+    shortLabel: 'Galleria / Bank',
     npcName: 'Julian',
     npcRole: 'Galleria Executive Concierge',
     npcTexture: 'pt_npc_julian',
-    npcPos: { x: 24, y: 23 },
-    spawnPos: { x: 22, y: 23 },
+    npcPos: { x: 24, y: 22 },
+    spawnPos: { x: 22, y: 22 },
     buildingRect: { minX: 21, minY: 20, maxX: 28, maxY: 27 },
     markerColor: '#9333ea',
     deliveryResponses: {
@@ -1267,6 +1272,26 @@ export const PORTER_LOCATIONS: Record<PorterLocationId, PorterLocationConfig> = 
       fair: ['Arrived intact!'],
       poor: ['Busy afternoon on the expressway!'],
       abysmal: ['Try the subway concourse next time!']
+    }
+  },
+  mt_first_bank: {
+    id: 'mt_first_bank',
+    realmId: 'metro-midtown-realm',
+    buildingName: 'Midtown First National Bank',
+    shortLabel: 'First Bank',
+    npcName: 'Nora',
+    npcRole: 'Small-Business Loan & Escrow Teller',
+    npcTexture: 'pt_npc_nora',
+    npcPos: { x: 26, y: 25 },
+    spawnPos: { x: 24, y: 25 },
+    buildingRect: { minX: 21, minY: 20, maxX: 28, maxY: 27 },
+    markerColor: '#10b981',
+    deliveryResponses: {
+      excellent: ['Deposit cleared in record time!'],
+      good: ['Welcome to First National Bank!'],
+      fair: ['Your account is in good standing!'],
+      poor: ['Take a breath before signing!'],
+      abysmal: ['We can sort the paperwork anytime!']
     }
   },
   mt_pinnacle_401: {
@@ -1417,163 +1442,234 @@ export const PORTER_LOCATIONS: Record<PorterLocationId, PorterLocationConfig> = 
       abysmal: ['Midtown express traffic chewed that run up!']
     }
   },
-  es_shuttle_gate: {
-    id: 'es_shuttle_gate',
-    realmId: 'botanical-estate-realm',
-    buildingName: 'Estate Shuttle Gatehouse',
-    shortLabel: 'Gatehouse',
-    npcName: 'Gwen',
-    npcRole: 'Hawthorne Estate Shuttle Valet',
-    npcTexture: 'pt_npc_gwen',
-    npcPos: { x: 7, y: 31 },
-    spawnPos: { x: 7, y: 32 },
-    buildingRect: { minX: 4, minY: 29, maxX: 11, maxY: 34 },
-    markerColor: '#14b8a6',
-    deliveryResponses: {
-      excellent: ['Right on time at the Estate Gate!'],
-      good: ['Smooth arrival at Hawthorne Estate!'],
-      fair: ['Made it past the golf carts!'],
-      poor: ['Watch out for those service shuttles!'],
-      abysmal: ['Rough crossing through the courtyard!']
-    }
-  },
   es_toby_truck: {
     id: 'es_toby_truck',
-    realmId: 'botanical-estate-realm',
-    buildingName: "Toby's Catering Food Truck",
+    realmId: 'food-truck-circuit-realm',
+    isLandmarkOnly: true, // Live roving sprite & serving window managed by FoodTruckCircuitSystem
+    buildingName: "Toby's Touring Food Truck",
     shortLabel: "Toby's Truck",
     npcName: 'Cousin Toby',
-    npcRole: 'Chaotic Pop-Up Catering Chef (Order Window)',
+    npcRole: 'Touring Food Truck Chef (Order Window)',
     npcTexture: 'pt_npc_toby',
-    npcPos: { x: 26, y: 32 },
-    spawnPos: { x: 26, y: 31 },
-    buildingRect: { minX: 22, minY: 29, maxX: 29, maxY: 34 },
+    npcPos: { x: 13, y: 36 },
+    spawnPos: { x: 13, y: 35 },
+    buildingRect: { minX: 9, minY: 33, maxX: 16, maxY: 38 },
     markerColor: '#ef4444',
     deliveryResponses: {
-      excellent: ['Boom!! That is 5-star catering hustle, cousin!'],
-      good: ['Nice work! The food truck crowd is loving us!'],
-      fair: ['Made it back in one piece!'],
-      poor: ['Oof, careful with those trays!'],
-      abysmal: ['Grab a slider and shake it off!']
+      excellent: [
+        'BOOM!! Fresh supplies right to the serving window before we rolled out—my grill is sizzling and our Truck Reputation is skyrocketing!'
+      ],
+      good: [
+        'Clutch resupply, cousin! Just in time for the next dinner rush—our regulars are going to love this!'
+      ],
+      fair: [
+        'Made it to the truck in one piece! Let me unpack these crates before the next stop.'
+      ],
+      poor: [
+        'Oof, a little bruised from the traffic—keep an eye on my bay departure timer next supply run!'
+      ],
+      abysmal: [
+        'Yikes, half the produce looks tossed! Grab a slider and catch me at the next Vendor Parking bay!'
+      ]
     }
   },
-  es_wedding_pavilion: {
-    id: 'es_wedding_pavilion',
-    realmId: 'botanical-estate-realm',
-    buildingName: 'Rose Garden Wedding Pavilion',
-    shortLabel: 'Wedding Pav.',
+  ft_tour_garage: {
+    id: 'ft_tour_garage',
+    realmId: 'food-truck-circuit-realm',
+    buildingName: "Toby's Roadside Garage",
+    shortLabel: 'Tour Garage',
+    npcName: 'Gwen',
+    npcRole: 'Food Truck Mechanic & Tour Dispatcher',
+    npcTexture: 'pt_npc_gwen',
+    npcPos: { x: 33, y: 35 },
+    spawnPos: { x: 33, y: 34 },
+    buildingRect: { minX: 30, minY: 33, maxX: 36, maxY: 38 },
+    markerColor: '#14b8a6',
+    deliveryResponses: {
+      excellent: ['Engine purring like new!'],
+      good: ['Smooth lap around the circuit!'],
+      fair: ['Safe arrival at the garage!'],
+      poor: ['Watch the loop traffic out there!'],
+      abysmal: ['Pull in for a tune-up anytime!']
+    }
+  },
+  ft_farmstand: {
+    id: 'ft_farmstand',
+    realmId: 'food-truck-circuit-realm',
+    buildingName: 'Greenleaf Organic Farmstand',
+    shortLabel: 'Farmstand',
+    npcName: 'Hannah',
+    npcRole: 'Low-Density Park Produce Grower',
+    npcTexture: 'pt_npc_hannah',
+    npcPos: { x: 12, y: 5 },
+    spawnPos: { x: 12, y: 6 },
+    buildingRect: { minX: 9, minY: 3, maxX: 15, maxY: 8 },
+    markerColor: '#22c55e',
+    deliveryResponses: {
+      excellent: ['Farm-fresh and right on time!'],
+      good: ['Nice hustle through the park!'],
+      fair: ['Thanks for stopping by Greenleaf!'],
+      poor: ['Careful with the crates!'],
+      abysmal: ['Grab a fresh crate whenever Toby needs stock!']
+    }
+  },
+  ft_park_pavilion: {
+    id: 'ft_park_pavilion',
+    realmId: 'food-truck-circuit-realm',
+    buildingName: 'Parkside Bandstand Pavilion',
+    shortLabel: 'Park Pavilion',
     npcName: 'Camille',
-    npcRole: 'Gala & Wedding Planner',
+    npcRole: 'Park Concert & Picnic Host (Low-Density)',
     npcTexture: 'pt_npc_camille',
-    npcPos: { x: 6, y: 19 },
-    spawnPos: { x: 7, y: 19 },
-    buildingRect: { minX: 4, minY: 17, maxX: 10, maxY: 22 },
+    npcPos: { x: 11, y: 19 },
+    spawnPos: { x: 12, y: 19 },
+    buildingRect: { minX: 9, minY: 16, maxX: 15, maxY: 22 },
     markerColor: '#f472b6',
     deliveryResponses: {
       excellent: [
-        'Every buttercream rose intact AND ahead of the champagne toast! Toby’s Food Truck is getting glowing reviews from every table!'
+        'Piping hot sliders right as the band hit the chorus! Everyone in the park is raving about Toby’s refurbished truck!'
       ],
       good: [
-        'Gorgeous arrival at the Wedding Pavilion! The bride is thrilled—word of Toby’s catering is spreading fast!'
+        'Delicious and right on cue for the picnic crowd—word is spreading fast around Parkside!'
       ],
       fair: [
-        'Made it just before the cutting ceremony—one tier leaned a tiny bit, though we can hide it with petals.'
+        'Arrived in decent shape! The lawn crowd is happy to have food truck catering out here.'
       ],
       poor: [
-        'Oh dear... the frosting got jostled out on the carriage drive, and the guests were checking their watches.'
+        'A bit late and jostled on the walk over—still tasty, though!'
       ],
       abysmal: [
-        'Sacre bleu! The wedding cake looks like it rode on the roof of a golf cart! Try the Underground Prep Kitchen next run!'
+        'Oof, cold sliders and squashed cups! Catch Toby while he’s parked at Parkside Bay next time!'
       ]
     }
   },
-  es_jazz_gazebo: {
-    id: 'es_jazz_gazebo',
-    realmId: 'botanical-estate-realm',
-    buildingName: 'Moonlight Jazz Gazebo',
-    shortLabel: 'Jazz Gazebo',
+  ft_spice_depot: {
+    id: 'ft_spice_depot',
+    realmId: 'food-truck-circuit-realm',
+    buildingName: 'Old Town Spice & Bakery',
+    shortLabel: 'Spice & Bakery',
+    npcName: 'Marco',
+    npcRole: 'Mid-Density Artisan Baker & Spice Merchant',
+    npcTexture: 'pt_npc_marco',
+    npcPos: { x: 33, y: 5 },
+    spawnPos: { x: 33, y: 6 },
+    buildingRect: { minX: 30, minY: 3, maxX: 36, maxY: 8 },
+    markerColor: '#f59e0b',
+    deliveryResponses: {
+      excellent: ['Fresh brioche straight out of the oven!'],
+      good: ['Ready for Toby’s flat-top!'],
+      fair: ['Packed and ready for the truck!'],
+      poor: ['Watch Central Ave traffic!'],
+      abysmal: ['Come back anytime Toby runs low on buns!']
+    }
+  },
+  ft_arts_loft: {
+    id: 'ft_arts_loft',
+    realmId: 'food-truck-circuit-realm',
+    buildingName: 'Canal Loft Studios',
+    shortLabel: 'Arts Loft',
     npcName: 'Miles',
-    npcRole: 'Quartet Bandleader & Gala Emcee',
+    npcRole: 'Mid-Density Recording Studio Producer',
     npcTexture: 'pt_npc_miles',
-    npcPos: { x: 27, y: 19 },
-    spawnPos: { x: 26, y: 19 },
-    buildingRect: { minX: 23, minY: 17, maxX: 29, maxY: 22 },
+    npcPos: { x: 21, y: 25 },
+    spawnPos: { x: 22, y: 25 },
+    buildingRect: { minX: 19, minY: 22, maxX: 25, maxY: 28 },
     markerColor: '#6366f1',
     deliveryResponses: {
       excellent: [
-        'Sizzling hot sliders right between sets! I am giving Toby’s Catering Truck a shoutout on the microphone right now!'
+        'Sizzling gourmet tacos right between takes! We’re posting five-star raves for Toby’s Truck across all of Arts Row!'
       ],
       good: [
-        'Smooth tempo, courier! The quartet is fed and happy—big boost for Toby’s reputation tonight!'
+        'Smooth delivery into the studio! The whole band is hooked on Toby’s menu!'
       ],
       fair: [
-        'Arrived in time for the encore—a little warm-up and these will hit the spot.'
+        'Made it before the next session—good hustle down Arts Row!'
       ],
       poor: [
-        'Oof, lukewarm sliders and a bumpy trip across the lawn—those estate carts are wild tonight.'
+        'Lukewarm tacos and a bumpy trip—did Central Ave traffic slow you down?'
       ],
       abysmal: [
-        'Rough gig! The trays got tossed around—use the service stairs under the courtyard next time!'
+        'Rough run! Grab the order when Toby rolls into Arts Row Bay for a much shorter sprint!'
       ]
     }
   },
-  es_conservatory_west: {
-    id: 'es_conservatory_west',
-    realmId: 'botanical-estate-realm',
-    buildingName: 'Palm Court Conservatory',
-    shortLabel: 'Palm Court',
-    npcName: 'Lady Beatrice',
-    npcRole: 'Botanical Gala Patroness',
-    npcTexture: 'pt_npc_beatrice',
-    npcPos: { x: 8, y: 5 },
-    spawnPos: { x: 8, y: 6 },
-    buildingRect: { minX: 4, minY: 3, maxX: 12, maxY: 8 },
-    markerColor: '#10b981',
+  ft_wholesale: {
+    id: 'ft_wholesale',
+    realmId: 'food-truck-circuit-realm',
+    buildingName: 'Metro Wholesale Cold-Storage',
+    shortLabel: 'Wholesale',
+    npcName: 'Vince',
+    npcRole: 'High-Density Butcher & Dry-Ice Supplier',
+    npcTexture: 'pt_npc_vince',
+    npcPos: { x: 43, y: 5 },
+    spawnPos: { x: 43, y: 6 },
+    buildingRect: { minX: 40, minY: 3, maxX: 47, maxY: 8 },
+    markerColor: '#84cc16',
+    deliveryResponses: {
+      excellent: ['Ice-cold wholesale stock ready to roll!'],
+      good: ['Top-grade cuts packed tight!'],
+      fair: ['Loaded up for the truck!'],
+      poor: ['Don’t let the dry ice thaw out on East Tower Ave!'],
+      abysmal: ['Swing back when Toby needs another restock!']
+    }
+  },
+  ft_apex_tower: {
+    id: 'ft_apex_tower',
+    realmId: 'food-truck-circuit-realm',
+    buildingName: 'Apex Financial Tower',
+    shortLabel: 'Apex Tower',
+    npcName: 'Chef Henri',
+    npcRole: 'High-Density Executive Lunch Coordinator',
+    npcTexture: 'pt_npc_henri',
+    npcPos: { x: 43, y: 16 },
+    spawnPos: { x: 43, y: 15 },
+    buildingRect: { minX: 40, minY: 13, maxX: 47, maxY: 18 },
+    markerColor: '#0284c7',
     deliveryResponses: {
       excellent: [
-        'Immaculate presentation beneath the glass dome! Consider Toby’s Mobile Catering officially endorsed by the Hawthorne Society!'
+        'Magnifique!! Restaurant-grade platters delivered straight from a touring food truck into Apex Tower—five stars!'
       ],
       good: [
-        'Delightfully prompt and unblemished! Your cousin’s food truck is turning heads across the entire gala.'
+        'Tres bien! Prompt, crisp, and spotless through the downtown lunch rush!'
       ],
       fair: [
-        'Acceptable service into Palm Court, though a slightly smoother hand would elevate the presentation.'
+        'Acceptable executive lunch service—solid timing across the plaza.'
       ],
       poor: [
-        'Goodness, those canapés look rather rattled—did you tangle with a lawn shuttle?'
+        'Mon dieu—a bit rattled from downtown traffic and behind schedule.'
       ],
       abysmal: [
-        'My word! This platter has been thoroughly scrambled! Use the Underground Prep Kitchen stairs for delicate trays!'
+        'A culinary disaster! Time your pickup when Toby parks at Downtown Plaza Bay!'
       ]
     }
   },
-  es_conservatory_east: {
-    id: 'es_conservatory_east',
-    realmId: 'botanical-estate-realm',
-    buildingName: 'Orchid Banquet Hall',
-    shortLabel: 'Orchid Hall',
-    npcName: 'Chef Henri',
-    npcRole: 'Head Sommelier & Gala Critic',
-    npcTexture: 'pt_npc_henri',
-    npcPos: { x: 25, y: 5 },
-    spawnPos: { x: 25, y: 6 },
-    buildingRect: { minX: 21, minY: 3, maxX: 29, maxY: 8 },
+  ft_exchange_plaza: {
+    id: 'ft_exchange_plaza',
+    realmId: 'food-truck-circuit-realm',
+    buildingName: 'Skyline Exchange Plaza',
+    shortLabel: 'Exchange Plz',
+    npcName: 'Tessa',
+    npcRole: 'High-Density Trading Desk Director',
+    npcTexture: 'pt_npc_tessa',
+    npcPos: { x: 43, y: 36 },
+    spawnPos: { x: 43, y: 35 },
+    buildingRect: { minX: 40, minY: 33, maxX: 47, maxY: 38 },
     markerColor: '#ec4899',
     deliveryResponses: {
       excellent: [
-        'Magnifique!! Not a single flute clinked and piping fresh to the Orchid Hall! Five stars for Cousin Toby’s Catering Truck!'
+        'Steaming bao and espresso right before the afternoon bell! The whole trading floor is lining up for Toby’s Truck!'
       ],
       good: [
-        'Tres bien! Clean timing across both carriage drives—Toby’s reputation just soared with the critics!'
+        'Clutch downtown delivery! Big tip and glowing reviews for the truck!'
       ],
       fair: [
-        'Passable service into Orchid Hall—solid effort, though a touch steadier on the corners.'
+        'Made it past South Loop Blvd in decent shape!'
       ],
       poor: [
-        'Mon dieu... chipped crystal and behind schedule! Watch the golf carts and kitchen sous-chef!'
+        'Spilled a bit of espresso out on the loop—watch those turning cars!'
       ],
       abysmal: [
-        'A culinary catastrophe! Half the tower toppled on the promenade—take the Prep Kitchen stairs and keep a wide berth!'
+        'Ice cold and crushed! Wait until Toby rolls into Downtown Plaza Bay or cut cleanly on green lights!'
       ]
     }
   }
@@ -2041,132 +2137,178 @@ export const PORTER_JOBS: PorterJobConfig[] = [
       }
     ]
   },
-  // Chapter 4: Hawthorne Botanical Estate & Park Gala (Toby's Mobile Catering Food Truck)
+  // Chapter 4: Toby's Touring Food Truck Circuit (Customer Deliveries + Supply Fetch Quests!)
   {
-    id: 'es-jazz-sliders',
+    id: 'ft-deliv-park',
     chapter: 'chapter4',
-    title: 'Jazz Band Hot Sliders',
-    subtitle: "Toby's Catering Truck → Moonlight Jazz Gazebo",
+    title: 'Parkside Sliders & Lemonade',
+    subtitle: "Toby's Food Truck → Parkside Bandstand Pavilion",
     originLocationId: 'es_toby_truck',
-    destinationLocationId: 'es_jazz_gazebo',
+    destinationLocationId: 'ft_park_pavilion',
     requiredZones: [],
     defaultWeather: 'hot',
-    parTimeSec: 22,
+    parTimeSec: 28,
     basePay: 14,
     maxTip: 20,
-    packageName: 'Sizzling Truffle Sliders & Brass Punch',
-    packageNote: 'Cross South Carriage Way (unsignalized golf carts!) straight north to Miles at the Moonlight Jazz Gazebo!',
+    packageName: 'Hot Truffle Sliders & Mint Lemonade',
+    packageNote: 'Low-density West Park delivery! Shortest sprint when Toby is parked at Parkside Vendor Lot.',
     pickupGreeting:
-      "First up! Miles and the jazz quartet are starving between sets at the Moonlight Jazz Gazebo (Mid-East pavilion). Watch the unsignalized golf carts cruising South Carriage Way—no traffic lights out here, just pure timing!",
-    hazardTags: ['☀️ Hot Gala Afternoon', '🛺 Unsignalized Golf Carts', '🎷 Jazz Gazebo'],
+      "Camille over at Parkside Bandstand Pavilion (Low-Density West) ordered hot sliders for the park band! Cross South Loop Blvd cleanly and keep out of the sun—she'll boost our Truck Rep big time!",
+    hazardTags: ['🌳 Low-Density Park', '☀️ Warm Afternoon', '🚚 Roving Truck Origin'],
     jobTips: [
       {
-        jobId: 'es-wedding-cake',
-        pitch: 'Tip: Head back to Toby’s Truck for Camille’s fragile 3-Tier Wedding Cake—big Reputation boost!'
+        jobId: 'ft-fetch-produce',
+        pitch: 'Supply Fetch: Hannah at Greenleaf Organic Farmstand (NW Park) has fresh Heirloom Produce ready to haul back to Toby’s live truck!'
       }
     ]
   },
   {
-    id: 'es-wedding-cake',
+    id: 'ft-deliv-loft',
     chapter: 'chapter4',
-    title: '3-Tier Rose Wedding Cake',
-    subtitle: "Toby's Catering Truck → Rose Garden Wedding Pavilion",
+    title: 'Arts Row Studio Tacos',
+    subtitle: "Toby's Food Truck → Canal Loft Studios",
     originLocationId: 'es_toby_truck',
-    destinationLocationId: 'es_wedding_pavilion',
+    destinationLocationId: 'ft_arts_loft',
     requiredZones: [],
     defaultWeather: 'mild',
-    parTimeSec: 28,
+    parTimeSec: 30,
     basePay: 16,
-    maxTip: 24,
-    fragileCargo: true,
-    packageName: 'Fragile 3-Tier Buttercream Wedding Cake',
-    packageNote: 'FRAGILE TRAY! Bumps & crowds wobble the cake—duck down the SE Prep Kitchen stairs to skip the golf carts!',
+    maxTip: 22,
+    packageName: 'Gourmet Carnitas Tacos & Cold Brew',
+    packageNote: 'Mid-density Arts Row delivery! Super quick hop when Toby rolls into Arts Row Vendor Lot.',
     pickupGreeting:
-      "Careful—this 3-tier buttercream wedding cake is ULTRA-FRAGILE! Any bump from a golf cart or gala crowd will wreck the frosting. Deliver it to Camille in the Rose Garden Wedding Pavilion (Mid-West), or slip under the estate via the Prep Kitchen stairs right outside!",
-    hazardTags: ['🍰 Fragile Tiered Cargo', '🛺 Golf Cart Crossings', '🪜 Prep Kitchen Shortcut'],
-    outboundJob: {
-      jobId: 'es-gala-finale',
-      pitch: 'Camille also needs the VIP Grand Gala Dessert Finale escorted north from the Wedding Pavilion to Chef Henri in Orchid Banquet Hall!'
-    },
+      "Miles and the recording engineers at Canal Loft Studios (Mid-Density Center) are starving between tracks! Hustle these tacos over before they cool down—great boost for our touring reputation!",
+    hazardTags: ['🧱 Mid-Density Arts Row', '🚦 Central Ave Signals', '🎸 Studio Rush'],
     jobTips: [
       {
-        jobId: 'es-palm-canapes',
-        pitch: 'Tip: Toby’s Truck has chilled Orchid Canapés waiting for Lady Beatrice in Palm Court Conservatory!'
+        jobId: 'ft-fetch-spices',
+        pitch: 'Supply Fetch: Marco at Old Town Spice & Bakery (North-Center) just pulled fresh Brioche Buns out of the oven for Toby’s truck!'
       }
     ]
   },
   {
-    id: 'es-palm-canapes',
+    id: 'ft-deliv-apex',
     chapter: 'chapter4',
-    title: 'Palm Court Orchid Canapés',
-    subtitle: "Toby's Catering Truck → Palm Court Conservatory",
+    title: 'Apex Tower Tasting Platters',
+    subtitle: "Toby's Food Truck → Apex Financial Tower",
     originLocationId: 'es_toby_truck',
-    destinationLocationId: 'es_conservatory_west',
+    destinationLocationId: 'ft_apex_tower',
     requiredZones: [],
-    defaultWeather: 'hot',
-    parTimeSec: 34,
+    defaultWeather: 'mild',
+    parTimeSec: 36,
     basePay: 18,
     maxTip: 26,
     fragileCargo: true,
-    packageName: 'Chilled Caviar & Orchid Canapé Platter',
-    packageNote: 'Cross-estate diagonal run! Take the SE Prep Kitchen stairs straight to NW Palm Court to dodge two shuttle drives!',
+    packageName: 'Fragile Executive Tasting Platters',
+    packageNote: 'FRAGILE TRAY! High-density East plaza delivery—time your pickup near Downtown Bay for maximum speed!',
     pickupGreeting:
-      "Lady Beatrice is hosting the Botanical Society patrons in Palm Court Conservatory (NW glass dome)! It's a long diagonal haul across both golf-cart drives—use the SE Prep Kitchen hatch right beside the truck and pop up at the NW conservatory stairs!",
-    hazardTags: ['☀️ Hot Sun', '🍰 Fragile Platter', '🪜 Underground Prep Kitchen'],
+      "Chef Henri at Apex Financial Tower (High-Density East) wants to sample our refurbished food truck's tasting platters! Watch your elbows around downtown commuters—these platters wobble easily!",
+    hazardTags: ['🏙️ High-Density Downtown', '🍰 Fragile Platter', '⭐ Huge Rep Boost'],
     jobTips: [
       {
-        jobId: 'es-orchid-champagne',
-        pitch: 'Tip: Chef Henri in Orchid Banquet Hall (NE) is waiting on the Crystal Champagne Tower from Toby’s Truck!'
+        jobId: 'ft-fetch-cold',
+        pitch: 'Supply Fetch: Vince at Metro Wholesale Cold-Storage (NE Downtown) has Dry-Ice Prime Cuts waiting to restock Toby’s truck!'
       }
     ]
   },
   {
-    id: 'es-orchid-champagne',
+    id: 'ft-deliv-exchange',
     chapter: 'chapter4',
-    title: 'Crystal Champagne Tower',
-    subtitle: "Toby's Catering Truck → Orchid Banquet Hall",
+    title: 'Trading Desk Espresso & Bao',
+    subtitle: "Toby's Food Truck → Skyline Exchange Plaza",
     originLocationId: 'es_toby_truck',
-    destinationLocationId: 'es_conservatory_east',
+    destinationLocationId: 'ft_exchange_plaza',
     requiredZones: [],
     defaultWeather: 'cold',
-    parTimeSec: 32,
+    parTimeSec: 34,
     basePay: 20,
     maxTip: 28,
     fragileCargo: true,
-    packageName: 'Crystal Champagne Flute Tower',
-    packageNote: 'FRAGILE CRYSTAL! Cool evening breeze + zippy shuttles on both drives—dodge the Sous-Chef if you take the Kitchen!',
+    packageName: 'Steaming Bao & Espresso Flight',
+    packageNote: 'High-density SE Exchange drop! Keep the tray steady across South Loop Blvd & busy plaza crowds.',
     pickupGreeting:
-      "Chef Henri is our toughest critic—if you land this fragile Crystal Champagne Tower in Orchid Banquet Hall (NE) spotless and on time, Toby’s Catering Truck reputation will skyrocket! Give the golf carts and kitchen sous-chef plenty of room!",
-    hazardTags: ['❄️ Crisp Gala Evening', '🥂 Fragile Crystal', '🧑‍🍳 Prep Kitchen Sous-Chef'],
+      "Tessa's trading floor at Skyline Exchange Plaza (SE Downtown) just placed a massive rush order! Best launched right from Downtown Plaza Bay—nail this spotless for a massive Truck Reputation surge!",
+    hazardTags: ['🏙️ High-Density SE Plaza', '❄️ Crisp Breeze', '☕ Fragile Espresso'],
     jobTips: [
       {
-        jobId: 'es-gala-finale',
-        pitch: 'Tip: Camille over at the Rose Garden Wedding Pavilion has the Grand Gala Dessert Finale heading to Orchid Hall!'
+        jobId: 'ft-fetch-cold',
+        pitch: 'Supply Fetch: Swing up to Metro Wholesale Cold-Storage (NE) to grab fresh prime cuts for Toby’s truck!'
       }
     ]
   },
   {
-    id: 'es-gala-finale',
+    id: 'ft-fetch-produce',
     chapter: 'chapter4',
-    title: 'Grand Gala Dessert Finale',
-    subtitle: 'Rose Garden Wedding Pavilion → Orchid Banquet Hall',
-    originLocationId: 'es_wedding_pavilion',
-    destinationLocationId: 'es_conservatory_east',
+    isSupplyFetch: true,
+    title: 'Supply Fetch: Heirloom Produce',
+    subtitle: "Greenleaf Organic Farmstand → Toby's Live Food Truck",
+    originLocationId: 'ft_farmstand',
+    destinationLocationId: 'es_toby_truck',
     requiredZones: [],
     defaultWeather: 'mild',
-    parTimeSec: 32,
-    basePay: 22,
-    maxTip: 30,
-    fragileCargo: true,
-    packageName: 'Flambéed Baked Alaska & Petit Fours',
-    packageNote: 'Showcase diagonal course from Camille to Chef Henri! Massive Reputation & tip payout for a clean arrival!',
+    parTimeSec: 38,
+    basePay: 16,
+    maxTip: 24,
+    packageName: 'Crate of Heirloom Produce & Herbs',
+    packageNote: 'FETCH QUEST! Track Toby’s live roving truck on the minimap/compass and deliver to his serving window!',
     pickupGreeting:
-      "This is the showstopper course! Escort our signature Baked Alaska & petit fours from the Wedding Pavilion northeast to Chef Henri in Orchid Banquet Hall—keep those tiers steady and Toby’s Food Truck will be the talk of the city!",
-    hazardTags: ['🍰 Ultra-Fragile Finale', '🛺 Dual Shuttle Drives', '⭐ Max Truck Rep'],
+      "Got Toby's fresh organic heirloom produce crate packed and ready! Keep an eye on your compass—Toby's truck rolls clockwise between Parkside, Arts Row, and Downtown Vendor Lots. Catch him at his open serving window!",
+    hazardTags: ['🥬 Supply Fetch Quest', '🚚 Moving Destination!', '🌳 Low → Mid/High Density'],
     jobTips: [
       {
-        jobId: 'es-orchid-champagne',
-        pitch: 'Tip: Cousin Toby back at the Catering Truck always has fresh gala courses ready to boost your Rep!'
+        jobId: 'ft-deliv-park',
+        pitch: 'Tip: Once you restock Toby’s window, grab Parkside Sliders or Arts Row Tacos right from the truck!'
+      }
+    ]
+  },
+  {
+    id: 'ft-fetch-spices',
+    chapter: 'chapter4',
+    isSupplyFetch: true,
+    title: 'Supply Fetch: Brioche & Spices',
+    subtitle: "Old Town Spice & Bakery → Toby's Live Food Truck",
+    originLocationId: 'ft_spice_depot',
+    destinationLocationId: 'es_toby_truck',
+    requiredZones: [],
+    defaultWeather: 'hot',
+    parTimeSec: 38,
+    basePay: 18,
+    maxTip: 26,
+    packageName: 'Warm Artisan Brioche & Spice Box',
+    packageNote: 'FETCH QUEST! Haul warm buns back to Toby’s live truck—if he is rolling out, intercept him at the next Vendor Bay!',
+    pickupGreeting:
+      "Fresh brioche buns and smoked paprika straight from the ovens for Cousin Toby! Watch his live bay countdown on the HUD so you catch his serving window before he pulls onto the loop!",
+    hazardTags: ['🥖 Supply Fetch Quest', '🚚 Moving Destination!', '🧱 Mid-Density Center'],
+    jobTips: [
+      {
+        jobId: 'ft-deliv-loft',
+        pitch: 'Tip: Toby’s serving window always has fresh customer orders ready as soon as you drop off supplies!'
+      }
+    ]
+  },
+  {
+    id: 'ft-fetch-cold',
+    chapter: 'chapter4',
+    isSupplyFetch: true,
+    fragileCargo: true,
+    title: 'Supply Fetch: Dry-Ice Prime Cuts',
+    subtitle: "Metro Wholesale Cold-Storage → Toby's Live Food Truck",
+    originLocationId: 'ft_wholesale',
+    destinationLocationId: 'es_toby_truck',
+    requiredZones: [],
+    defaultWeather: 'cold',
+    parTimeSec: 42,
+    basePay: 22,
+    maxTip: 30,
+    packageName: 'Chilled Dry-Ice Prime Cuts & Propane',
+    packageNote: 'FRAGILE FETCH QUEST! Haul wholesale stock from NE Downtown back to Toby’s live serving window—huge Rep boost!',
+    pickupGreeting:
+      "Top-grade prime cuts packed in dry ice for Cousin Toby's flat-top! Handle carefully through downtown crowds and follow the live truck beacon straight to whichever Vendor Parking bay Toby is serving from!",
+    hazardTags: ['🥩 High-Pay Fetch Quest', '🧊 Fragile Cold Crate', '🚚 Moving Destination!'],
+    jobTips: [
+      {
+        jobId: 'ft-deliv-apex',
+        pitch: 'Tip: Restocking Toby with prime cuts pairs great with an Executive Tasting Platter run to Apex Tower!'
       }
     ]
   }
@@ -2376,52 +2518,49 @@ export const METRO_MIDTOWN_SCENARIO: PorterScenarioConfig = {
   ]
 };
 
-export const BOTANICAL_ESTATE_SCENARIO: PorterScenarioConfig = {
-  id: 'botanical-estate-chapter4',
+export const FOOD_TRUCK_TOUR_SCENARIO: PorterScenarioConfig = {
+  id: 'food-truck-tour-chapter4',
   chapter: 'chapter4',
-  realmId: 'botanical-estate-realm',
-  title: 'Hawthorne Botanical Estate',
-  subtitle: "Chapter 4 — Toby's Triple-Booked Catering Gala",
-  mapCols: 34,
-  mapRows: 38,
-  westSidewalkCol: 15,
-  southboundLaneCol: 16,
-  northboundLaneCol: 17,
-  eastSidewalkCol: 18,
-  avenueSpeedMultiplier: 1.35,
+  realmId: 'food-truck-circuit-realm',
+  title: "Toby's Food Truck Tour",
+  subtitle: 'Chapter 4 — Multi-Density City Circuit, Deliveries & Supply Fetches',
+  mapCols: 56,
+  mapRows: 42,
+  westSidewalkCol: 26,
+  southboundLaneCol: 27,
+  northboundLaneCol: 28,
+  eastSidewalkCol: 29,
+  avenueSpeedMultiplier: 1.4,
   defaultWeather: 'mild',
-  parTimeSec: 30,
-  basePay: 16,
-  maxTip: 24,
-  shadedCols: [14, 15],
-  sunnyCols: [18, 19],
-  estateMode: true,
+  parTimeSec: 34,
+  basePay: 18,
+  maxTip: 25,
+  shadedCols: [25, 26, 4, 7],
+  sunnyCols: [29, 30, 48, 51],
   intersections: [
     {
-      id: 'south_carriage_way',
-      streetName: 'South Carriage Way',
-      centerY: 26.5,
-      westboundRows: [26],
-      eastboundRows: [27],
+      id: 'south_loop_blvd',
+      streetName: 'South Loop Blvd',
+      centerY: 30.5,
+      westboundRows: [30],
+      eastboundRows: [31],
       initialPhaseOffsetSec: 2.0,
       nsGreenDurationSec: 6.0,
-      ewGreenDurationSec: 6.0,
+      ewGreenDurationSec: 6.5,
       yellowDurationSec: 1.5,
-      speedMultiplier: 1.45,
-      broken: true
+      speedMultiplier: 1.35
     },
     {
-      id: 'conservatory_loop',
-      streetName: 'Conservatory Loop',
-      centerY: 11.5,
-      westboundRows: [11],
-      eastboundRows: [12],
-      initialPhaseOffsetSec: 6.0,
+      id: 'north_loop_ave',
+      streetName: 'North Loop Ave',
+      centerY: 10.5,
+      westboundRows: [10],
+      eastboundRows: [11],
+      initialPhaseOffsetSec: 7.5,
       nsGreenDurationSec: 6.0,
-      ewGreenDurationSec: 6.0,
+      ewGreenDurationSec: 6.5,
       yellowDurationSec: 1.5,
-      speedMultiplier: 1.6,
-      broken: true
+      speedMultiplier: 1.55
     }
   ]
 };
@@ -2444,8 +2583,7 @@ export function createPorterRealmManager(
   manager.registerSegment(['pm-sewer-maze', 'pm_sewer_maze.segment.txt'], pmSewerMazeRaw);
   manager.registerSegment(['metro-midtown', 'metro_midtown.segment.txt'], metroMidtownRaw);
   manager.registerSegment(['midtown-subway', 'midtown_subway.segment.txt'], midtownSubwayRaw);
-  manager.registerSegment(['botanical-estate', 'botanical_estate.segment.txt'], botanicalEstateRaw);
-  manager.registerSegment(['estate-prep-kitchen', 'estate_prep_kitchen.segment.txt'], estatePrepKitchenRaw);
+  manager.registerSegment(['food-truck-circuit', 'food_truck_circuit.segment.txt'], foodTruckCircuitRaw);
 
   const mapleRegion: RegionDefinition = {
     id: 'maple_avenue_region',
@@ -2952,138 +3090,48 @@ export function createPorterRealmManager(
   manager.registerRealm(metroMidtownRealm);
   manager.registerRealm(midtownSubwayRealm);
 
-  // Chapter 4: Hawthorne Botanical Estate & Underground Prep Kitchen
-  const botanicalEstateRegion: RegionDefinition = {
-    id: 'botanical_estate_region',
-    name: 'Hawthorne Botanical Estate Grounds',
+  // Chapter 4: Toby's Food Truck Touring Circuit (Low -> Mid -> High City Density Loop!)
+  const foodTruckCircuitRegion: RegionDefinition = {
+    id: 'food_truck_circuit_region',
+    name: "Toby's Multi-Density Touring Circuit",
     biome: 'botanical-estate',
-    segments: [{ id: 'botanical_estate_main', file: 'botanical_estate.segment.txt', x: 0, y: 0, biome: 'botanical-estate' }]
+    segments: [{ id: 'food_truck_circuit_main', file: 'food_truck_circuit.segment.txt', x: 0, y: 0, biome: 'botanical-estate' }]
   };
-  const estatePrepKitchenRegion: RegionDefinition = {
-    id: 'estate_prep_kitchen_region',
-    name: 'Estate Underground Prep Kitchen',
-    biome: 'estate-prep-kitchen',
-    segments: [
-      { id: 'estate_prep_kitchen_main', file: 'estate_prep_kitchen.segment.txt', x: 0, y: 0, biome: 'estate-prep-kitchen' }
-    ]
-  };
-  manager.registerRegion(botanicalEstateRegion);
-  manager.registerRegion(estatePrepKitchenRegion);
+  manager.registerRegion(foodTruckCircuitRegion);
 
-  const botanicalEstateRealm: RealmDefinition = {
-    id: 'botanical-estate-realm',
-    name: 'Hawthorne Botanical Estate & Park Gala',
+  const foodTruckCircuitRealm: RealmDefinition = {
+    id: 'food-truck-circuit-realm',
+    name: "Toby's Food Truck Touring Circuit",
     defaultBiome: 'botanical-estate',
     defaultTile: '^t1',
-    playerSpawn: { x: 26, y: 31 },
+    playerSpawn: { x: 13, y: 35 },
     chests: [
       {
-        id: 'es_west_hedge_chest',
-        position: { x: 4, y: 14 },
-        name: 'West Boxwood Hedge Tip Jar',
-        loot: [{ id: 'cash_9_es_w', name: '$9.00 Cash', quantity: 9 }]
+        id: 'ft_west_park_chest',
+        position: { x: 4, y: 24 },
+        name: 'West Park Fountain Stash',
+        loot: [{ id: 'cash_10_ft_w', name: '$10.00 Cash', quantity: 10 }]
       },
       {
-        id: 'es_east_hedge_chest',
-        position: { x: 29, y: 14 },
-        name: 'East Rose Hedge Gala Stash',
-        loot: [{ id: 'cash_10_es_e', name: '$10.00 Cash', quantity: 10 }]
+        id: 'ft_center_alley_chest',
+        position: { x: 36, y: 20 },
+        name: 'Arts Row Brick Alley Stash',
+        loot: [{ id: 'cash_11_ft_c', name: '$11.00 Cash', quantity: 11 }]
+      },
+      {
+        id: 'ft_east_plaza_chest',
+        position: { x: 51, y: 5 },
+        name: 'Downtown Wholesale Dock Stash',
+        loot: [{ id: 'cash_12_ft_e', name: '$12.00 Cash', quantity: 12 }]
       }
     ],
-    portals: [
-      {
-        id: 'es_kit_nw_down',
-        position: { x: 13, y: 9 },
-        targetRealm: 'estate-prep-kitchen-realm',
-        targetPosition: { x: 3, y: 3 },
-        name: 'Prep Kitchen Stairs (NW)',
-        variant: 'stairs_down'
-      },
-      {
-        id: 'es_kit_ne_down',
-        position: { x: 20, y: 9 },
-        targetRealm: 'estate-prep-kitchen-realm',
-        targetPosition: { x: 18, y: 3 },
-        name: 'Prep Kitchen Stairs (NE)',
-        variant: 'stairs_down'
-      },
-      {
-        id: 'es_kit_sw_down',
-        position: { x: 13, y: 29 },
-        targetRealm: 'estate-prep-kitchen-realm',
-        targetPosition: { x: 3, y: 14 },
-        name: 'Prep Kitchen Stairs (SW)',
-        variant: 'stairs_down'
-      },
-      {
-        id: 'es_kit_se_down',
-        position: { x: 20, y: 29 },
-        targetRealm: 'estate-prep-kitchen-realm',
-        targetPosition: { x: 18, y: 14 },
-        name: 'Prep Kitchen Stairs (SE)',
-        variant: 'stairs_down'
-      }
-    ],
+    portals: [],
     regions: [
-      { id: 'botanical_estate_core', region: botanicalEstateRegion, origin: { x: 0, y: 0 }, precedence: 10, condition: 'true' }
+      { id: 'food_truck_circuit_core', region: foodTruckCircuitRegion, origin: { x: 0, y: 0 }, precedence: 10, condition: 'true' }
     ]
   };
 
-  const estatePrepKitchenRealm: RealmDefinition = {
-    id: 'estate-prep-kitchen-realm',
-    name: 'Estate Underground Prep Kitchen',
-    defaultBiome: 'estate-prep-kitchen',
-    defaultTile: '#w2',
-    playerSpawn: { x: 18, y: 14 },
-    chests: [
-      {
-        id: 'es_kitchen_pantry_chest',
-        position: { x: 10, y: 9 },
-        name: 'Cold Pantry Petty Cash Box',
-        loot: [{ id: 'cash_12_es_kit', name: '$12.00 Cash', quantity: 12 }]
-      }
-    ],
-    portals: [
-      {
-        id: 'es_kit_nw_up',
-        position: { x: 2, y: 2 },
-        targetRealm: 'botanical-estate-realm',
-        targetPosition: { x: 13, y: 10 },
-        name: 'Stairs Up to Palm Court (NW)',
-        variant: 'stairs_up'
-      },
-      {
-        id: 'es_kit_ne_up',
-        position: { x: 19, y: 2 },
-        targetRealm: 'botanical-estate-realm',
-        targetPosition: { x: 20, y: 10 },
-        name: 'Stairs Up to Orchid Hall (NE)',
-        variant: 'stairs_up'
-      },
-      {
-        id: 'es_kit_sw_up',
-        position: { x: 2, y: 15 },
-        targetRealm: 'botanical-estate-realm',
-        targetPosition: { x: 13, y: 28 },
-        name: 'Stairs Up to Gatehouse / Wedding (SW)',
-        variant: 'stairs_up'
-      },
-      {
-        id: 'es_kit_se_up',
-        position: { x: 19, y: 15 },
-        targetRealm: 'botanical-estate-realm',
-        targetPosition: { x: 20, y: 28 },
-        name: "Stairs Up to Toby's Truck (SE)",
-        variant: 'stairs_up'
-      }
-    ],
-    regions: [
-      { id: 'estate_prep_kitchen_core', region: estatePrepKitchenRegion, origin: { x: 0, y: 0 }, precedence: 10, condition: 'true' }
-    ]
-  };
-
-  manager.registerRealm(botanicalEstateRealm);
-  manager.registerRealm(estatePrepKitchenRealm);
+  manager.registerRealm(foodTruckCircuitRealm);
 
   return manager;
 }

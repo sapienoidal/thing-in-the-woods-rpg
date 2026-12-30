@@ -83,8 +83,8 @@ export class PorterMinimapRenderer {
     const isMaple = realmId === 'maple-avenue-realm';
     const isPortMercer = realmId === 'port-mercer-realm';
     const isMidtown = realmId === 'metro-midtown-realm';
-    const isEstate = realmId === 'botanical-estate-realm';
-    const isStreetRealm = isMaple || isPortMercer || isMidtown || isEstate;
+    const isTourCircuit = realmId === 'food-truck-circuit-realm';
+    const isStreetRealm = isMaple || isPortMercer || isMidtown || isTourCircuit;
 
     let viewMinX: number;
     let viewMaxX: number;
@@ -106,11 +106,11 @@ export class PorterMinimapRenderer {
       viewMaxX = 31;
       viewMinY = 2;
       viewMaxY = 43;
-    } else if (isEstate) {
+    } else if (isTourCircuit) {
       viewMinX = 2;
-      viewMaxX = 31;
+      viewMaxX = 53;
       viewMinY = 2;
-      viewMaxY = 35;
+      viewMaxY = 39;
     } else {
       viewMinX = terrain.bounds.minX;
       viewMaxX = terrain.bounds.maxX;
@@ -433,7 +433,7 @@ export class PorterMinimapRenderer {
         );
       }
 
-      // Live moving pin for Margo's Traveling Food Cart in Port Mercer!
+      // Live moving pin for Margo's Traveling Food Cart / Vera's Subway Cart!
       if (dyn.foodCartPos) {
         this.drawPin(
           ctx,
@@ -442,6 +442,26 @@ export class PorterMinimapRenderer {
           '#14b8a6',
           'C'
         );
+      }
+
+      // Live touring pin for Toby's Refurbished Food Truck in Chapter 4!
+      if (dyn.foodTruckPos) {
+        const tx = toPxX(dyn.foodTruckPos.x + 0.5);
+        const ty = toPxY(dyn.foodTruckPos.y + 0.5);
+        if (!dyn.foodTruckPos.parked) {
+          const wx = toPxX(dyn.foodTruckPos.windowGrid.x + 0.5);
+          const wy = toPxY(dyn.foodTruckPos.windowGrid.y + 0.5);
+          ctx.save();
+          ctx.setLineDash([2, 2]);
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.78)';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(tx, ty);
+          ctx.lineTo(wx, wy);
+          ctx.stroke();
+          ctx.restore();
+        }
+        this.drawPin(ctx, tx, ty, dyn.foodTruckPos.parked ? '#ef4444' : '#f59e0b', 'T');
       }
 
       // Highlight Cedar Street Bus Depot once the player has earned $100 for the Port Mercer ticket
